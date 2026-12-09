@@ -1034,6 +1034,8 @@ def brief(
     --task, then rules (never, must, always, do not) that hold for any task.
     """
     moment = _valid_at_or_exit(valid_at)
+    # Passed only when given, so the call is the one it always was without it.
+    when = {"valid_at": moment} if moment is not None else {}
     try:
         client = _client(base_url, runtime=True)
     except Exception as exc:  # noqa: BLE001
@@ -1048,7 +1050,7 @@ def brief(
             max_tokens=max_tokens,
             task=task,
             must=must or None,
-            valid_at=moment,
+            **when,
         )
     except ValueError as exc:
         typer.echo(str(exc), err=True)
