@@ -976,6 +976,7 @@ def _difference_findings(
     if len(facts) < 2:
         return [], frozenset()
     weights = _weights(facts)
+    only_one = _words_of_one(facts)
     findings: list[Finding] = []
     agreed: set[str] = set()
     for sentence in (u.strip() for u in _SENTENCE_BREAK.split(draft) if u and u.strip()):
@@ -990,12 +991,15 @@ def _difference_findings(
             named: dict[str, tuple[_Fact, tuple[str, str, str, str]]] = {}
             for fact in facts:
                 mine = [v for v in fact.values if v[0] == kind]
-                if len(mine) == 1 and _about(fact, words, weights.get(kind, {})):
+                if len(mine) == 1 and (
+                    _about(fact, words, weights.get(kind, {}))
+                    or fact.subject & words & only_one.get(kind, frozenset())
+                ):
                     named.setdefault(fact.claim["claim"].casefold(), (fact, mine[0]))
             if len(named) != 2:
                 continue
             (first, a), (_second, b) = sorted(
-                named.values(), key=lambda pair: sentence.lower().find(_name_word(pair[0]))
+                named.values(), key=lambda pair: _first_mention(sentence, pair[0], words)
             )
             if a[3] and b[3] and a[3] != b[3]:
                 continue
@@ -1021,9 +1025,35 @@ def _difference_findings(
     return findings, frozenset(agreed)
 
 
-def _name_word(fact: _Fact) -> str:
-    """The rarest word a fact's subject has, to find where a sentence names it."""
-    return min(fact.subject, key=lambda word: (len(word) < 3, -len(word)), default="")
+def _words_of_one(facts: list[_Fact]) -> dict[str, frozenset[str]]:
+    """Per kind, the subject words exactly one line stating one value of it has.
+
+    Copy drops the brand: "Perks is £10 cheaper than Max" names the Perks and Max
+    lines by one word each, and `_about` asks for two. A word no other priced line
+    has names its line alone. A word two lines share ("Pro" for a plan and a
+    feature of another plan) names neither, so it is never enough.
+    """
+    counts: dict[str, dict[str, int]] = {}
+    for fact in facts:
+        for kind in {v[0] for v in fact.values}:
+            if sum(1 for v in fact.values if v[0] == kind) != 1:
+                continue
+            for word in fact.subject:
+                if len(word) >= 3:
+                    of_kind = counts.setdefault(kind, {})
+                    of_kind[word] = of_kind.get(word, 0) + 1
+    return {
+        kind: frozenset(word for word, n in words.items() if n == 1)
+        for kind, words in counts.items()
+    }
+
+
+def _first_mention(sentence: str, fact: _Fact, words: frozenset[str]) -> int:
+    """Where the sentence first names the fact, to tell its two sides apart."""
+    lowered = sentence.lower()
+    found = [lowered.find(word) for word in fact.subject & words]
+    found = [at for at in found if at >= 0]
+    return min(found, default=len(sentence))
 
 
 # ------------------------------------------------------------------ limits on values
@@ -1220,35 +1250,97 @@ def _supported(kind: str, value: str, known: list[tuple[str, str]]) -> bool:
     return any(k == kind and v == value for k, v in known)
 
 
+@lru_cache(maxsize=65536)
+def _line_parts(text: str, section: str) -> _Parts | None:
+    """Every value a line states, and what the line is about, limits included.
+
+    Unlike `_fact_parts`, a line that states a threshold ("Free shipping on
+    orders over €50") counts: it is what a draft about free shipping is about.
+    """
+    found = _values(text)
+    if not found:
+        return None
+    subject = _subject(f"{section} {text}", [kind for kind, _v, _t in found])
+    if not subject:
+        return None
+    return tuple((kind, value, exact, "") for kind, value, exact in found), subject
+
+
 def _unsupported_findings(
     draft: str, claims: list[dict[str, str]], also: Iterable[str]
 ) -> list[Finding]:
-    """Prices, percentages and dates in the draft that no approved line states."""
+    """Prices, percentages and dates in the draft that no approved line states.
+
+    A value counts as stated by the lines the draft's sentence is about. "Free
+    shipping on orders over €30" in a kit where free shipping starts at €50 and
+    the Team plan costs €30 stated a value the kit has, about something else, and
+    passed. When the sentence is about no line that states a value of its kind,
+    any approved line stating it is enough, as before; so is a discount or a
+    difference ("Save £7", "10% off"), which is not a price of what it is about.
+    When exactly one line is about it, with one value of the kind, the finding
+    is that line's value written wrong, and says what it should be.
+    """
+    also = list(also)
+    given = [(kind, value) for text in also for kind, value, _exact in _values(text)]
     known = [
         (kind, value)
         for text in [*(claim["claim"] for claim in claims), *also]
         for kind, value, _exact in _values(text)
     ]
+    lines = []
+    for claim in claims:
+        if _RULE_NEGATION.search(claim["claim"]):
+            # A rule's value is a limit, not something a draft states: it can
+            # stand behind a value (as before), never narrow which ones count.
+            continue
+        parts = _line_parts(claim["claim"], claim.get("section", ""))
+        if parts is not None:
+            lines.append(_Fact(claim, *parts))
+    weights = _weights(lines)
+    statements = _statements(draft)
     findings: list[Finding] = []
     seen: set[str] = set()
     # In the order the draft says them, so the instructions read top to bottom.
     for kind, value, exact in sorted(_values(draft), key=lambda found: draft.find(found[2])):
-        if kind not in UNSUPPORTED_KINDS or _supported(kind, value, known):
+        if kind not in UNSUPPORTED_KINDS or exact.lower() in seen:
             continue
-        if exact.lower() in seen:
+        statement = next((part for part in statements if exact in part), draft)
+        about = []
+        if exact not in _deltas(statement):
+            words = _subject(statement)
+            about = [
+                line
+                for line in lines
+                if any(v[0] == kind for v in line.values)
+                and _about(line, words, weights.get(kind, {}))
+            ]
+        stated = [(v[0], v[1]) for line in about for v in line.values] + given if about else known
+        if _supported(kind, value, stated):
             continue
         seen.add(exact.lower())
-        label = {"money": "price", "percent": "percentage", "date": "date"}[kind]
-        findings.append(
-            Finding(
-                "unsupported",
-                "",
-                "",
-                "",
-                exact,
-                f"The draft states the {label} {exact}, and no approved line does.",
+        theirs = [(line, v) for line in about for v in line.values if v[0] == kind]
+        if len(theirs) == 1:
+            line, (_kind, _value, written, _period) = theirs[0]
+            findings.append(
+                Finding(
+                    "number",
+                    line.claim["id"],
+                    line.claim["claim"],
+                    line.claim["path"],
+                    exact,
+                    f"The draft says {exact} where approved memory says {written}.",
+                    expected=written,
+                )
             )
-        )
+            continue
+        label = {"money": "price", "percent": "percentage", "date": "date"}[kind]
+        detail = f"The draft states the {label} {exact}, and no approved line does."
+        if about and _supported(kind, value, known):
+            detail = (
+                f"The draft states the {label} {exact}; an approved line states it about "
+                "something else, and none of the lines about this does."
+            )
+        findings.append(Finding("unsupported", "", "", "", exact, detail))
     return findings
 
 
