@@ -136,16 +136,32 @@ def _is_source(path: Path, suffixes: tuple[str, ...]) -> bool:
     )
 
 
-def _sidecar_metadata(path: Path) -> dict:
+def _inside(root: Path, path: Path) -> bool:
+    """Whether `path`, links followed, is `root` or under it.
+
+    `root` must already be resolved. The folder a sync is given is resolved and
+    checked against `VERILORE_INGEST_ROOTS`, but the files found inside it are
+    not the folder: a file that is a link to `/etc/passwd` sits in the folder and
+    reads from outside it. Every file is resolved before it is read, so what is
+    read is inside the folder that was checked.
+    """
+    real = path.resolve()
+    return real == root or root in real.parents
+
+
+def _sidecar_metadata(path: Path, root: Path | None = None) -> dict:
     """The frontmatter a sidecar (`guide.pdf.yaml`) gives a non-Markdown file.
 
-    Raises `ValueError` with the reason when the sidecar cannot be used.
+    Raises `ValueError` with the reason when the sidecar cannot be used,
+    including when `root` is given and the sidecar is a link that leaves it.
     """
     import yaml
 
     sidecar = path.with_name(path.name + ".yaml")
     if not sidecar.is_file():
         return {}
+    if root is not None and not _inside(root, sidecar):
+        raise ValueError(f"{sidecar.name} is a link to a file outside the folder; it was not read")
     try:
         extra = yaml.safe_load(sidecar.read_text(encoding="utf-8")) or {}
     except (yaml.YAMLError, UnicodeDecodeError) as exc:
@@ -155,7 +171,7 @@ def _sidecar_metadata(path: Path) -> dict:
     return extra
 
 
-def _source_text(path: Path, rel_path: str) -> str:
+def _source_text(path: Path, rel_path: str, root: Path | None = None) -> str:
     """A source file as the Markdown the archive stores.
 
     Markdown is read as it is. Word, PowerPoint, PDF and text files are
@@ -196,7 +212,7 @@ def _source_text(path: Path, rel_path: str) -> str:
             "export it with its text, or save the content as Markdown",
         )
     try:
-        extra = _sidecar_metadata(path)
+        extra = _sidecar_metadata(path, root)
     except ValueError as exc:
         raise memory.ClaimValidationError(rel_path, "-", f"invalid_sidecar: {exc}") from None
     metadata = {**metadata, **extra}
@@ -240,7 +256,7 @@ def _supersession_order(repo_path: Path, md_files: list[Path]) -> list[str]:
             else:
                 # A converted file declares through its sidecar; its body is not
                 # read twice for a reference it cannot hold.
-                metadata, body = _sidecar_metadata(by_rel[rel]), ""
+                metadata, body = _sidecar_metadata(by_rel[rel], repo_path), ""
         except (OSError, UnicodeDecodeError, ValueError):
             # Unreadable here and unreadable below; the loop records the failure
             # for this path, and a file with no visible body declares nothing.
@@ -1121,7 +1137,15 @@ class IngestionService:
         documents: list[dict] = []
         errors: list[str] = []
         suffixes = sync_formats(formats)
-        md_files = sorted(path for path in repo_path.rglob("*") if _is_source(path, suffixes))
+        walked = sorted(path for path in repo_path.rglob("*") if _is_source(path, suffixes))
+        # A file that is a link out of the folder is not read: see `_inside`.
+        md_files = [path for path in walked if _inside(repo_path, path)]
+        kept = set(md_files)
+        outside = [path.relative_to(repo_path).as_posix() for path in walked if path not in kept]
+        for rel in outside:
+            warnings.append({"code": "link_leaves_folder", "path": rel, "line": None})
+            if len(errors) < MAX_SYNC_ERRORS:
+                errors.append(f"{rel}: not read: it is a link to a file outside the folder")
         source_paths: set[str] = set()
 
         # One connection for the whole run.
@@ -1146,7 +1170,7 @@ class IngestionService:
         texts: dict[str, str | Exception] = {}
         for rel_path in order:
             try:
-                texts[rel_path] = _source_text(repo_path / rel_path, rel_path)
+                texts[rel_path] = _source_text(repo_path / rel_path, rel_path, repo_path)
             except Exception as exc:  # reported by the loop below, per document
                 texts[rel_path] = exc
         declared = {
