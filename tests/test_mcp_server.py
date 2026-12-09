@@ -128,3 +128,12 @@ def test_mcp_search_tool_shape(tmp_path):
         block = raw[0]
     data = json.loads(block.text)
     assert isinstance(data, list)
+
+
+def test_the_server_introduces_itself_with_the_installed_version():
+    """`serverInfo.version` was "": a client showed and logged a server of no version."""
+    import verilore
+    from verilore.mcp_server import mcp
+
+    assert mcp.version, "serverInfo.version must not be empty"
+    assert mcp.version == verilore.__version__

@@ -821,9 +821,31 @@ async def _serve_one(
 
     runtime.touch()
     try:
-        return {"ok": True, "result": await _dispatch(operation, request, runtime)}
+        answer = await _dispatch(operation, request, runtime)
+        reply = {"ok": True, "result": answer}
+        if isinstance(answer, _Answered):
+            reply["diagnostics"] = answer.diagnostics
+        return reply
     except Exception as exc:  # noqa: BLE001 - translated exactly as the CLI does
         return {"ok": False, "error": _error(exc)}
+
+
+class _Answered(dict):
+    """A memory response's `model_dump`, carrying its diagnostics beside it.
+
+    The diagnostics (`match_status`, `match_margin`, `candidates`, the expired
+    and omitted counts) are `exclude=True` so the receipt's digest cannot move,
+    which also left them out of the runtime's reply. The client rebuilt the
+    response with `match_status="abstained"` and no candidates, so the CLI's
+    default path never printed an ambiguity warning or a margin, and a brief
+    through the runtime lost its expired and omitted counts.
+
+    They travel as a sibling of `result`, not inside it, so `result` stays
+    byte-identical to `model_dump` -- the Memory Pack and receipt equivalence
+    tests compare exactly that.
+    """
+
+    diagnostics: dict
 
 
 def _describe(runtime: _Runtime) -> dict:
@@ -949,4 +971,6 @@ async def _dispatch_scoped(operation: str, request: dict, runtime: _Runtime) -> 
 
         if Embedder().loaded:
             runtime.model = "loaded"
-    return result.model_dump(mode="json")
+    answered = _Answered(result.model_dump(mode="json"))
+    answered.diagnostics = result.diagnostics()
+    return answered

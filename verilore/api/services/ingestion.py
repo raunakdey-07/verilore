@@ -195,7 +195,12 @@ def _source_text(path: Path, rel_path: str, root: Path | None = None) -> str:
             f"{MAX_SOURCE_BYTES // 1_000_000} MB; split it",
         )
     if path.suffix.lower() in _MARKDOWN:
-        return path.read_text(encoding="utf-8")
+        try:
+            return path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            raise memory.ClaimValidationError(
+                rel_path, "-", "not_utf8: the file is not UTF-8 text; save it as UTF-8"
+            ) from None
 
     try:
         metadata, body = parse_file(path)

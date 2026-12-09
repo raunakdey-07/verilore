@@ -376,6 +376,46 @@ def test_the_comparison_actually_exercised_abstention(seeded, live_runtime):
     assert not conflict["receipt_count"]
 
 
+def test_the_verdict_and_its_shortlist_survive_the_runtime(seeded, live_runtime):
+    """The diagnostics a caller acts on arrive exactly as they were computed.
+
+    `fingerprint` compares what was answered, so it could not see this: the
+    runtime replied with `model_dump`, which leaves out every `exclude=True`
+    diagnostic, and the SDK rebuilt the response with `match_status="abstained"`,
+    no margin and no candidates. The CLI's default path goes through the
+    runtime, so it never printed the ambiguity warning or the margin line, and a
+    brief through it lost its expired and omitted counts.
+
+    Compared the way the SDK sees them: the whole reply, rebuilt by the SDK's
+    own `response_from_runtime`.
+    """
+    from verilore.api.models.memory import MemoryRequest
+    from verilore.api.services.memory_public import execute
+    from verilore.sdk import response_from_runtime
+
+    differences = []
+    statuses = set()
+    for name, question in QUESTIONS.items():
+        request = MemoryRequest.model_validate(
+            {"corpus": seeded, "query": question, "include_receipt": True, "valid_at": PINNED}
+        )
+        direct = asyncio.run(execute("query", request)).diagnostics()
+        reply = live_runtime.call(
+            {"op": "query", "request": request.model_dump(mode="json")}, timeout=120.0
+        )
+        assert reply.get("ok"), reply
+        via = response_from_runtime(reply).diagnostics()
+        statuses.add(direct["match_status"])
+        if direct != via:
+            differences.append((name, question, direct, via))
+    assert not differences, "\n".join(
+        f"{name} ({question!r}):\n  in-process {d}\n  runtime     {v}"
+        for name, question, d, v in differences
+    )
+    # Equal because everything abstained would prove nothing.
+    assert statuses - {"abstained"}, statuses
+
+
 def test_a_temporal_query_is_identical_and_still_time_travels(seeded, live_runtime):
     """`as_of` through the runtime must answer from the past, not from now.
 

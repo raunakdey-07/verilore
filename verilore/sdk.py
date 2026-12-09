@@ -61,6 +61,18 @@ if TYPE_CHECKING:
 DEFAULT_CORPUS = "default"
 
 
+def response_from_runtime(reply: dict) -> "MemoryResponse":
+    """The response a runtime answered, with the diagnostics it sent beside it.
+
+    `result` is the response's `model_dump`, which leaves out the diagnostics;
+    `diagnostics` carries them. Without the merge, `match_status` came back as
+    the model default, "abstained", whatever the ranking decided.
+    """
+    from verilore.api.models.memory import MemoryResponse
+
+    return MemoryResponse.model_validate({**reply["result"], **(reply.get("diagnostics") or {})})
+
+
 @dataclass
 class SyncSummary:
     """Machine-readable result of a corpus synchronization."""
@@ -481,9 +493,7 @@ class MemoryClient:
                 error.get("message", "memory runtime failed"),
                 int(error.get("status", 1) or 1),
             )
-        from verilore.api.models.memory import MemoryResponse
-
-        return MemoryResponse.model_validate(reply["result"])
+        return response_from_runtime(reply)
 
     def _execute(self, operation: str, corpus: str | None, query: str, **fields) -> MemoryResponse:
         from verilore.api.models.memory import MemoryRequest, MemoryResponse

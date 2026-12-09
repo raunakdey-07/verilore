@@ -48,6 +48,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
 from verilore.api.models.memory import MemoryRequest, MemoryWire
+from verilore import __version__
 from verilore.sdk import Verilore
 
 #: What a model connected to this server should do, in the order it should do
@@ -62,7 +63,9 @@ To answer a question: call memory_recall. If it finds no memory, say you do not
 know; do not answer from general knowledge. Never state a price, percentage or
 date that memory does not state."""
 
-mcp = MCPServer("verilore", instructions=INSTRUCTIONS)
+# The version goes in `serverInfo`, which a client shows and logs; without it
+# the server introduced itself as version "".
+mcp = MCPServer("verilore", instructions=INSTRUCTIONS, version=__version__)
 
 #: Tool sets a deployment can expose instead of all of them, by
 #: `VERILORE_MCP_TOOLS`. `writer` is for an assistant that writes and answers
