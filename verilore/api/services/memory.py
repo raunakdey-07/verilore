@@ -34,7 +34,6 @@ import json
 import math
 import re
 from datetime import date, datetime, time, timezone
-from itertools import combinations
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -132,6 +131,46 @@ def _vector_literal(values) -> str:
 #: subject, so these never conflict across documents. New archives key such lines
 #: by their own document and never produce these.
 _SUBJECTLESS_KEY = re.compile(r"md:(?:prose|section-e3b0c442(?::table)?):\d+")
+
+
+def _conflicting_pairs(key: str, key_claims: list[dict], matches) -> list[tuple[int, int]]:
+    """The pairs of `key_claims` that conflict, as index pairs in `combinations` order.
+
+    Two active claims for one key conflict when they come from different
+    documents, state different values, and at least one of them matches the
+    query. Every pair used to be compared, and `_canonical` was computed twice
+    per pair: a key that many documents agree on cost the square of their
+    number while finding nothing, and the scale benchmark's 291 shared keys spent
+    11 s of a 25,000-claim projection there.
+
+    Each claim's canonical value and match are now computed once, claims are
+    grouped by value, and only claims in different groups are paired -- an
+    agreeing pair can never conflict. The result is the same pairs, in the same
+    order, as the comparison it replaces.
+    """
+    if len(key_claims) < 2 or _SUBJECTLESS_KEY.fullmatch(key):
+        return []
+    hit = [bool(matches(claim)) for claim in key_claims]
+    if not any(hit):
+        return []
+    by_value: dict[str, list[int]] = {}
+    for index, claim in enumerate(key_claims):
+        by_value.setdefault(_canonical(claim["value"]), []).append(index)
+    if len(by_value) < 2:
+        return []
+    groups = list(by_value.values())
+    pairs = []
+    for at, group in enumerate(groups):
+        for other in groups[at + 1 :]:
+            for i in group:
+                for j in other:
+                    low, high = (i, j) if i < j else (j, i)
+                    if key_claims[low]["memory_document_id"] != key_claims[high][
+                        "memory_document_id"
+                    ] and (hit[low] or hit[high]):
+                        pairs.append((low, high))
+    pairs.sort()
+    return pairs
 
 
 def _canonical(value) -> str:
@@ -1552,22 +1591,17 @@ def _query_result(versions, query_text, valid_at=None, *, lineage: bool = False)
     for claim in sorted(active, key=lambda c: (c["key"], c["id"])):
         active_by_key.setdefault(claim["key"], []).append(claim)
     conflicts = []
-    for key_claims in active_by_key.values():
-        for left, right in combinations(key_claims, 2):
-            if (
-                left["memory_document_id"] != right["memory_document_id"]
-                and not _SUBJECTLESS_KEY.fullmatch(left["key"])
-                and _canonical(left["value"]) != _canonical(right["value"])
-                and (matches(left) or matches(right))
-            ):
-                left["status"] = right["status"] = "CONFLICTING"
-                conflicts.append(
-                    {
-                        "id": _hash("conflict", left["id"], right["id"]),
-                        "key": left["key"],
-                        "claims": [left, right],
-                    }
-                )
+    for key, key_claims in active_by_key.items():
+        for i, j in _conflicting_pairs(key, key_claims, matches):
+            left, right = key_claims[i], key_claims[j]
+            left["status"] = right["status"] = "CONFLICTING"
+            conflicts.append(
+                {
+                    "id": _hash("conflict", left["id"], right["id"]),
+                    "key": left["key"],
+                    "claims": [left, right],
+                }
+            )
     superseded_ids = {claim["supersedes_id"] for claim in claims if claim["supersedes_id"]}
     # A claim that one of *this query's* matches replaced is history for this query,
     # whether or not its own text matches. The edge is the archive's own record that
