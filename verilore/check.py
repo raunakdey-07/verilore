@@ -32,6 +32,7 @@ import math
 import re
 import unicodedata
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import Any, Iterable
 
 __all__ = [
@@ -433,11 +434,13 @@ def rule_channel(rule: str) -> str | None:
     return match.group(1) if match else None
 
 
-def _find_text(draft: str, text: str, exact: bool = False) -> str | None:
-    """The first occurrence of `text` in the draft as a whole word, quoted exactly.
+@lru_cache(maxsize=8192)
+def _text_pattern(text: str, exact: bool) -> re.Pattern[str]:
+    """The compiled whole-word pattern `_find_text` looks for.
 
-    A word's plural counts: a rule against "premium" is broken by "premiums".
-    With `exact`, case counts too: "MailChimp" is banned, "Mailchimp" is not.
+    Compiled once per phrase. Built and searched per call, a corpus with more
+    banned phrases than `re`'s own 512-entry cache recompiled every one of them
+    on every check: 194 of 220 ms of regex compiling at 6,000 claims.
     """
     if len(text) > 3 and text[-1:].lower() == "y" and text[-2:-1].lower() not in "aeiou":
         # "synergy" and "synergies".
@@ -446,7 +449,16 @@ def _find_text(draft: str, text: str, exact: bool = False) -> str | None:
         body = re.escape(text)
         plural = r"(?:s|es)?" if len(text) > 3 and text[-1:].isalpha() else ""
     pattern = r"(?<![\w])" + body + plural + r"(?![\w])"
-    match = re.search(pattern, draft, 0 if exact else re.IGNORECASE)
+    return re.compile(pattern, 0 if exact else re.IGNORECASE)
+
+
+def _find_text(draft: str, text: str, exact: bool = False) -> str | None:
+    """The first occurrence of `text` in the draft as a whole word, quoted exactly.
+
+    A word's plural counts: a rule against "premium" is broken by "premiums".
+    With `exact`, case counts too: "MailChimp" is banned, "Mailchimp" is not.
+    """
+    match = _text_pattern(text, exact).search(draft)
     return match.group(0) if match else None
 
 
@@ -733,23 +745,55 @@ class _Fact:
     subject: frozenset[str]
 
 
-def _fact(claim: dict[str, str]) -> _Fact | None:
-    text = claim["claim"]
+#: One fact's parts: its `(kind, value, exact text, period)` values and its subject.
+_Parts = tuple[tuple[tuple[str, str, str, str], ...], frozenset[str]]
+
+
+@lru_cache(maxsize=65536)
+def _fact_parts(text: str, section: str) -> tuple[_Parts, ...]:
+    """What `_facts` finds in a line, as values and subjects only.
+
+    Cached by the line's text and section, the only inputs it reads. A check
+    extracts the facts of every approved line on every call, and that was 3.2 s
+    of an 8.6 s check at 25,000 claims; the lines change far less often than the
+    drafts. The claim itself is not cached: `_facts` wraps these parts around the
+    caller's own claim, so a finding always cites the claim it was given, never
+    another one that happens to say the same words.
+    """
     if _NEGATION.search(text):
         # "Do not promise delivery in under 48 hours" is a limit, not a value;
         # comparing 48 with a draft's 24 would get the direction wrong half the time.
-        return None
+        return ()
     remembered = _values(text)
     if not remembered:
-        return None
-    subject = _subject(f'{claim.get("section", "")} {text}', [kind for kind, _v, _t in remembered])
+        return ()
+    subject = _subject(f"{section} {text}", [kind for kind, _v, _t in remembered])
     if not subject:
-        return None
+        return ()
     values = tuple(
         (kind, value, exact, _period(text, exact)[0] if kind == "money" else "")
         for kind, value, exact in remembered
     )
-    return _Fact(claim, values, subject)
+    found: list[_Parts] = [(values, subject)]
+    clauses = [u.strip() for u in _UNIT_BREAK.split(text) if u and u.strip()]
+    if len(clauses) < 2:
+        return tuple(found)
+    for clause in clauses:
+        clause_values = _values(clause)
+        if not clause_values:
+            continue
+        clause_subject = _subject(f"{section} {clause}", [kind for kind, _v, _t in clause_values])
+        if len(clause_subject) < 2 or clause_subject == subject:
+            continue
+        kept = tuple(v for v in values if v[2] in {exact for _k, _v, exact in clause_values})
+        if kept:
+            found.append((kept, clause_subject))
+    return tuple(found)
+
+
+def _fact(claim: dict[str, str]) -> _Fact | None:
+    parts = _fact_parts(claim["claim"], claim.get("section", ""))
+    return _Fact(claim, *parts[0]) if parts else None
 
 
 def _facts(claim: dict[str, str]) -> list[_Fact]:
@@ -760,26 +804,10 @@ def _facts(claim: dict[str, str]) -> list[_Fact]:
     of the other clause ("minimum", "term") outweighed "Max", and a draft's
     "Monzo Max costs £21 a month" named no line at all.
     """
-    whole = _fact(claim)
-    if whole is None:
-        return []
-    found = [whole]
-    clauses = [u.strip() for u in _UNIT_BREAK.split(claim["claim"]) if u and u.strip()]
-    if len(clauses) < 2:
-        return found
-    for clause in clauses:
-        remembered = _values(clause)
-        if not remembered:
-            continue
-        subject = _subject(
-            f'{claim.get("section", "")} {clause}', [kind for kind, _v, _t in remembered]
-        )
-        if len(subject) < 2 or subject == whole.subject:
-            continue
-        values = tuple(v for v in whole.values if v[2] in {exact for _k, _v, exact in remembered})
-        if values:
-            found.append(_Fact(claim, values, subject))
-    return found
+    return [
+        _Fact(claim, values, subject)
+        for values, subject in _fact_parts(claim["claim"], claim.get("section", ""))
+    ]
 
 
 def _weights(facts: list[_Fact]) -> dict[str, dict[str, float]]:
