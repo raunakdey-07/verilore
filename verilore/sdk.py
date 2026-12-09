@@ -1237,6 +1237,7 @@ class MemoryClient:
         channel: str | None = None,
         unsupported: bool = True,
         supported_by: "str | list[str] | tuple[str, ...]" = (),
+        valid_at: datetime | str | None = None,
     ):
         """Check a draft against approved memory. Returns a `verilore.check.Check`.
 
@@ -1254,15 +1255,53 @@ class MemoryClient:
         reviewer". Tone and voice stay with the reviewer.
         `channel` skips bans written for another channel. For a model to fix
         its own draft, `verilore.check.render_feedback(check)` says exactly what
-        to change.
+        to change. `valid_at` checks against the lines approved at that moment
+        rather than now: a draft for a launch next week, against the offer that
+        starts then.
         """
         from verilore.check import check_draft
 
-        current = self.current(corpus, "", path_prefix=path_prefix)
+        current = self.current(corpus, "", valid_at=valid_at, path_prefix=path_prefix)
         extra = [supported_by] if isinstance(supported_by, str) else list(supported_by)
         return check_draft(
             draft, current, channel=channel, unsupported=unsupported, supported_by=extra
         )
+
+    def check_many(
+        self,
+        drafts: "list[str | dict]",
+        corpus=None,
+        *,
+        path_prefix: str | list[str] | None = None,
+        unsupported: bool = True,
+        valid_at: datetime | str | None = None,
+    ):
+        """Check several drafts against the same approved memory, read once.
+
+        Each draft is its text, or a dict with `draft` and optionally `channel`
+        and `task` (whose values count as stated) -- one per channel of a
+        campaign is the case it is for. Returns a list of `verilore.check.Check`,
+        in the order given. Memory is read once for all of them, where calling
+        `check` per draft reads it per draft.
+        """
+        from verilore.check import check_draft
+
+        current = self.current(corpus, "", valid_at=valid_at, path_prefix=path_prefix)
+        results = []
+        for item in drafts:
+            if isinstance(item, str):
+                item = {"draft": item}
+            task = item.get("task")
+            results.append(
+                check_draft(
+                    item["draft"],
+                    current,
+                    channel=item.get("channel"),
+                    unsupported=unsupported,
+                    supported_by=[task] if task else [],
+                )
+            )
+        return results
 
     def write(
         self,

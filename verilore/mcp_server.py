@@ -572,6 +572,7 @@ async def memory_brief(
     max_chars: int = 6000,
     task: str | None = None,
     must: str | list[str] | None = None,
+    valid_at: str | None = None,
 ) -> str:
     """Approved memory as plain text lines. Call this first, before answering or writing.
 
@@ -587,11 +588,17 @@ async def memory_brief(
     task. `must` names folders or files whose lines are kept before anything
     else; if one did not fit, the last line says how many were "marked must".
     If the last line says lines were left out for length, call again with a
-    narrower `path_prefix`.
+    narrower `path_prefix`. `valid_at` (e.g. "2026-12-20T09:00:00+05:30") gives
+    the lines approved at that moment, for something published later.
     """
+    from verilore.api.models.writing import parse_valid_at
     from verilore.brief import render_brief
 
-    request = MemoryRequest(corpus=corpus, path_prefix=path_prefix)
+    try:
+        moment = parse_valid_at(valid_at)
+    except ValueError as exc:
+        return json.dumps({"detail": {"code": "invalid_request", "message": str(exc)}})
+    request = MemoryRequest(corpus=corpus, path_prefix=path_prefix, valid_at=moment)
     result = await _execute_memory("current", request)
     if result.is_error:
         return result.content[0].text
@@ -614,6 +621,7 @@ async def memory_check(
     path_prefix: str | list[str] | None = None,
     channel: str | None = None,
     task: str | None = None,
+    valid_at: str | None = None,
 ) -> str:
     """Check a draft you wrote against approved memory, before showing it to anyone.
 
@@ -628,11 +636,17 @@ async def memory_check(
     under "Needs a reviewer": follow them yourself, and leave the judgement to
     the person who approves the draft. `channel` (e.g. "Instagram") skips bans written
     for another channel. `task` is the request you were given: values it states
-    count as approved.
+    count as approved. `valid_at` checks against the lines approved at that
+    moment, for a draft published later.
     """
+    from verilore.api.models.writing import parse_valid_at
     from verilore.check import check_draft, render_check, render_feedback
 
-    request = MemoryRequest(corpus=corpus, path_prefix=path_prefix)
+    try:
+        moment = parse_valid_at(valid_at)
+    except ValueError as exc:
+        return json.dumps({"detail": {"code": "invalid_request", "message": str(exc)}})
+    request = MemoryRequest(corpus=corpus, path_prefix=path_prefix, valid_at=moment)
     result = await _execute_memory("current", request)
     if result.is_error:
         return result.content[0].text

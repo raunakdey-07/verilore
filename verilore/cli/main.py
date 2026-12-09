@@ -1014,6 +1014,16 @@ def brief(
             help="A folder or file whose lines are always kept first. Repeatable.",
         ),
     ] = None,
+    valid_at: Annotated[
+        str | None,
+        typer.Option(
+            "--valid-at",
+            help=(
+                "The moment it is for: a date (2026-12-20) or a time with its zone. "
+                "Default now. Use the publish date for something going out later."
+            ),
+        ),
+    ] = None,
 ) -> None:
     """Print approved memory as plain lines, ready to paste into a model's prompt.
 
@@ -1023,6 +1033,9 @@ def brief(
     fits, everything under --must is kept first, then the lines closest to
     --task, then rules (never, must, always, do not) that hold for any task.
     """
+    moment = _valid_at_or_exit(valid_at)
+    # Passed only when given, so the call is the one it always was without it.
+    when = {"valid_at": moment} if moment is not None else {}
     try:
         client = _client(base_url, runtime=True)
     except Exception as exc:  # noqa: BLE001
@@ -1037,6 +1050,7 @@ def brief(
             max_tokens=max_tokens,
             task=task,
             must=must or None,
+            **when,
         )
     except ValueError as exc:
         typer.echo(str(exc), err=True)
@@ -1083,6 +1097,17 @@ def brief(
             "`verilore review` lists them.",
             err=True,
         )
+
+
+def _valid_at_or_exit(value: str | None):
+    """`--valid-at` as a moment, or a usage error that says what to type."""
+    from verilore.api.models.writing import parse_valid_at
+
+    try:
+        return parse_valid_at(value)
+    except ValueError as exc:
+        typer.echo(f"[ERROR] {exc}", err=True)
+        raise typer.Exit(code=2)
 
 
 def _warn_omitted_must(count: int) -> None:
@@ -1135,6 +1160,16 @@ def check(
         typer.Option("--feedback", help="Print what to change, as an instruction for a model."),
     ] = False,
     json_out: Annotated[bool, typer.Option("--json", help="Print the findings as JSON.")] = False,
+    valid_at: Annotated[
+        str | None,
+        typer.Option(
+            "--valid-at",
+            help=(
+                "The moment it is for: a date (2026-12-20) or a time with its zone. "
+                "Default now. Use the publish date for something going out later."
+            ),
+        ),
+    ] = None,
     base_url: BaseURL = None,
     verbose: State = False,
     debug: Debug = False,
@@ -1188,6 +1223,7 @@ def check(
     except UnicodeDecodeError:
         typer.echo("[ERROR] The draft is not UTF-8 text.", err=True)
         raise typer.Exit(code=2)
+    moment = _valid_at_or_exit(valid_at)
     try:
         client = _client(base_url, runtime=True)
         # Only what was chosen is passed, so the call is the one it always was
@@ -1197,6 +1233,8 @@ def check(
             chosen["unsupported"] = False
         if task:
             chosen["supported_by"] = [task]
+        if moment is not None:
+            chosen["valid_at"] = moment
         result = _run(
             client.memory.check,
             text,
