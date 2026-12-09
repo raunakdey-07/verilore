@@ -109,6 +109,16 @@ def _global_options(
     from verilore import ort_import
 
     ort_import.use(ort_import.load_dropping_device_notes)
+    # Ingestion logs structured events (`frontmatter_problem`,
+    # `document_ingestion_failed`) for a server's log pipeline. With no handler
+    # configured, Python printed their bare names to the terminal, beside a sync
+    # summary that already reports each one in words. A handler here stops that
+    # fallback; events still propagate to any handler the caller configured, and
+    # `--debug` keeps them.
+    if not debug:
+        import logging
+
+        logging.getLogger("verilore.api.services.ingestion").addHandler(logging.NullHandler())
     # No subcommand means the person is looking for the first one, not making a
     # mistake. `ctx.invoked_subcommand` is set before this callback runs, so it
     # is None exactly when nothing was named.

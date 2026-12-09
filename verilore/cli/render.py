@@ -71,10 +71,19 @@ def _confidence_line(response: MemoryResponse) -> list[str]:
     lines: list[str] = []
     if response.match_status == "ambiguous":
         lines.append("")
-        lines.append(
-            "Two or more claims score almost the same, so the top one is not safe to "
-            "act on alone. Check the quote that matches your case:"
-        )
+        if len(response.candidates) > 1:
+            lines.append(
+                "Two or more claims score almost the same, so the top one is not safe to "
+                "act on alone. Check the quote that matches your case:"
+            )
+        else:
+            # Ambiguous with one candidate means the best match is weak in
+            # absolute terms, not that another claim is close to it. Saying
+            # "two or more" above a list of one was a contradiction (B5).
+            lines.append(
+                "The best match is weak, so it is not safe to act on alone. "
+                "Check that its quote answers your question:"
+            )
         for candidate in response.candidates:
             mark = " " if candidate.status == "CURRENT" else "?"
             # The claim id is here so `--supersedes` can name it without a JSON
