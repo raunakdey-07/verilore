@@ -188,19 +188,14 @@ async def test_the_neighbour_search_does_not_bound_the_candidate_pool():
     assert oldest["id"] in {row["id"] for row in rows}
 
 
-async def test_the_hnsw_index_exists():
-    """Migration 012's guarantee, checked against the catalog.
+async def test_the_hnsw_index_is_gone_and_the_search_is_exact():
+    """Migration 017's guarantee, checked against the catalog and the session.
 
-    Deliberately not a plan assertion. At the corpus sizes a test can afford to
-    build, the planner legitimately prefers the existing
-    `(corpus_id, embedding_model, embedding_dimension)` btree and sorts: at forty
-    claims that really is the cheaper plan, so asserting an index scan there would
-    be asserting the planner is wrong.
-
-    The plan at a size where it matters was measured instead, over 2,000 cached
-    vectors: `Index Scan using idx_claim_embeddings_hnsw on memory_claim_embeddings`,
-    3.8 ms for the whole statement. That figure is in the migration docstring,
-    which is where someone deciding whether the index is worth having will look.
+    `idx_claim_embeddings_hnsw` drew its candidates from every corpus and filtered
+    afterwards, so it returned short lists (29 of 40 at 25,000 vectors) and cost
+    every sync far more than the search it served. It must be gone, and the
+    search must no longer reach for planner settings to keep a graph out of a
+    small corpus's plan: there is no graph.
     """
     async with session_scope() as db:
         row = (
@@ -210,13 +205,23 @@ async def test_the_hnsw_index_exists():
                 )
             )
         ).scalar_one_or_none()
-    assert row is not None, "migration 012 did not create the index"
-    assert "hnsw" in row and "vector_cosine_ops" in row, row
-    assert "embedding IS NOT NULL" in row, "the partial predicate must match the query"
+    assert row is None, f"migration 017 did not drop the index: {row}"
+
+    corpus_id, _name = await _corpus()
+    embedder = Embedder()
+    await _seed(corpus_id, 12, embedder)
+    async with session_scope() as db:
+        async with db.begin():
+            query = embedder.embed(["a claim to search near"])[0]
+            await memory._nearest_active_claims(
+                db, corpus_id, query, model=embedder.model_name, dimension=embedder.dimension
+            )
+            setting = (await db.execute(text("SHOW enable_indexscan"))).scalar_one()
+    assert setting == "on", "the search must not switch index scans off any more"
 
 
 def test_the_neighbour_query_is_shaped_for_the_index():
-    """An index is only usable if the query orders by the operator it indexes."""
+    """The query orders by cosine distance, within the corpus, before it limits."""
     sql = memory.NEIGHBOUR_SQL
     assert "ORDER BY embedding <=> CAST(:q AS vector)" in sql
     assert "embedding IS NOT NULL" in sql, "the partial index predicate must match"

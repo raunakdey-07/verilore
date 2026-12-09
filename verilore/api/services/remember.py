@@ -136,7 +136,7 @@ async def related_active(
     Two channels. The vector one answers whenever it can; the lexical one is the
     fallback for when it cannot, and every row says which one produced it.
 
-    **Vector**, over an HNSW index of every cached claim vector. A full-corpus
+    **Vector**, an exact search of every cached claim vector. A full-corpus
     nearest-neighbour lookup, so nothing is excluded for being old, and it is the
     only channel that finds a contradiction phrased differently: "the datastore is
     PostgreSQL" and "the datastore is Postgres 15" share three tokens and are the
