@@ -55,6 +55,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
@@ -231,12 +232,21 @@ def _stem(word: str) -> str:
     return word
 
 
-def _terms(text: str) -> set[str]:
-    return {
+@lru_cache(maxsize=65536)
+def _terms(text: str) -> frozenset[str]:
+    """The stemmed words of `text`, without stop words.
+
+    Cached, because a brief asks this of every line of the corpus on every call,
+    and most of what it asks is the same text: every line under one heading in
+    one file shares its heading-and-path string. At 25,000 claims this was 1.8 s
+    of a 5.5 s brief. A pure function of a string, so a cached answer can never
+    be stale; frozen, so no caller can change it for the next one.
+    """
+    return frozenset(
         _stem(word)
         for word in (match.group(0).lower() for match in _WORD.finditer(text or ""))
         if word not in _STOP and (len(word) > 1 or word.isdigit())
-    }
+    )
 
 
 def _scores(task: str, entries: list[dict[str, Any]]) -> list[float]:
