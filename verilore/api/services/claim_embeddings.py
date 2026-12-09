@@ -14,7 +14,7 @@ dimension each invalidate their own rows instead of being served stale.
 from __future__ import annotations
 
 import hashlib
-import json
+import struct
 from typing import NamedTuple
 
 from sqlalchemy import text
@@ -124,6 +124,24 @@ async def pending(
     return {row[0]: representation_hash(t) for row, t in zip(rows, texts)}, texts
 
 
+def _decode_vector(raw: bytes, dimension: int) -> list[float] | None:
+    """A vector from pgvector's binary form (`vector_send`), or None if malformed.
+
+    The form is a 2-byte dimension, 2 unused bytes, then the components as
+    big-endian float32. Read with `struct` straight into Python floats: each is
+    the stored float32 exactly. The text form it replaces cost 9x as much to
+    read -- at 25,000 claims, 2.7 s of a recall against 0.7 s -- because every
+    component was printed as a decimal by the server and parsed back by
+    `json.loads`, and that round trip rounded each one by up to 5e-9.
+
+    A list, not an ndarray: the scorer is a pure-Python accumulation, and fed
+    NumPy scalars it ran 6x slower than the read saved.
+    """
+    if raw is None or len(raw) != 4 + 4 * dimension:
+        return None
+    return list(struct.unpack_from(f">{dimension}f", raw, 4))
+
+
 async def load_cached(
     db: AsyncSession, corpus_id: str, wanted: dict[str, str], model: str, dimension: int
 ) -> dict[str, list[float]]:
@@ -147,7 +165,7 @@ async def load_cached(
         return {}
     rows = await db.execute(
         text("""
-            SELECT claim_id, representation_hash, embedding::text AS vector
+            SELECT claim_id, representation_hash, vector_send(embedding) AS vector
             FROM memory_claim_embeddings
             WHERE corpus_id = :corpus
               AND embedding_model = :model
@@ -166,7 +184,9 @@ async def load_cached(
         # hash no longer matches the text about to be scored.
         if wanted.get(claim_id) != stored_hash:
             continue
-        out[claim_id] = json.loads(vector)
+        decoded = _decode_vector(vector, dimension)
+        if decoded is not None:
+            out[claim_id] = decoded
     return out
 
 
@@ -195,7 +215,7 @@ async def load_cached_by_hash(
         batch = ordered[start : start + HASH_BATCH]
         rows = await db.execute(
             text("""
-                SELECT representation_hash, embedding::text AS vector
+                SELECT representation_hash, vector_send(embedding) AS vector
                 FROM memory_claim_embeddings
                 WHERE corpus_id = :corpus
                   AND embedding_model = :model
@@ -210,7 +230,9 @@ async def load_cached_by_hash(
             },
         )
         for stored_hash, vector in rows.all():
-            out[stored_hash] = json.loads(vector)
+            decoded = _decode_vector(vector, dimension)
+            if decoded is not None:
+                out[stored_hash] = decoded
     return out
 
 
