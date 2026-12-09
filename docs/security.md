@@ -718,6 +718,13 @@ Resolution is by real path, so `..` and symlinks are followed before the check
 rather than being compared as strings. The refusal does not name the allowed
 roots, because a caller refused a path should not learn the layout from it.
 
+The same holds inside the folder. Every file a sync finds, and every sidecar
+(`guide.pdf.yaml`), is resolved before it is read, and one that is a link to a
+file outside the folder is not read: the sync reports it as
+`link_leaves_folder`. A link that stays inside the folder is read as usual.
+Before v0.12.3 only the folder itself was checked, so a file in it that linked to
+`/etc/passwd` was stored and searchable even with `VERILORE_INGEST_ROOTS` set.
+
 **A file inside a root is still untrusted.** The folder a sync reads is often
 filled by someone else, and a Word or PDF file can be built to exhaust the reader:
 a 40 KB `.docx` can unpack to gigabytes. Every converted file is held to limits in

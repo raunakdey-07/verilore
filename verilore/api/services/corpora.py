@@ -63,8 +63,17 @@ async def create_corpus(
     db: AsyncSession,
     name: str,
     description: str = "",
+    *,
+    if_absent: bool = False,
 ) -> dict:
     """Create a corpus. Raises ValueError if the name is taken or invalid.
+
+    With `if_absent`, a corpus that already exists, or that another session
+    creates at the same moment, is not an error: the call returns it. That is
+    what a first sync means. Checking for the name and then inserting left a gap
+    between the two, and two first syncs into a new corpus could both see it
+    missing; one then failed with "already exists". The insert itself now
+    decides, under the table's own uniqueness, so there is no gap.
 
     Requires the unrestricted administrative identity, and that is not an
     oversight. A corpus row is only insertable when its id is inside the caller's
@@ -89,18 +98,22 @@ async def create_corpus(
     require_permission(principal, "manage_corpus", "create a corpus")
     corpus_id = corpus_id_for_name(name)
 
-    existing = await get_corpus_by_name(db, name)
-    if existing:
-        raise ValueError(f"corpus '{name}' already exists")
-
-    await db.execute(
+    created = await db.execute(
         text("""
             INSERT INTO corpora (id, name, description)
             VALUES (:id, :name, :description)
+            ON CONFLICT DO NOTHING
         """),
         {"id": corpus_id, "name": name, "description": description},
     )
     await db.commit()
+    if created.rowcount == 0:
+        if not if_absent:
+            raise ValueError(f"corpus '{name}' already exists")
+        existing = await get_corpus_by_name(db, name)
+        if existing:
+            return existing
+        raise ValueError(f"corpus '{name}' already exists")
     return {"id": corpus_id, "name": name, "description": description}
 
 
@@ -186,7 +199,7 @@ async def get_or_create_corpus(db: AsyncSession, name: str) -> dict:
     existing = await get_corpus_by_name(db, name)
     if existing:
         return existing
-    return await create_corpus(db, name)
+    return await create_corpus(db, name, if_absent=True)
 
 
 async def list_corpora(db: AsyncSession) -> list[dict]:
