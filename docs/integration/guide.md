@@ -134,6 +134,14 @@ DB value without updating the environment makes every token fail verification,
 so requests return 0 rows until both sides agree. Readiness (`/health/ready`)
 reports `not_ready` while they differ.
 
+**A faster server for a large corpus.** Add `VERILORE_READ_CACHE=1` to the
+server's environment, and each worker keeps the archive and the claim vectors of
+the four corpora it read most recently, reloading a corpus only when it has
+changed. At 25,000 claims that takes about a second off each recall, brief and
+check. Off by default; a worker holds roughly 40 MB of vectors per 25,000 claims.
+It helps any long-running process (this server, `verilore-mcp`, the runtime the
+CLI uses), not a one-off script.
+
 Point your app at the server:
 
 ```python

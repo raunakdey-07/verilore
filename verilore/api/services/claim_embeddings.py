@@ -163,6 +163,13 @@ async def load_cached(
     """
     if not wanted:
         return {}
+    from verilore.api.services import read_cache
+
+    caching = read_cache.enabled()
+    if caching:
+        held = read_cache.cached_vectors(corpus_id, wanted, model, dimension)
+        if held is not None:
+            return held
     rows = await db.execute(
         text("""
             SELECT claim_id, representation_hash, vector_send(embedding) AS vector
@@ -187,6 +194,8 @@ async def load_cached(
         decoded = _decode_vector(vector, dimension)
         if decoded is not None:
             out[claim_id] = decoded
+    if caching:
+        read_cache.keep_vectors(corpus_id, wanted, out, model, dimension)
     return out
 
 

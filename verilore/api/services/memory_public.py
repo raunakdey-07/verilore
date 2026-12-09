@@ -667,9 +667,17 @@ async def execute_in_session(db, operation: str, request: MemoryRequest, vectori
     # text, and chunk text is the bulk of the payload. It also reads no version
     # content or metadata: authority comes from claims, evidence and the version
     # graph. The raw history surface still returns all of it.
-    versions = await memory._load(
-        db, corpus["id"], as_of=cutoff, chunk_text=False, version_text=False
-    )
+    from verilore.api.services import read_cache
+
+    def load():
+        return memory._load(db, corpus["id"], as_of=cutoff, chunk_text=False, version_text=False)
+
+    if cutoff is None and read_cache.enabled():
+        # Opt-in (`VERILORE_READ_CACHE=1`): the current archive, reloaded only when
+        # the corpus has changed. See `read_cache`.
+        versions = await read_cache.load_archive(db, corpus["id"], load)
+    else:
+        versions = await load()
     if saved:
         ids = set(saved["version_ids"])
         versions = [v for v in versions if v["id"] in ids]
