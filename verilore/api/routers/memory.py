@@ -24,6 +24,14 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from verilore.api.models.memory import FeedResponse, MemoryRequest, MemoryResponse, MemoryWire
 from verilore.api.models.remember import RevalidateRequest, RememberRequest, RememberResult
+from verilore.api.models.writing import (
+    BriefRequest,
+    BriefResult,
+    CheckBatchRequest,
+    CheckBatchResult,
+    CheckRequest,
+    CheckResult,
+)
 
 logger = logging.getLogger("verilore.ops")
 
@@ -356,3 +364,129 @@ async def revalidate(request: RevalidateRequest) -> dict:
     result["verdict"] = verdict
     result["status"] = verdict
     return result
+
+
+# ------------------------------------------------------------ brief and check
+#
+# The two operations a writing app needs most, reachable over HTTP like every
+# other one. Each reads current, approved memory through `execute_memory`, the
+# same scope check every read route takes, then renders or checks in a worker
+# thread: both are pure-Python work over every approved line, seconds on a large
+# corpus, and on the event loop they would stall `/health/*` and every other
+# request until they finished.
+
+
+async def _approved(corpus: str, path_prefix, valid_at) -> MemoryResponse:
+    """Current approved memory in scope, as `brief` and `check` read it in the SDK."""
+    from pydantic import ValidationError
+
+    try:
+        request = MemoryRequest(corpus=corpus, query="", path_prefix=path_prefix, valid_at=valid_at)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "invalid_request", "message": exc.errors()[0]["msg"]},
+        ) from exc
+    return await execute_memory("current", request)
+
+
+def _check_result(checked) -> CheckResult:
+    from verilore.check import render_feedback
+
+    return CheckResult(**checked.as_dict(), feedback="" if checked.ok else render_feedback(checked))
+
+
+@router.post("/brief", response_model=BriefResult)
+async def brief(request: BriefRequest) -> BriefResult:
+    """Approved memory in scope, as plain lines for a model's prompt.
+
+    Every current, approved claim under `path_prefix`, sized by `max_chars` or
+    `max_tokens`. With `task`, the lines it is about are kept first when not
+    everything fits. The same brief `verilore brief` prints and the SDK returns.
+    """
+    import asyncio
+
+    from verilore.brief import render_brief
+
+    response = await _approved(request.corpus, request.path_prefix, request.valid_at)
+    try:
+        rendered = await asyncio.to_thread(
+            render_brief,
+            response,
+            path_prefix=request.path_prefix,
+            max_chars=request.max_chars,
+            max_tokens=request.max_tokens,
+            task=request.task,
+            must=request.must,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422, detail={"code": "invalid_request", "message": str(exc)}
+        ) from exc
+    return BriefResult(
+        corpus=request.corpus,
+        text=rendered.text,
+        claim_ids=list(rendered.claim_ids),
+        task=rendered.task,
+        omitted=rendered.omitted,
+        omitted_rules=rendered.omitted_rules,
+        omitted_must=rendered.omitted_must,
+        withheld=dict(rendered.withheld),
+        conflicts=rendered.conflicts,
+        expired=rendered.expired,
+        approx_tokens=rendered.approx_tokens,
+    )
+
+
+@router.post("/check", response_model=CheckResult)
+async def check(request: CheckRequest) -> CheckResult:
+    """Check a draft against approved memory.
+
+    Each finding names the approved line it breaks. `feedback` says exactly what
+    to change, for a model fixing its own draft; `needs_review` lists the rules no
+    exact check can test. The same check `verilore check` runs.
+    """
+    import asyncio
+
+    from verilore.check import check_draft
+
+    response = await _approved(request.corpus, request.path_prefix, request.valid_at)
+    checked = await asyncio.to_thread(
+        check_draft,
+        request.draft,
+        response,
+        channel=request.channel,
+        unsupported=request.unsupported,
+        supported_by=[request.task] if request.task else [],
+    )
+    return _check_result(checked)
+
+
+@router.post("/check/batch", response_model=CheckBatchResult)
+async def check_batch(request: CheckBatchRequest) -> CheckBatchResult:
+    """Check several drafts against the same approved memory, read once.
+
+    One draft per channel of a campaign is the case it is for: the memory is
+    read and its lines prepared once, not once per draft. Results come back in
+    the order the drafts were given.
+    """
+    import asyncio
+
+    from verilore.check import check_draft
+
+    response = await _approved(request.corpus, request.path_prefix, request.valid_at)
+
+    def run_all():
+        return [
+            check_draft(
+                item.draft,
+                response,
+                channel=item.channel,
+                unsupported=request.unsupported,
+                supported_by=[item.task] if item.task else [],
+            )
+            for item in request.items
+        ]
+
+    checked = await asyncio.to_thread(run_all)
+    return CheckBatchResult(corpus=request.corpus, results=[_check_result(one) for one in checked])

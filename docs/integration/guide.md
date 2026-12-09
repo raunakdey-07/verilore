@@ -572,9 +572,47 @@ or a minimum ("at least 3 hashtags") counts the other way too: a draft with too
 few is a finding, and the instruction says to add. `verilore check draft.txt` does the same from a file or
 from standard input (`-`) and exits 1 on a finding, so it can gate a pipeline;
 `--feedback` prints the instruction instead of the report, `--task` names the
-request, `--allow-unsupported` turns off the made-up value check. Over MCP,
+request, `--allow-unsupported` turns off the made-up value check, and `--valid-at` checks against a later moment (`verilore brief` takes it too). Over MCP,
 `memory_check` returns the report and the instruction, so an agent can fix its
 own draft before anyone sees it.
+
+**Over HTTP.** `POST /api/memory/brief`, `POST /api/memory/check` and `POST
+/api/memory/check/batch` are the same calls for an app that does not run Python,
+behind the same credential and scope as every other memory route. The batch
+reads memory once for all its drafts (at most 16), so one draft per channel costs
+one read. A check returns `feedback`, the instruction for the model, beside the
+findings. `valid_at` on any of them (a date, or a time with its zone) gives the
+lines approved at that moment: a draft for a launch next week is checked against
+the offer that starts then, not today's.
+
+```python
+headers = {"Authorization": f"Bearer {BRAND_MEMORY_KEY}"}
+spring = {"corpus": os.environ["BRAND_CORPUS"], "path_prefix": ["brand", "campaigns/spring"]}
+
+http_brief = httpx.post(
+    f"{client_url}/api/memory/brief",
+    headers=headers,
+    json={**spring, "task": "Instagram caption for the spring launch", "max_tokens": 500},
+)
+assert http_brief.status_code == 200, http_brief.text
+assert "14 March 2027" in http_brief.json()["text"]
+
+http_checks = httpx.post(
+    f"{client_url}/api/memory/check/batch",
+    headers=headers,
+    json={
+        **spring,
+        "items": [
+            {"draft": "Our curated spring range lands soon.", "channel": "Instagram"},
+            {"draft": "Our spring range lands soon.", "channel": "email"},
+        ],
+    },
+)
+assert http_checks.status_code == 200, http_checks.text
+results = http_checks.json()["results"]
+assert [r["ok"] for r in results] == [False, True], results
+print(results[0]["feedback"])  # what to change in the Instagram draft
+```
 
 **What reads as a ban.** A prohibition (never, do not, avoid, no, retire, stop
 using) followed by quoted text, by "the word X", by examples after "such as"
