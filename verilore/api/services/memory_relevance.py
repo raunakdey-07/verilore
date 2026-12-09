@@ -717,7 +717,12 @@ def relevance(
     # answered that nothing matched. With fewer than two live lines nothing can
     # be common to the corpus. Only the lexical score reads `common`.
     live = sum(1 for cid in ids if claims[cid].status in ("CURRENT", "CONFLICTING"))
-    common = frozenset.intersection(*documents) if len(documents) > 1 and live > 1 else frozenset()
+    # Common to every candidate's own words, not to its key or path. A claim's
+    # key is built from its heading, and every claim in a one-section file shares
+    # one heading and one path: counting them made the heading's words "common",
+    # stripped the subject from the question, and scored the answer 0.0.
+    own_terms = [claim_terms(claims[c].claim) for c in ids]
+    common = frozenset.intersection(*own_terms) if len(own_terms) > 1 and live > 1 else frozenset()
     # Depends on neither the topic nor the gate, so it is computed once. Rebuilding
     # this per candidate and per topic was the dominant cost at scale.
     reduced = [document - common for document in documents]
@@ -786,9 +791,17 @@ def relevance(
     def score(i: int, position: int) -> float:
         if lexical:
             query_terms = topic_terms[i]
-            if not query_terms:
+            if query_terms:
+                return len(query_terms & reduced[position]) / len(query_terms)
+            # Every word of the question is in every candidate's own text ("The
+            # primary datastore is ...", "The primary datastore runs ..."). The
+            # words still say which claims are about it; they just cannot rank
+            # them. Scored against the whole document, so those claims tie and the
+            # verdict says so, where the question used to score 0.0 and abstain.
+            full_terms = question_terms[i]
+            if not full_terms:
                 return 0.0
-            return len(query_terms & reduced[position]) / len(query_terms)
+            return len(full_terms & documents[position]) / len(full_terms)
         if columns is not None:
             return float(columns[i][position])
         return _dot_scalar(topic_vectors[i], cached[ids[position]])
