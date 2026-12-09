@@ -1,32 +1,27 @@
 """A small tenant keeps its neighbours when a large one shares the table.
 
-`idx_claim_embeddings_hnsw` is one global index over `memory_claim_embeddings`, so
-its candidates are drawn from every corpus and the corpus filter lands afterwards.
-`hnsw.ef_search` is 40, so a corpus holding vectors *closer to the query* than the
-small corpus's own fills all 40 slots and the small tenant gets none of them. That
-is the geometry: B's vectors sit on the query's own direction, distance 0; A's sit
-one bucket away, about 0.17. With 100 rows in B there is no headroom.
+`idx_claim_embeddings_hnsw` (migration 012) was one global index over
+`memory_claim_embeddings`, so its candidates were drawn from every corpus and the
+corpus filter landed afterwards. `hnsw.ef_search` is 40, so a corpus holding
+vectors *closer to the query* than the small corpus's own filled all 40 slots and
+the small tenant got none of them. That is the geometry here: B's vectors sit on
+the query's own direction, distance 0; A's sit one bucket away, about 0.17. With
+100 rows in B there is no headroom.
 
-Below `SMALL_CORPUS_EXACT` the neighbour search takes the graph out of reach --
-`SET LOCAL enable_indexscan = off` -- and A gets all five of its neighbours back.
+Migration 017 dropped the index, so the neighbour search is exact at every size,
+and A gets all five of its neighbours back with no planner setting involved.
 
 ## What is asserted here, and why nothing else is
 
 Two properties, both of which the code determines rather than the planner:
 
 * the small tenant is served the same five neighbours an exact scan finds, and
-* the graph is absent from the fallback's plan.
+* the graph is absent from the plan.
 
-The second is deterministic because `enable_indexscan = off` forbids every index
-scan the graph could be reached through, whatever the table size or the runner's
-cost model. The first is a statement about the archive's answer.
-
-What this file deliberately does **not** assert is *which index PostgreSQL picks*
-for a query the product does not issue. An earlier version did, and it passed
-locally and failed on CI at the same 120 rows: on the runner the planner chose a
-plain `Sort` rather than `idx_claim_embeddings_hnsw`, because a graph walk is not
-cheaper than sorting 120 rows. That is the planner's judgement, not a property of
-the code, and pinning it makes the test a statement about table size.
+What this file deliberately does **not** assert is *which plan PostgreSQL picks*
+for the exact scan. An earlier version pinned a plan, and it passed locally and
+failed on CI at the same 120 rows. That is the planner's judgement, not a
+property of the code, and pinning it makes the test a statement about table size.
 
 Claims and evidence go through `IngestionService`, which owns the deferred
 triggers, the id derivation and the CHECKs. Only the cached vectors are injected,
@@ -85,10 +80,9 @@ def _id(seed: str) -> str:
 async def two_corpora(monkeypatch):
     """A small tenant and a louder one in the same database, rolled back.
 
-    Every migration is applied, so `012`'s index is present -- without it there is
-    no graph to starve and the test would pass for the wrong reason. DDL is
-    transactional, so dropping the corpus-scoped B-tree here is undone by the
-    rollback with the rest of the fixture.
+    Every migration is applied, 017 included, so this is the schema a user runs.
+    DDL is transactional, so dropping the corpus-scoped B-tree here is undone by
+    the rollback with the rest of the fixture.
     """
     import os
 
@@ -220,9 +214,9 @@ async def _exact(db, corpus: str) -> list[str]:
 async def test_the_small_tenant_keeps_all_five_of_its_neighbours(two_corpora):
     """The recall assertion, and the one that has to go red.
 
-    With `SMALL_CORPUS_EXACT = 0` the graph answers instead, its 40 slots are all
-    corpus B, and the small tenant is served nothing -- so `served` is empty
-    against five exact neighbours.
+    With migration 012's graph in place and no planner setting to keep it out,
+    its 40 slots are all corpus B and the small tenant is served nothing -- so
+    `served` is empty against five exact neighbours.
     """
     db, small, _ = two_corpora
     exact = await _exact(db, small)
@@ -231,13 +225,12 @@ async def test_the_small_tenant_keeps_all_five_of_its_neighbours(two_corpora):
     assert served == exact, f"served {served} against exact {exact}"
 
 
-async def test_the_graph_is_excluded_from_the_fallbacks_plan(two_corpora):
-    """The fallback must not reach the graph, and must not be a table scan.
+async def test_the_graph_is_excluded_from_the_plan(two_corpora):
+    """The neighbour search cannot reach a graph, with no setting to keep it out.
 
-    This fixture drops `idx_claim_embeddings_lookup` on purpose, to stop the
-    planner preferring it over the graph, so the corpus-scoped plan here is a
-    `Seq Scan` over 120 rows. That is cheap and correct at this size; the point
-    is that the graph is out of the plan either way.
+    This fixture drops `idx_claim_embeddings_lookup`, so the corpus-scoped plan
+    here is a `Seq Scan` over 120 rows. That is cheap and correct at this size;
+    the point is that no graph is in the plan.
     """
     db, small, _ = two_corpora
     params = {"c": small, "m": MODEL, "d": DIM, "v": _unit_vector(NEAR_BUCKET)}
@@ -247,7 +240,5 @@ async def test_the_graph_is_excluded_from_the_fallbacks_plan(two_corpora):
         "   AND embedding IS NOT NULL"
         " ORDER BY embedding <=> CAST(:v AS vector) LIMIT 5"
     )
-    await db.execute(sa.text("SET LOCAL enable_indexscan = off"))
-    await db.execute(sa.text("SET LOCAL enable_indexonlyscan = off"))
     plan = "\n".join(r[0] for r in (await db.execute(sa.text(query), params)).all())
     assert "idx_claim_embeddings_hnsw" not in plan, plan

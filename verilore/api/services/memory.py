@@ -458,9 +458,9 @@ async def _insert_version(
 
 #: How many nearest cached vectors `_nearest_active_claims` fetches.
 #:
-#: A *result* count, not a candidate pool. HNSW returns the true nearest N across
-#: the whole corpus, so a claim outside the N is genuinely further away rather
-#: than excluded for being old. The earlier `ACTIVE_CLAIM_SCAN_LIMIT` was the
+#: A *result* count, not a candidate pool. The scan is exact over the whole
+#: corpus, so a claim outside the N is genuinely further away rather than
+#: excluded for being old. The earlier `ACTIVE_CLAIM_SCAN_LIMIT` was the
 #: other thing: a slice of the corpus by observation time, with the rest
 #: unsearched and nothing in the receipt saying so.
 #:
@@ -470,36 +470,21 @@ async def _insert_version(
 NEIGHBOUR_FETCH = 40
 
 
-#: At or below this many cached vectors in the corpus, the neighbour search is a
-#: sequential scan of the corpus's own rows rather than an HNSW walk. Measured at
-#: well under a millisecond for 3,000 rows, and exact.
+#: The neighbour search is an exact scan of the corpus's own rows, at every size.
 #:
-#: `idx_claim_embeddings_hnsw` is a single global index over the whole table, so
-#: an ANN walk picks its `ef_search` candidates from every corpus in the database
-#: and the `corpus_id` filter is applied afterwards. Where that filter arrives from
-#: RLS rather than from the predicate, a small tenant loses: on `pgvector 0.5.1`,
-#: which has no `iterative_scan`, a 50-claim corpus sharing a table with 10,000
-#: others recovered **0 of 5** of its true neighbours and returned 1 of the 5 rows
-#: asked for. Below this many rows the index buys nothing anyway -- the planner
-#: picks a corpus-scoped B-tree and the result is exact -- so the scan is the same
-#: answer for a different reason, and it stays right when the corpus grows past the
-#: point where the planner would have chosen the graph.
-SMALL_CORPUS_EXACT = 1000
-
-#: The corpus-scoped count that decides between the two. Separate from the
-#: threshold so a test can state the boundary without restating the policy.
-SMALL_CORPUS_COUNT_SQL = """
-            SELECT count(*) FROM memory_claim_embeddings
-            WHERE corpus_id = :c AND embedding_model = :model
-              AND embedding_dimension = :dim AND embedding IS NOT NULL
-"""
+#: Until migration 017 a corpus above a thousand vectors walked
+#: `idx_claim_embeddings_hnsw` instead. That index was global, so its candidates
+#: came from every corpus and the corpus filter landed afterwards: at 25,000
+#: vectors it returned 29 of the 40 neighbours asked for, and a small tenant
+#: beside a large one could get none of its own. The exact scan returns all 40 in
+#: 32 ms at 25,000 vectors, and the index cost every sync far more than that: 62
+#: of the 107 seconds of a fresh 25,000-claim sync were spent keeping it up.
 
 #: The nearest-neighbour half, on its own, so a plan can be read for it.
 #:
-#: Split out from `NEAREST_ACTIVE_SQL` because the thing that has to use the HNSW
-#: index is exactly this subquery. The active-ness joins around it can be a
-#: nested loop without making the neighbour search sequential, and a test that
-#: cannot `EXPLAIN` this part cannot say the index is used at all.
+#: Split out from `NEAREST_ACTIVE_SQL` so its plan can be read on its own: the
+#: corpus-scoped `(corpus_id, embedding_model, embedding_dimension)` B-tree, or a
+#: scan when the corpus is most of the table.
 NEIGHBOUR_SQL = """
             SELECT claim_id, 1 - (embedding <=> CAST(:q AS vector)) AS similarity
             FROM memory_claim_embeddings
@@ -579,11 +564,10 @@ async def _nearest_active_claims(
     is why `NEAREST_ACTIVE_SQL` is a module constant: a plan that cannot be read
     without calling the function cannot be `EXPLAIN`ed.
 
-    **A small corpus does not use the graph.** `idx_claim_embeddings_hnsw` is one
-    global index over the whole table, so its candidates are drawn from every
-    corpus in the database and the `corpus_id` filter lands afterwards. Below
-    `SMALL_CORPUS_EXACT` vectors the scan is exact, sub-millisecond, and immune to
-    that. Above it the graph is what makes the search affordable, so it stays.
+    **The search is exact.** It used to walk a global HNSW index above a
+    thousand vectors, which drew its candidates from every corpus and returned
+    short lists (29 of 40 at 25,000 vectors). Migration 017 dropped that index;
+    see `NEIGHBOUR_FETCH`.
     """
     params = {
         "c": corpus_id,
@@ -594,20 +578,6 @@ async def _nearest_active_claims(
         "limit": int(limit),
         "doc": exclude_document,
     }
-    small = int(
-        (
-            await db.execute(
-                text(SMALL_CORPUS_COUNT_SQL),
-                {"c": corpus_id, "model": model, "dim": dimension},
-            )
-        ).scalar()
-        or 0
-    )
-    if small <= SMALL_CORPUS_EXACT:
-        # One transaction-local setting pair, so the exact plan cannot leak into
-        # the caller's session or into the next query on this connection.
-        await db.execute(text("SET LOCAL enable_indexscan = off"))
-        await db.execute(text("SET LOCAL enable_indexonlyscan = off"))
     rows = (await db.execute(text(NEAREST_ACTIVE_SQL), params)).all()
     return [
         {
