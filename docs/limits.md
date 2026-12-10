@@ -1,0 +1,66 @@
+# What Verilore does not do
+
+The limits worth knowing before you build on it, in one place. The README
+lists the few that decide whether it fits; this is the full list.
+
+- **It does not decide what is true.** It records what was written, attributed.
+  Correctness of the original source is never established — only its provenance.
+- **It does not infer claims.** Every claim is a line from a document (a list
+  item, a table row, a `Key: Value` line or a sentence of a paragraph) or a
+  statement you gave it, quoted back unchanged.
+- **It is not a vector store.** Retrieval is one stage of a pipeline that ends in
+  provenance, not the product.
+- **It does not authenticate its own history.** A receipt proves internal
+  consistency. Trust requires an anchor you pinned yourself, outside this system.
+- **A draft section of an approved document is searchable.** Search and the
+  other chunk routes skip draft, rejected and superseded documents, but not a
+  `## Brainstorm` section inside an approved one (#138).
+- **A pack's budget is characters.** `pack`'s `budget` is a character count of
+  the JSON response. A brief, which is what a prompt gets, takes `max_tokens`.
+- **`check` is exact, not a reader.** It finds banned words and marks, values
+  that differ from approved ones, are past a limit or are stated nowhere, and
+  channel limits. Tone, voice, a rule about an action ("Never claim health
+  benefits") and what a sentence implies stay with a reviewer; its report lists
+  those rules under "Needs a reviewer".
+- **No metadata filters.** Scoping is by corpus and `path_prefix`.
+- **No single-claim deletion.** The archive is append-only. A line is withdrawn
+  by rejecting it (`verilore reject`, or a new `rejected` version of the same
+  key), which withholds it from every read and keeps it in `history`.
+- **No model result for the brief yet.** The hard benchmark's model-free
+  measures are committed ([measures](../benchmarks/governed_context/hard/measures.md)):
+  what a brief, a `grep` and the whole kit carry at a fixed size. The same tasks
+  run through a model, which would show the difference in what it writes, are
+  not committed yet (#207).
+- **Every sentence in a paragraph becomes a claim.** Verilore reads prose
+  sentence by sentence and cannot tell a rule from a remark. Notes written as
+  narrative will add lines nobody meant as rules; give such a document
+  `prose: rules` or `prose: off` in its frontmatter.
+- **Without the model, a text-only document is found by keyword only.** Under
+  `VERILORE_LEXICAL=1`, or when the model is not installed (the ingest then warns
+  `embedding_unavailable`), its text is stored without a vector until
+  `verilore reindex` adds one (#173).
+- **A supersession retires one claim.** `--supersedes` names it, or `--topic-key`
+  retires whatever is live under that key, and either works across files. Where two
+  documents disagree under one key and neither is retired, recall reports the
+  disagreement rather than picking one.
+- **A `claims:` block is YAML, and YAML is strict.** A backtick, a colon-space or
+  a leading `@` in an evidence quote discards the whole block. Quote the value.
+  The ingest now says `frontmatter_unparseable` instead of `no_claims_declared`.
+- **An agent can write memory, as a draft.** `memory_remember` is one of 19 MCP
+  tools and the first that writes. What it saves is a draft: stored with its
+  evidence and withheld from `brief`, `current` and `pack` until a person
+  approves it (`verilore approve`, or the file's `status:`). Approving is not an
+  MCP tool: a model can suggest a line, never approve one. Without `file=` the evidence for the claim is the statement
+  itself, so it proves what the agent was told and not that it is true
+  ([why, and the review it needs](authoring.md#memory_remember)).
+- **The install is 216 MB, not gigabytes**, unless you ask. Every latency and size
+  figure recorded up to v0.9.1 measured a `sentence-transformers` import, because
+  that was the default then; those figures describe the opt-in `[torch]` stack, not
+  what you get now. See [the quickstart](quickstart.md) for both sizes and what the extra
+  is for.
+- **`--as-of` queries need a timestamp you actually wrote at.** Memory is stamped
+  when it is recorded, so a time-travel query dated before the write returns
+  nothing. There is no backdating.
+- **Retrieval quality is measured on small frozen sets**, not on your corpus.
+  See [evaluation](evaluation/) for what was actually measured, including
+  the questions the current system gets wrong.

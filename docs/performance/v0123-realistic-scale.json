@@ -1,0 +1,171 @@
+{
+  "what": "Scale on a kit shaped the way brands write one: approved Markdown, 50 bullet lines per file, each about its own subject, no conflicts.",
+  "script": "scripts/benchmark/realistic_scale.py",
+  "measured": "2026-12-09",
+  "host": {
+    "cpus": 2,
+    "postgresql": "16.15",
+    "pgvector": "0.6.0",
+    "python": "3.11"
+  },
+  "model": "a stand-in model with the real model's interface, so model inference is excluded from every figure",
+  "how": "One process per run, after one warm-up recall. Each call is timed three times: the first is what a one-off CLI command pays, the later ones what a warm process pays (the runtime, the HTTP or MCP server, an app holding a Verilore). sync_ms is a fresh sync of the whole kit into a new corpus. Runs were taken one after another on the same host, v0.12.2 against a database at migration 016, v0.12.3 against one at 017.",
+  "runs": [
+    {
+      "code": "v0.12.2 (10afe2b)",
+      "claims": 6000,
+      "files": 120,
+      "read_cache": false,
+      "sync_ms": 10797,
+      "ms": {
+        "recall": [
+          834,
+          893,
+          793
+        ],
+        "brief": [
+          589,
+          521,
+          557
+        ],
+        "check": [
+          1045,
+          1100,
+          1100
+        ]
+      },
+      "python": "3.11.18",
+      "cpus": 2
+    },
+    {
+      "code": "v0.12.3",
+      "claims": 6000,
+      "files": 120,
+      "read_cache": false,
+      "sync_ms": 6574,
+      "ms": {
+        "recall": [
+          531,
+          602,
+          616
+        ],
+        "brief": [
+          548,
+          400,
+          417
+        ],
+        "check": [
+          925,
+          549,
+          507
+        ]
+      },
+      "python": "3.11.18",
+      "cpus": 2
+    },
+    {
+      "code": "v0.12.3",
+      "claims": 6000,
+      "files": 120,
+      "read_cache": true,
+      "sync_ms": 7131,
+      "ms": {
+        "recall": [
+          273,
+          275,
+          307
+        ],
+        "brief": [
+          424,
+          309,
+          285
+        ],
+        "check": [
+          789,
+          490,
+          483
+        ]
+      },
+      "python": "3.11.18",
+      "cpus": 2
+    },
+    {
+      "code": "v0.12.2 (10afe2b)",
+      "claims": 25000,
+      "files": 500,
+      "read_cache": false,
+      "sync_ms": 76619,
+      "ms": {
+        "recall": [
+          4204,
+          4205,
+          3812
+        ],
+        "brief": [
+          2523,
+          2728,
+          3021
+        ],
+        "check": [
+          5196,
+          5285,
+          5660
+        ]
+      },
+      "python": "3.11.18",
+      "cpus": 2
+    },
+    {
+      "code": "v0.12.3",
+      "claims": 25000,
+      "files": 500,
+      "read_cache": false,
+      "sync_ms": 29649,
+      "ms": {
+        "recall": [
+          2900,
+          2956,
+          3396
+        ],
+        "brief": [
+          2560,
+          2161,
+          2269
+        ],
+        "check": [
+          4253,
+          3096,
+          2974
+        ]
+      },
+      "python": "3.11.18",
+      "cpus": 2
+    },
+    {
+      "code": "v0.12.3",
+      "claims": 25000,
+      "files": 500,
+      "read_cache": true,
+      "sync_ms": 36547,
+      "ms": {
+        "recall": [
+          1533,
+          1470,
+          1542
+        ],
+        "brief": [
+          2464,
+          1878,
+          2219
+        ],
+        "check": [
+          3836,
+          2656,
+          2203
+        ]
+      },
+      "python": "3.11.18",
+      "cpus": 2
+    }
+  ]
+}
