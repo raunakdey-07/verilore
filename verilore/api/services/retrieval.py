@@ -100,7 +100,8 @@ class RetrievalService:
         await self._ensure_chunk_vectors(corpus_id)
         fetch_k = max(k, candidate_k) if (rerank and query_text) else k
 
-        where_clauses = ["c.embedding IS NOT NULL"]
+        # `.verilore/` holds Verilore's own records, never a source to search.
+        where_clauses = ["c.embedding IS NOT NULL", "left(d.path, 10) <> '.verilore/'"]
         params: dict = {"query": _to_pgvector(query_vector), "k": fetch_k * 3 if rrf else fetch_k}
 
         if corpus_id:

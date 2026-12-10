@@ -315,7 +315,11 @@ async def _stored_metadata(db, corpus_id: str) -> dict[str, dict]:
             """),
         {"corpus": corpus_id},
     )
-    return {row.path: dict(row.metadata or {}) for row in rows}
+    # Verilore's own records (`.verilore/`) declare `status: approved`; counted
+    # here they would make every unmarked file look like a draft beside them.
+    return {
+        row.path: dict(row.metadata or {}) for row in rows if not row.path.startswith(".verilore/")
+    }
 
 
 def _unmarked_warnings(path: str, own: dict, others: dict[str, dict], *, held: bool) -> list[dict]:
@@ -1017,6 +1021,7 @@ class IngestionService:
         topic_key: str | None = None,
         embed_chunks: bool | None = None,
         unmarked_rule: str | None = None,
+        reserved: bool = False,
     ) -> dict:
         """Ingest a single Markdown file into the given corpus.
 
@@ -1044,6 +1049,14 @@ class IngestionService:
         `"hold"` also holds the first as a draft, as a sync does.
         """
         path = path or "unknown"
+        from verilore.api.services.settlements import RESERVED_PREFIX, is_reserved
+
+        if is_reserved(path) and not reserved:
+            # `.verilore/` holds people's decisions (`settlements`); a document
+            # written there from outside could approve anything.
+            raise ValueError(
+                f"{path}: paths under {RESERVED_PREFIX} are reserved for Verilore's own records"
+            )
         async with session_scope() as db:
             unmarked = None
             others: dict[str, dict] = {}
@@ -1144,6 +1157,12 @@ class IngestionService:
         suffixes = sync_formats(formats)
         walked = sorted(path for path in repo_path.rglob("*") if _is_source(path, suffixes))
         # A file that is a link out of the folder is not read: see `_inside`.
+        # Nor is anything under `.verilore/`, which holds Verilore's own records.
+        walked = [
+            path
+            for path in walked
+            if not path.relative_to(repo_path).as_posix().startswith(".verilore/")
+        ]
         md_files = [path for path in walked if _inside(repo_path, path)]
         kept = set(md_files)
         outside = [path.relative_to(repo_path).as_posix() for path in walked if path not in kept]
@@ -1476,6 +1495,9 @@ class IngestionService:
             (row[0], row[1])
             for row in result.fetchall()
             if row[1] not in keep_paths
+            # Verilore's own records are not files of the folder; a sync with
+            # `--delete-removed` never retires a person's decision.
+            and not row[1].startswith(".verilore/")
             and (suffixes is None or Path(row[1]).suffix.lower() in suffixes)
         ]
         for doc_id, path in stale:

@@ -94,3 +94,18 @@ async def test_bad_input_is_refused_before_any_work(world):
         json={"corpus": BRAND, "draft": "x", "valid_at": "2026-12-20T09:00:00"},
     )
     assert response.status_code == 422, "a time without a zone is ambiguous"
+
+
+@pytest.mark.asyncio
+async def test_settling_review_needs_write_access_and_a_line_as_it_is_now(world):
+    body = {"corpus": BRAND, "claim_ids": ["0000000000000000"]}
+
+    refused = await world.post("/api/memory/approve", "alpha-reviewer", json=body)
+    assert refused.status_code == 403, "a read-only credential cannot approve"
+
+    elsewhere = await world.post("/api/memory/reject", "beta-admin", json=body)
+    assert elsewhere.status_code == 404, "another organisation's corpus is not found"
+
+    stale = await world.post("/api/memory/approve", "alpha-admin", json=body)
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["detail"]["code"] == "changed_since_listed"

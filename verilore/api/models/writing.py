@@ -123,3 +123,38 @@ def parse_valid_at(value: str | None):
             "(2026-12-20T09:00:00+05:30)"
         )
     return moment
+
+
+class SettleLine(Contract):
+    path: str = Field(min_length=1, max_length=1024)
+    #: The line's text, or its SHA-256 (`text_sha256`); one of the two.
+    claim: str | None = Field(default=None, max_length=10_000)
+    text_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
+class SettleRequest(Contract):
+    corpus: str = _CORPUS
+    #: Lines as `review` listed them.
+    claim_ids: list[str] = Field(default_factory=list, max_length=100)
+    #: Lines by path and wording, which stay valid across unrelated syncs.
+    lines: list[SettleLine] = Field(default_factory=list, max_length=100)
+    #: Every line of these documents that is waiting in review.
+    paths: list[str] = Field(default_factory=list, max_length=100)
+    note: str = Field(default="", max_length=1000)
+
+
+class SettledLine(Contract):
+    path: str
+    #: The line and its claim id, as `review` lists them.
+    claim: str
+    claim_id: str
+    text_sha256: str
+    decision: str
+    #: False when the line already had this decision; nothing was written.
+    written: bool
+
+
+class SettleResult(Contract):
+    corpus: str
+    decision: str
+    settled: list[SettledLine]

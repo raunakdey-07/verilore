@@ -59,6 +59,8 @@ TENANT_ROUTES = (
     ("POST", "/api/memory/brief"),
     ("POST", "/api/memory/check"),
     ("POST", "/api/memory/check/batch"),
+    ("POST", "/api/memory/approve"),
+    ("POST", "/api/memory/reject"),
     ("GET", "/api/memory/feed"),
     ("GET", "/api/corpora"),
     ("GET", "/api/corpora/{name}"),

@@ -239,9 +239,12 @@ def _as_client_error(exc: Exception) -> Exception:
     """
     from verilore.api.services.authz import AuthorizationError
     from verilore.api.services.memory_public import MemoryError as ServiceMemoryError
+    from verilore.api.services.settlements import SettleError
 
     if isinstance(exc, MemoryClientError):
         return exc
+    if isinstance(exc, SettleError):
+        return MemoryClientError(exc.code, exc.message, exc.status_code)
     # An authorization refusal carries the same three fields as a service error
     # and, over HTTP, arrives in the same `{"code", "message"}` envelope. Left
     # untranslated, the same refusal would reach a caller as
@@ -1344,6 +1347,89 @@ class MemoryClient:
             check=lambda draft: check_draft(draft, response, channel=channel, supported_by=[task]),
             retries=retries,
         )
+
+    def approve(
+        self,
+        corpus=None,
+        *,
+        claim_ids: "list[str] | tuple[str, ...]" = (),
+        lines: "list[dict] | tuple[dict, ...]" = (),
+        paths: "list[str] | tuple[str, ...]" = (),
+        note: str = "",
+    ) -> dict:
+        """Approve lines `review` showed, without editing their files.
+
+        Name them by `claim_ids` (as `review` lists them), by `lines`
+        (`{"path", "text_sha256"}` or `{"path", "claim"}`, which stay valid
+        across syncs that leave the line alone), or approve every line of the
+        documents in `paths`. An approval holds the exact wording: it survives
+        edits elsewhere in the file and lapses if the line changes, which sends
+        it back to review. A `status:` the file itself sets later wins. A line
+        that changed since it was listed refuses the whole call (409); nothing is
+        written. Needs write access to the corpus.
+        """
+        return self._settle("approved", corpus, claim_ids, lines, paths, note)
+
+    def reject(
+        self,
+        corpus=None,
+        *,
+        claim_ids: "list[str] | tuple[str, ...]" = (),
+        lines: "list[dict] | tuple[dict, ...]" = (),
+        paths: "list[str] | tuple[str, ...]" = (),
+        note: str = "",
+    ) -> dict:
+        """Reject lines `review` showed: they are withheld from every read.
+
+        To keep one side of a disagreement, reject the other. Named exactly as
+        `approve` names them, and bound to the line's wording the same way.
+        """
+        return self._settle("rejected", corpus, claim_ids, lines, paths, note)
+
+    def _settle(self, decision, corpus, claim_ids, lines, paths, note) -> dict:
+        name = self._corpus_name(corpus)
+        body = {
+            "corpus": name,
+            "claim_ids": list(claim_ids),
+            "lines": [dict(line) for line in lines],
+            "paths": list(paths),
+            "note": note,
+        }
+        if self._client.base_url is None:
+            _require_sync()
+            import getpass
+
+            from verilore.api.services.settlements import settle
+
+            try:
+                with self._client._as_caller():
+                    return Verilore._run(
+                        settle(
+                            name,
+                            decision,
+                            claim_ids=body["claim_ids"],
+                            lines=body["lines"],
+                            paths=body["paths"],
+                            note=note,
+                            by=getpass.getuser(),
+                        )
+                    )
+            except MemoryClientError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - one exception type, whichever path ran
+                raise _as_client_error(exc) from exc
+        verb = "approve" if decision == "approved" else "reject"
+        response, attempts = self._send(
+            "post",
+            f"{self._client.base_url}/api/memory/{verb}",
+            json=body,
+            timeout_message=f"{verb.capitalize()} timed out",
+        )
+        if not response.is_success:
+            raise _remote_error(
+                response, f"{verb.capitalize()} failed (HTTP {response.status_code})", attempts
+            )
+        return response.json()
 
     def review(
         self,
