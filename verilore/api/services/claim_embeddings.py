@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import struct
+from collections.abc import Sequence
 from typing import NamedTuple
 
 from sqlalchemy import text
@@ -144,8 +145,11 @@ def _decode_vector(raw: bytes, dimension: int) -> list[float] | None:
 
 async def load_cached(
     db: AsyncSession, corpus_id: str, wanted: dict[str, str], model: str, dimension: int
-) -> dict[str, list[float]]:
+) -> dict[str, Sequence[float]]:
     """Return vectors for claims whose cached text and model both still match.
+
+    Lists when read from the database; float32 arrays when served by the opt-in
+    read cache, which the scorer reads as exactly the same floats.
 
     The rows are selected by the indexed ``(corpus_id, embedding_model,
     embedding_dimension)`` prefix, which is exactly the set this corpus caches

@@ -59,6 +59,30 @@ def test_a_file_link_out_of_the_folder_is_not_read(kit, tmp_path):
 
 
 @needs_db
+def test_a_link_into_an_allowed_root_is_read_and_one_outside_every_root_is_not(
+    kit, tmp_path, monkeypatch
+):
+    """A kit may link a shared file in on purpose, if the operator allowed where it lives."""
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    (shared / "legal.md").write_text(APPROVED + "- Prices include GST.\n")
+    secret = tmp_path / "secret.md"
+    secret.write_text(APPROVED + "- The vault code is 4921.\n")
+    (kit / "legal.md").symlink_to(shared / "legal.md")
+    (kit / "leak.md").symlink_to(secret)
+    monkeypatch.setenv("VERILORE_INGEST_ROOTS", os.pathsep.join([str(kit), str(shared)]))
+
+    summary = _corpus().sync(str(kit))
+
+    assert "legal.md: link_leaves_folder" not in summary.warnings, summary.warnings
+    assert "leak.md: link_leaves_folder" in summary.warnings, summary.warnings
+    assert any(
+        "leak.md: not read:" in line and "VERILORE_INGEST_ROOTS" in line for line in summary.errors
+    ), summary.errors
+    assert summary.claim_count == 2, "real.md and the shared legal.md, never the secret"
+
+
+@needs_db
 def test_a_link_that_stays_in_the_folder_is_read(kit):
     (kit / "sub").mkdir()
     (kit / "sub" / "plans.md").write_text(APPROVED + "- The Team plan costs 79 euros a month.\n")
@@ -78,7 +102,7 @@ def test_a_sidecar_link_out_of_the_folder_is_refused(tmp_path):
     outside.write_text("status: approved\n")
     (folder / "guide.pdf.yaml").symlink_to(outside)
 
-    with pytest.raises(ValueError, match="link to a file outside the folder"):
+    with pytest.raises(ValueError, match="link to a file outside the folder; copy the file in"):
         _sidecar_metadata(folder / "guide.pdf", folder.resolve())
     # Without a folder to stay inside (a single file named directly), nothing changes.
     assert _sidecar_metadata(folder / "guide.pdf") == {"status": "approved"}

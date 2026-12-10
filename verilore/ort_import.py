@@ -107,4 +107,10 @@ def load_dropping_device_notes() -> ModuleType:
             capture.seek(0)
             rest = memoryview(_without_device_notes(capture.read()))
             while rest:
-                rest = rest[os.write(2, rest) :]
+                try:
+                    rest = rest[os.write(2, rest) :]
+                except BrokenPipeError:
+                    # stderr is a pipe its reader closed (`verilore ... 2>&1 |
+                    # head`): there is no one to write the rest to, and failing
+                    # the command here, over a warning, would be worse.
+                    break

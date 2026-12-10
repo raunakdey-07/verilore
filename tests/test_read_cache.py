@@ -111,3 +111,42 @@ def test_a_corpus_erased_and_made_again_is_not_served_from_before(cached, tmp_pa
 
 def test_off_by_default():
     assert not read_cache.enabled() or os.getenv("VERILORE_READ_CACHE") == "1"
+
+
+def test_cached_vectors_are_served_as_stored_and_score_the_same(cached, tmp_path, monkeypatch):
+    """The cache serves its float32 arrays without converting them, and answers the same.
+
+    That an array scores exactly as its list is held in
+    tests/test_claim_embedding_cache.py, with vectors that make the scores differ.
+    """
+    import json
+    from array import array
+
+    from verilore import Verilore
+
+    folder = tmp_path / "kit"
+    folder.mkdir()
+    (folder / "plans.md").write_text(
+        APPROVED
+        + "- The Pro plan costs 29 euros a month.\n"
+        + "- The Team plan costs 79 euros a month.\n"
+        + "- Delivery to Berlin takes 3 days.\n"
+        + "- The refund window is 30 days.\n"
+    )
+    corpus = Verilore(f"cache-{uuid4().hex[:12]}")
+    corpus.sync(str(folder))
+    question = "How much is the Team plan?"
+
+    def scored() -> str:
+        response = corpus.memory.query(question, valid_at=AT)
+        return response.canonical_json() + json.dumps(response.diagnostics(), sort_keys=True)
+
+    first = scored()
+    second = scored()
+
+    assert read_cache.stats["vector_hits"] >= 1, read_cache.stats
+    held = next(iter(read_cache._vectors.values()))
+    vector = next(iter(held.values()))[1]
+    assert isinstance(vector, array) and vector.typecode == "f"
+    monkeypatch.setenv("VERILORE_READ_CACHE", "0")
+    assert first == second == scored()

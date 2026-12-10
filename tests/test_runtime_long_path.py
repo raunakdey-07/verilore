@@ -162,3 +162,28 @@ def test_a_runtime_started_from_a_long_home_folder_is_reachable(long_state, monk
     while runtime_module.socket_path().exists() and time.monotonic() < deadline:
         time.sleep(0.2)
     assert not runtime_module.socket_path().exists()
+
+
+def test_doctor_says_why_a_running_runtime_cannot_be_used(monkeypatch):
+    """A runtime left running by an earlier build refuses this one; doctor says so and how."""
+    from verilore.api import runtime as runtime_module
+    from verilore.cli import doctor
+
+    reason = (
+        "the running runtime is build 81092f1cb17a0b1e but this command is 31dd954f1be60b27. "
+        "Run `verilore runtime stop` to discard it, or VERILORE_RUNTIME=0 to bypass it."
+    )
+    monkeypatch.setattr(
+        runtime_module,
+        "status",
+        lambda: runtime_module.RuntimeStatus(state="failed", detail=reason),
+    )
+    ok, detail, _fix = doctor.check_runtime()
+    assert ok, "the runtime is optional, so it never fails the doctor"
+    assert "not usable" in detail and "verilore runtime stop" in detail, detail
+
+    monkeypatch.setattr(
+        runtime_module, "status", lambda: runtime_module.RuntimeStatus(state="failed")
+    )
+    ok, detail, _fix = doctor.check_runtime()
+    assert ok and "verilore runtime stop" in detail, detail

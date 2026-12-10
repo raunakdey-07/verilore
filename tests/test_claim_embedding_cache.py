@@ -225,6 +225,78 @@ async def test_cached_vectors_select_the_same_keys_and_embed_only_the_question(
     assert work_fresh["embedding_texts"] == 1 + len(cached)
 
 
+@pytest.mark.parametrize("vectorized", [False, True])
+async def test_float32_arrays_score_exactly_as_their_lists(memory_ingestion_db, vectorized):
+    """The opt-in read cache serves float32 arrays, not lists; the scores must not move.
+
+    The vectors differ per claim, so the scores differ and order the keys; the
+    same float32 values given as lists and as arrays must give the same floats,
+    through the scalar scorer and the NumPy one.
+    """
+    import random
+    from array import array
+
+    from verilore.api.services import memory
+    from verilore.api.services.ingestion import IngestionService
+    from verilore.api.services.memory_public import State
+
+    embedder = ing.FixedEmbedder()
+    service = IngestionService(memory_enabled=True)
+    await service.ingest_file(source(DATABASE), "docs/storage.md", memory_ingestion_db[1])
+    await service.ingest_file(
+        source(REASON, key="decision.database.reason"), "docs/why.md", memory_ingestion_db[1]
+    )
+    sessions, corpus = memory_ingestion_db
+    request = MemoryRequest(
+        corpus=await corpus_name(memory_ingestion_db),
+        query=QUESTION,
+        budget=128000,
+        valid_at=VALID_AT,
+    )
+    intent = interpret(request)
+    policy = RelevancePolicy.configured()
+    async with sessions() as db:
+        versions = await memory.history(db, corpus)
+        history = memory_public.project(
+            versions,
+            request.model_copy(update={"query": "", "path": None}),
+            "pack",
+            State(as_of=None, valid_at=VALID_AT),
+            None,
+        )
+        wanted, _texts = await claim_embeddings.pending(db, corpus)
+
+    rng = random.Random(7)
+    arrays = {
+        claim_id: array("f", [rng.uniform(-1, 1) for _ in range(embedder.dimension)])
+        for claim_id in wanted
+    }
+    lists = {claim_id: vector.tolist() for claim_id, vector in arrays.items()}
+
+    from_lists = relevance(
+        history,
+        request,
+        intent.name,
+        embedder,
+        policy,
+        claim_vectors=lists,
+        vectorized=vectorized,
+    )
+    from_arrays = relevance(
+        history,
+        request,
+        intent.name,
+        embedder,
+        policy,
+        claim_vectors=arrays,
+        vectorized=vectorized,
+    )
+
+    assert len(set(from_lists[0].values())) > 1 or len(from_lists[0]) < 2, from_lists[0]
+    assert from_arrays[0] == from_lists[0]
+    assert from_arrays[2] == from_lists[2]
+
+
 async def test_reindex_rebuilds_the_cache_from_the_archive(memory_ingestion_db):
     from verilore.api.services.ingestion import IngestionService
     from verilore.api.services.rehydrate import backfill_claim_embeddings
