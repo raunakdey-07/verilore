@@ -259,7 +259,6 @@ The safe rotation order is: update the DB row first, then roll the environment
 variable, expecting a brief outage while the two are out of sync.
 
 ### Tenant lifecycle
-### Tenant lifecycle
 
 ```bash
 # Onboard
@@ -461,6 +460,10 @@ in `~/.verilore/config.toml` (mode 0600). Every later `verilore` command and
 shell. The server needs the pgvector extension installed, because the first
 migration creates the `vector` extension.
 
+The roles, functions and settings it creates keep the project's first name
+(`mindpalace_owner`, `mindpalace_runtime`, `mp_*`, `mindpalace.*`), so a database
+made by any earlier release upgrades in place; see [Known limitations](#known-limitations).
+
 ### A hosted database (Neon, Supabase, RDS)
 
 Paste the URL your provider gives, query string and all:
@@ -504,4 +507,4 @@ need. The sections above describe it.
   `docs/security.md` for the full model and its limits.
 - M009 intentionally excludes MCP and does not claim broker, CDC, or
 
-Database objects keep their original names (`mp_*`, `mindpalace_*`, `verilore.*`) for compatibility with existing databases.
+Database objects keep their original names for compatibility with existing databases: the roles `mindpalace_owner` and `mindpalace_runtime`, the `mp_*` functions, and the `mindpalace.*` session settings (`mindpalace.tenant_scope`, `mindpalace.scope_token`, `mindpalace.acting_principal`, `mindpalace.erasure`).

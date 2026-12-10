@@ -253,33 +253,35 @@ answer that differs only in what it declines to say is still a wrong answer.
 change makes the modes agree here, that test should be changed with a reason rather
 than left to fail or quietly deleted.
 
-#### The sharpest version of the same limitation
+#### When every line shares the question's words
 
-Ranking scores the terms that **discriminate between candidates** — a term every
-candidate carries cannot tell them apart, so it is removed before scoring. That is
-correct for ranking, and it has a consequence worth knowing before you rely on this
-mode:
-
-```console
-$ VERILORE_LEXICAL=1 verilore recall "What datastore does production use?"
-No memory matched that question.
-  NO_RELEVANT_MEMORY
-```
-
-Two `datastore` memories exist — one superseded, one current — so `datastore` is a term
-*every* candidate carries, it is removed, and lexical ranking has nothing left to score.
-Ask with a term that actually distinguishes them and it answers:
+Ranking scores the terms that **discriminate between candidates**: a term every
+candidate carries cannot tell them apart, so it is removed before scoring. When
+that leaves nothing, as with "What is Acme?" on a file where every line names
+Acme, the question is scored on all of its words instead. The lines tie, and
+recall lists them as ambiguous rather than picking one (each line's source and
+time are left out here):
 
 ```console
-$ VERILORE_LEXICAL=1 verilore recall "When did we switch to CockroachDB?"
-The production datastore is now distributed CockroachDB.
+$ VERILORE_LEXICAL=1 verilore recall "What is Acme?"
+1. Acme is a payments company founded in 2019.
+2. Acme charges 2 percent per transaction.
+3. Acme supports UPI and cards.
+
+Two or more claims score almost the same, so the top one is not safe to act on alone. Check the quote that matches your case:
 ```
 
-This is a property of lexical ranking that predates v0.9.0 and is unchanged by it;
-`verilore/api/services/memory_relevance.py` scores on the reduced term set in both. It is also
-why the CI step for this mode asserts that a *discriminating* question is answered,
-rather than only that the command exits successfully — a mode that abstained on
-everything would otherwise pass.
+Before v0.12.3 this abstained. A word that tells the lines apart picks one:
+
+```console
+$ VERILORE_LEXICAL=1 verilore recall "What does Acme charge per transaction?"
+Acme charges 2 percent per transaction.
+```
+
+A superseded line is not a candidate, so two versions of one fact never tie this
+way: the current one answers. The CI step for this mode asserts that a
+*discriminating* question is answered, rather than only that the command exits
+successfully; a mode that abstained on everything would otherwise pass.
 
 #### A question about something the corpus never names
 

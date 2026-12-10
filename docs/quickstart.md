@@ -130,7 +130,7 @@ nothing, and comes back named in the output as `no_claims_declared`. An authored
 ## What to read next
 
 Nothing. That is the whole first hour. When you need more, the
-[README](../README.md#documentation) table says which one.
+[README](../README.md#read-next) table says which one.
 ---
 
 ## The full walkthrough

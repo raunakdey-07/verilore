@@ -121,9 +121,14 @@ helm/
 # The PyPI page: pyproject.toml's `readme`. Ignored, the wheel and sdist could not
 # be built from a clean clone.
 !/docs/pypi.md
+# Everything Verilore does not do, in one place; the README links it and keeps
+# only the few limits that decide whether it fits.
+!/docs/limits.md
 !/docs/evaluation/
 /docs/evaluation/*
 !/docs/evaluation/m006.md
+# The head-to-head with plain RAG on stale facts; the README links it.
+!/docs/evaluation/stale-facts.md
 !/docs/performance/
 !/docs/performance/**
 monitoring/

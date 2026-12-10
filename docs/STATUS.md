@@ -190,6 +190,46 @@ re-resolution cost. Evidence:
 All of them are held by tests rather than by inspection, as is every property in
 [product/first-use-audit.md](archive/product/first-use-audit.md).
 
+## Measured at v0.12.3: scale on a realistic kit
+
+The figures published for 25,000 claims before v0.12.3 (17 s a query, 11.3 s of it
+projection) came from a fixture that puts every claim on one of 291 shared keys,
+so most of that time was spent pairing claims that disagree. That fixture is kept
+as a worst case for conflict detection (limitation 1 below). These are measured
+on the ordinary case: approved Markdown, 50 bullet lines a file, each about its own
+subject, no conflicts.
+
+Seconds. One host (2 vCPUs), one session, v0.12.2 and v0.12.3 run one after the
+other. A stand-in model, so model inference is in none of them. "First" is the
+first call in a process, which a one-off CLI command pays; "later" is the second
+and third, which a warm process pays: the runtime, the HTTP or MCP server, an app
+holding a `Verilore`.
+
+| 25,000 claims | v0.12.2 | v0.12.3 | v0.12.3, `VERILORE_READ_CACHE=1` |
+|---|---:|---:|---:|
+| sync, from empty | 76.6 | 29.6 | 36.5 |
+| recall, first / later | 4.2 / 3.8–4.2 | 2.9 / 3.0–3.4 | 1.5 / 1.5 |
+| brief, first / later | 2.5 / 2.7–3.0 | 2.6 / 2.2–2.3 | 2.5 / 1.9–2.2 |
+| check, first / later | 5.2 / 5.3–5.7 | 4.3 / 3.0–3.1 | 3.8 / 2.2–2.7 |
+
+| 6,000 claims | v0.12.2 | v0.12.3 | v0.12.3, `VERILORE_READ_CACHE=1` |
+|---|---:|---:|---:|
+| sync, from empty | 10.8 | 6.6 | 7.1 |
+| recall, first / later | 0.83 / 0.79–0.89 | 0.53 / 0.60–0.62 | 0.27 / 0.28–0.31 |
+| brief, first / later | 0.59 / 0.52–0.56 | 0.55 / 0.40–0.42 | 0.42 / 0.29–0.31 |
+| check, first / later | 1.05 / 1.10 | 0.93 / 0.51–0.55 | 0.79 / 0.48–0.49 |
+
+What moved them: sync no longer maintains an HNSW index on every insert
+(migration 017); claim vectors are read in binary, not parsed from text;
+`brief` and `check` keep what they derive from a line's text; and the opt-in read
+cache keeps the archive and the vectors between reads. Sync is the noisiest
+figure: the same v0.12.2 sync of 6,000 claims measured 10.8 s to 17.9 s across
+runs, and the read cache, which a sync does not use, still moved it by a fifth.
+Read it as faster by roughly 1.5x at 6,000 claims and 2.5x at 25,000, not to the
+second. `brief` at 25,000 claims barely moved; its time is in ranking every
+line against the task, which nothing here changed. Every figure, with the three
+calls behind each, is in `docs/performance/v0123-realistic-scale.json`.
+
 ## Measured at v0.9.0
 
 **The user journey.** One command per process, same corpus, mains power, median of
@@ -803,6 +843,16 @@ Ordered by how much they should worry an adopter.
 
 ### 1. Projection does work that grows faster than the corpus **[v0.8.0]**
 
+**[v0.12.3] Restated: this is the dense-key worst case, not scale.** On the
+fixture below every claim on a key states its own value, so every pair on a key is
+a real conflict, and the conflicts reported grow with the square of the claims on
+a key. No implementation can report them in less. v0.12.3 removes the work that
+was not the answer: each claim's canonical value and query match are computed
+once, where they were computed for every pair, and claims that agree are never
+paired. On a kit with ordinary keys and no conflicts, 25,000 claims project
+inside the figures in "Measured at v0.12.3" above. The call counts below are from
+the v0.8.0 code and are kept as the record of what was found.
+
 The strongest evidence is a **call count**, not a stopwatch, because call counts do
 not move when the host is busy. Between 5,002 and 25,000 claims on the scale fixture:
 
@@ -1052,7 +1102,8 @@ Three of these cost real time and are recorded so they are not repeated:
 | Claim | Artifact |
 |---|---|
 | Latency envelope | `docs/performance/status-latency.json` |
-| Latency above 10k | `docs/performance/status-latency-extended.json` |
+| Latency above 10k, dense-key worst case | `docs/performance/status-latency-extended.json` |
+| Scale on a realistic kit, v0.12.2 against v0.12.3 | `docs/performance/v0123-realistic-scale.json` |
 | Correctness, 202 questions | `docs/performance/m0115-experiments.json` |
 | Held-out correctness, 157 questions | `docs/performance/m0130-heldout.json` |
 | Authoritative pack baseline and comparison | `docs/performance/baseline-packs.json` |
@@ -1078,6 +1129,9 @@ PYTHONPATH=scripts/benchmark DATABASE_URL=... HF_HUB_OFFLINE=1 \
 
 PYTHONPATH=scripts/benchmark DATABASE_URL=... HF_HUB_OFFLINE=1 \
   venvmp/bin/python scripts/benchmark/m0130_run_heldout.py
+
+DATABASE_URL=... VERILORE_RUNTIME=0 \
+  venvmp/bin/python scripts/benchmark/realistic_scale.py --claims 25000 --out scale.json
 ```
 
 The latency harness measures each size in its own process by default; that is
