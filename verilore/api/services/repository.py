@@ -360,7 +360,12 @@ async def search_chunks(
     argument is the difference between a filter someone can forget and a
     boundary the call cannot be written without.
     """
-    where_clauses = ["c.embedding IS NOT NULL", "d.corpus_id = :corpus_id"]
+    # `.verilore/` holds Verilore's own records, never a source to search.
+    where_clauses = [
+        "c.embedding IS NOT NULL",
+        "d.corpus_id = :corpus_id",
+        "left(d.path, 10) <> '.verilore/'",
+    ]
     params = {"query": query_vector, "k": k, "corpus_id": corpus_id}
 
     if document_type:

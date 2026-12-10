@@ -31,6 +31,8 @@ from verilore.api.models.writing import (
     CheckBatchResult,
     CheckRequest,
     CheckResult,
+    SettleRequest,
+    SettleResult,
 )
 
 logger = logging.getLogger("verilore.ops")
@@ -490,3 +492,55 @@ async def check_batch(request: CheckBatchRequest) -> CheckBatchResult:
 
     checked = await asyncio.to_thread(run_all)
     return CheckBatchResult(corpus=request.corpus, results=[_check_result(one) for one in checked])
+
+
+# ------------------------------------------------------------ approve and reject
+#
+# The person in the loop settles what `review` shows (`services/settlements`).
+# A write: a read-only credential is refused before anything is loaded.
+
+
+async def _settle(decision: str, request: SettleRequest) -> SettleResult:
+    from verilore.api.services.authz import require_corpus
+    from verilore.api.services.db import current_principal
+    from verilore.api.services.settlements import SettleError, settle
+
+    principal = current_principal()
+    require_corpus(principal, request.corpus, write=True)
+    try:
+        result = await settle(
+            request.corpus,
+            decision,
+            claim_ids=request.claim_ids,
+            lines=[line.model_dump(exclude_none=True) for line in request.lines],
+            paths=request.paths,
+            note=request.note,
+            by=principal.name,
+        )
+    except SettleError as exc:
+        raise HTTPException(
+            status_code=exc.status_code, detail={"code": exc.code, "message": exc.message}
+        ) from exc
+    return SettleResult.model_validate(result)
+
+
+@router.post("/approve", response_model=SettleResult)
+async def approve(request: SettleRequest) -> SettleResult:
+    """Approve lines `review` showed, without editing their files.
+
+    By claim id, by path and wording, or every waiting line of a document. The
+    approval holds the line's exact wording: it survives edits elsewhere in the
+    file and lapses if the line changes. A line that changed since it was listed
+    refuses the call with 409, and nothing is written.
+    """
+    return await _settle("approved", request)
+
+
+@router.post("/reject", response_model=SettleResult)
+async def reject(request: SettleRequest) -> SettleResult:
+    """Reject lines `review` showed; they are withheld from every read.
+
+    To keep one side of a disagreement, reject the other. Named and bound
+    exactly as `approve` names and binds them.
+    """
+    return await _settle("rejected", request)

@@ -25,6 +25,7 @@ from verilore.api.models.memory import (
     State,
 )
 from verilore.api.services import memory
+from verilore.api.services import settlements
 from verilore.api.services.corpora import get_corpus_by_name
 from verilore.api.services.db import session_scope
 
@@ -678,6 +679,9 @@ async def execute_in_session(db, operation: str, request: MemoryRequest, vectori
         versions = await read_cache.load_archive(db, corpus["id"], load)
     else:
         versions = await load()
+    # People's approvals and rejections (`settlements`), applied to copies before
+    # anything is withheld or ranked; the decision documents themselves dropped.
+    versions = settlements.apply(versions)
     if saved:
         ids = set(saved["version_ids"])
         versions = [v for v in versions if v["id"] in ids]

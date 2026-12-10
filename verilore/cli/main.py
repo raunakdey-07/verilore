@@ -1305,6 +1305,73 @@ def review(
         raise typer.Exit(code=1)
 
 
+def _settle_command(decision, corpus, claim, path, note, json_out, base_url, verbose, debug):
+    if not claim and not path:
+        typer.echo("[ERROR] name what to settle: --claim (an id review lists) or --path", err=True)
+        raise typer.Exit(code=2)
+    try:
+        client = _client(base_url, runtime=False)
+        settle = client.memory.approve if decision == "approved" else client.memory.reject
+        result = _run(settle, corpus, claim_ids=claim or [], paths=path or [], note=note)
+    except Exception as exc:  # noqa: BLE001
+        _fail(exc, verbose, debug)
+        return
+    if json_out:
+        typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
+        return
+    for line in result["settled"]:
+        done = decision if line["written"] else f"already {decision}"
+        typer.echo(f"{done}: {line['claim']}  [{line['path']}, {line['claim_id'][:12]}]")
+
+
+_SETTLE_CLAIM = Annotated[
+    list[str] | None,
+    typer.Option("--claim", help="A claim id as `verilore review` lists it. Repeatable."),
+]
+_SETTLE_PATH = Annotated[
+    list[str] | None,
+    typer.Option("--path", help="Every line of this document waiting in review. Repeatable."),
+]
+_SETTLE_NOTE = Annotated[str, typer.Option("--note", help="Why, kept with the decision.")]
+
+
+@app.command()
+def approve(
+    corpus: Annotated[str, typer.Option("--corpus", help="Corpus name.")] = DEFAULT_CORPUS,
+    claim: _SETTLE_CLAIM = None,
+    path: _SETTLE_PATH = None,
+    note: _SETTLE_NOTE = "",
+    json_out: Annotated[bool, typer.Option("--json", help="Print the result as JSON.")] = False,
+    base_url: BaseURL = None,
+    verbose: State = False,
+    debug: Debug = False,
+) -> None:
+    """Approve lines `review` shows, without editing their files.
+
+    The approval holds the line's exact wording: it survives edits elsewhere in
+    the file and lapses if the line changes. A `status:` the file sets later wins.
+    """
+    _settle_command("approved", corpus, claim, path, note, json_out, base_url, verbose, debug)
+
+
+@app.command()
+def reject(
+    corpus: Annotated[str, typer.Option("--corpus", help="Corpus name.")] = DEFAULT_CORPUS,
+    claim: _SETTLE_CLAIM = None,
+    path: _SETTLE_PATH = None,
+    note: _SETTLE_NOTE = "",
+    json_out: Annotated[bool, typer.Option("--json", help="Print the result as JSON.")] = False,
+    base_url: BaseURL = None,
+    verbose: State = False,
+    debug: Debug = False,
+) -> None:
+    """Reject lines `review` shows: they are withheld from every read.
+
+    To keep one side of a disagreement, reject the other.
+    """
+    _settle_command("rejected", corpus, claim, path, note, json_out, base_url, verbose, debug)
+
+
 @app.command()
 def explain(
     question: Annotated[str, typer.Argument(help="The question you want justified.")],

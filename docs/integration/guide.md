@@ -513,8 +513,25 @@ its front matter, or reject it; a line that is history ("opened its first café 
 
 From the command line, `verilore review --corpus <name> --html review.html`
 prints the same list and writes the page; `--strict` exits 1 while anything is
-open, for a sync job. `brief.possible_conflicts` lists the pairs inside one
-brief. Those that state a difference (two values of one kind for the same
+open, for a sync job.
+
+**Settling what `review` shows, without editing files.** `mp.memory.approve(...)`
+and `mp.memory.reject(...)` (`POST /api/memory/approve` and `/reject`;
+`verilore approve` and `verilore reject`) record a person's decision. Name the
+lines by `claim_ids` as `review` lists them, by `lines=[{"path", "claim"}]`, or
+approve every waiting line of a document with `paths=[...]`. To keep one side of
+a disagreement, reject the other. A decision is bound to the line's exact
+wording: it survives edits elsewhere in the file, lapses if that line changes
+(the line goes back to review, so an approval never covers an edited price), and
+gives way to a `status:` the file itself sets later. A line that changed since
+`review` listed it refuses the whole call with `409 changed_since_listed`, and
+nothing is written. Settling needs write access; a read-only credential gets
+403. Decisions are kept under `.verilore/` in the corpus, which no read shows and
+no folder sync deletes; `history` lists them as the audit trail. They are not MCP
+tools, on purpose: a model can suggest a line, never approve one.
+
+`brief.possible_conflicts` lists the pairs inside one brief. Those that state a
+difference (two values of one kind for the same
 thing, or nearly the same line with "not" in one) are `brief.disagreements`, and
 the brief prints them apart from its other lines, under one telling the model not
 to choose between them; the header tells it to follow every other line. A pair
