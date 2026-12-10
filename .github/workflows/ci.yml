@@ -619,6 +619,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Set up Python
+        id: setup-python
         uses: actions/setup-python@v6
         with:
           python-version: "3.11"
@@ -639,10 +640,29 @@ jobs:
           python -m pip install pgvector
           python -c "import torch, onnxruntime; print('torch', torch.__version__, '| onnxruntime', onnxruntime.__version__)"
 
+      # The same pinned weights, under the same key, as the main job. Without
+      # them each test downloaded the model itself, with no cache and no limit
+      # but the job's: one slow Hugging Face response hung the job for 9 minutes
+      # on a docs-only PR and the 10-minute limit cancelled it. Provisioning has
+      # its own timeout, so a slow download fails here, in one named step.
+      - name: Cache the model weights
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: models-${{ runner.os }}-py${{ steps.setup-python.outputs.python-version }}-1110a243fdf4706b3f48f1d95db1a4f5529b4d41-233902d25c440f23af6f7d6e94d2946bac0bee0a
+
+      - name: Provision the pinned model weights
+        timeout-minutes: 5
+        env:
+          HF_HUB_OFFLINE: "0"
+          TRANSFORMERS_OFFLINE: "0"
+        run: python scripts/ci/provision_models.py
+
       - name: Apply database migrations
         run: python -m alembic -c verilore/migrations/alembic.ini upgrade head
 
       - name: The two backends produce the same vector
+        timeout-minutes: 4
         run: |
           export HF_HUB_OFFLINE=0
           python -m pytest -q -rs -p no:randomly \
@@ -656,6 +676,7 @@ jobs:
       # rather than by test id so that a new torch-dependent test in either one is
       # covered by this job automatically instead of quietly becoming dead.
       - name: The torch-dependent tests that skip in the main job
+        timeout-minutes: 4
         run: |
           export HF_HUB_OFFLINE=0
           python -m pytest -q -rs -p no:randomly \

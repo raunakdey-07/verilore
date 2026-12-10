@@ -273,7 +273,22 @@ def check_runtime() -> tuple[bool, str, str]:
         status = runtime_module.status()
         state = getattr(status, "state", str(status))
     except Exception:  # noqa: BLE001 - a missing runtime is information
-        state = "unreachable"
+        status, state = None, "unreachable"
+    if state == "failed":
+        # Up, but refusing this command: most often one started by an earlier
+        # build, still running after an upgrade. Commands answer without it, so
+        # it is not a failure, but "runtime failed" alone says neither why nor
+        # what to do; the runtime's own reply says both.
+        detail = getattr(status, "detail", None)
+        return (
+            True,
+            (
+                f"runtime up but not usable (optional): {detail}"
+                if detail
+                else "runtime up but not usable (optional); `verilore runtime stop` discards it"
+            ),
+            "",
+        )
     if state != "unreachable":
         return True, f"runtime {state}", ""
     # Optional, so never a failure; but a runtime that died says why.

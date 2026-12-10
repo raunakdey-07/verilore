@@ -149,6 +149,26 @@ def _inside(root: Path, path: Path) -> bool:
     return real == root or root in real.parents
 
 
+def _readable(root: Path, path: Path) -> bool:
+    """Whether a file found in the folder `root` may be read.
+
+    Inside the folder, links followed; or inside a directory the operator listed in
+    `VERILORE_INGEST_ROOTS`, which is how a kit links a shared file in on purpose.
+    Unset, only the folder itself counts: a cloned repository's link to `~/.ssh` is
+    not read because nobody said it may be.
+    """
+    from verilore.api.services.ingest_paths import allowed_roots
+
+    return _inside(root, path) or any(_inside(allowed, path) for allowed in allowed_roots())
+
+
+#: What a skipped link is told, after "<path>: not read: ".
+LINK_LEAVES = (
+    "it is a link to a file outside the folder; copy the file in, or add the folder "
+    "it points into to VERILORE_INGEST_ROOTS"
+)
+
+
 def _sidecar_metadata(path: Path, root: Path | None = None) -> dict:
     """The frontmatter a sidecar (`guide.pdf.yaml`) gives a non-Markdown file.
 
@@ -160,8 +180,8 @@ def _sidecar_metadata(path: Path, root: Path | None = None) -> dict:
     sidecar = path.with_name(path.name + ".yaml")
     if not sidecar.is_file():
         return {}
-    if root is not None and not _inside(root, sidecar):
-        raise ValueError(f"{sidecar.name} is a link to a file outside the folder; it was not read")
+    if root is not None and not _readable(root, sidecar):
+        raise ValueError(f"{sidecar.name} was not read: {LINK_LEAVES}")
     try:
         extra = yaml.safe_load(sidecar.read_text(encoding="utf-8")) or {}
     except (yaml.YAMLError, UnicodeDecodeError) as exc:
@@ -1163,13 +1183,13 @@ class IngestionService:
             for path in walked
             if not path.relative_to(repo_path).as_posix().startswith(".verilore/")
         ]
-        md_files = [path for path in walked if _inside(repo_path, path)]
+        md_files = [path for path in walked if _readable(repo_path, path)]
         kept = set(md_files)
         outside = [path.relative_to(repo_path).as_posix() for path in walked if path not in kept]
         for rel in outside:
             warnings.append({"code": "link_leaves_folder", "path": rel, "line": None})
             if len(errors) < MAX_SYNC_ERRORS:
-                errors.append(f"{rel}: not read: it is a link to a file outside the folder")
+                errors.append(f"{rel}: not read: {LINK_LEAVES}")
         source_paths: set[str] = set()
 
         # One connection for the whole run.

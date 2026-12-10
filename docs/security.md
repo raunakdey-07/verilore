@@ -721,7 +721,9 @@ roots, because a caller refused a path should not learn the layout from it.
 The same holds inside the folder. Every file a sync finds, and every sidecar
 (`guide.pdf.yaml`), is resolved before it is read, and one that is a link to a
 file outside the folder is not read: the sync reports it as
-`link_leaves_folder`. A link that stays inside the folder is read as usual.
+`link_leaves_folder`, with what to do. A link that stays inside the folder is read
+as usual, and so is one into a directory listed in `VERILORE_INGEST_ROOTS`: that
+is how a kit links a shared file in on purpose. Unset, only the folder counts.
 Before v0.12.3 only the folder itself was checked, so a file in it that linked to
 `/etc/passwd` was stored and searchable even with `VERILORE_INGEST_ROOTS` set.
 

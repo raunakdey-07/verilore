@@ -486,10 +486,29 @@ class RedactFailures:
 app.add_middleware(RedactFailures)
 
 
-# CORS — allow the Next.js frontend in dev
+def cors_origins() -> list[str]:
+    """The browser origins allowed to call the API.
+
+    `VERILORE_CORS_ORIGINS` is a comma-separated list ("https://app.example.com,
+    http://localhost:5173"). Unset, it is the local frontend it always was, so an
+    upgrade opens nothing new. A wildcard is refused: with credentials allowed,
+    it would let any site call the API as whoever is signed in.
+    """
+    raw = os.getenv("VERILORE_CORS_ORIGINS", "").strip()
+    if not raw:
+        return ["http://localhost:3000"]
+    origins = [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
+    if "*" in origins:
+        raise RuntimeError(
+            "VERILORE_CORS_ORIGINS must list origins; '*' would let any site call the API "
+            "with a signed-in user's credentials"
+        )
+    return origins
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -31,7 +31,7 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Any, Iterable
 
@@ -71,6 +71,15 @@ class Finding:
     #: For a "number" finding, the value approved memory states, as written
     #: there; for "bound", what the rule allows ("48 hours or more").
     expected: str = ""
+    #: Where `quote` is in the draft, as character offsets: `draft[start:end] ==
+    #: quote`, so a UI can underline the exact words. The occurrence the finding
+    #: is about, not merely the first: a value written twice is underlined where
+    #: it is wrong. None when the quote is not text of the draft (a channel limit
+    #: quotes a count, "312 characters").
+    start: int | None = None
+    end: int | None = None
+    #: The part of the draft the finding was read from, to place `quote` in it.
+    near: str = field(default="", compare=False, repr=False)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -82,7 +91,27 @@ class Finding:
             "detail": self.detail,
             "also": list(self.also),
             "expected": self.expected,
+            "start": self.start,
+            "end": self.end,
         }
+
+
+def _with_span(draft: str, finding: Finding) -> Finding:
+    """The finding with `start` and `end` set, where its quote is text of the draft."""
+    quote = finding.quote
+    if not quote:
+        return finding
+    near = finding.near or draft
+    at = draft.find(near)
+    while at >= 0:
+        inside = near.find(quote)
+        if inside >= 0:
+            return replace(finding, start=at + inside, end=at + inside + len(quote))
+        at = draft.find(near, at + 1)
+    if draft.count(quote) == 1:
+        at = draft.find(quote)
+        return replace(finding, start=at, end=at + len(quote))
+    return finding
 
 
 @dataclass(frozen=True)
@@ -158,6 +187,27 @@ _ABOUT_WORDS = re.compile(
 _LIST_END = re.compile(
     r",\s+(?=(?:in|from|on|for|across|when|unless|except|because|or\s+any)\b)|[.;:—–]\s|"
     r"[.;:—–]$|\s+-\s+",
+    re.IGNORECASE,
+)
+#: A list of names to keep out of copy: "Do not mention competitors such as Revolut
+#: or Starling". The rule speaks of saying (`_UTTERANCE`) and of a kind of
+#: organisation (`_ENTITIES`) before "such as"; both are needed. "Never target
+#: vulnerable audiences, such as NHS patients" says neither and bans nothing.
+_UTTERANCE = re.compile(
+    r"\b(?:mention|mentions|mentioning|name|names|naming|compare|comparing|reference|"
+    r"referencing|cite|citing|promote|promoting|endorse|endorsing|praise|praising|"
+    r"tag|tagging)\b",
+    re.IGNORECASE,
+)
+_ENTITIES = re.compile(
+    r"\b(?:competitors?|rivals?|brands?|companies|company|banks?|providers?|vendors?|"
+    r"retailers?|apps?|platforms?|products?|airlines?|chains?|labels?|partners?|suppliers?|"
+    r"agencies|agency|stores?|marketplaces?)\b",
+    re.IGNORECASE,
+)
+#: Where a name in such a list ends: "Globex in paid social ads" is Globex.
+_NAME_END = re.compile(
+    r"\s+(?:in|on|for|across|within|when|unless|except|by|at|to|from|anywhere|ever)\b.*$",
     re.IGNORECASE,
 )
 #: What starts a description rather than an example: "such as those about eggs".
@@ -408,6 +458,14 @@ def banned_text(rule: str) -> list[tuple[str, str]]:
             found.append(("text", first.group(0)))
         return found
     examples = _SUCH_AS.search(rest)
+    if examples and _names_to_avoid(rule, rest, examples):
+        listed = _LIST_END.split(examples.group(1), maxsplit=1)[0]
+        for item in _LIST_SPLIT.split(listed):
+            item = _NAME_END.sub("", item.strip(" .;:!\"“”'‘’`")).strip(" .;:!\"“”'‘’`")
+            words = item.split()
+            if words and len(words) <= 3 and (item[0].isupper() or item[0].isdigit()):
+                found.append(("text", item))
+        return found
     if examples and _ABOUT_WORDS.search(rest[: examples.start()]):
         listed = _LIST_END.split(examples.group(1), maxsplit=1)[0]
         for item in _LIST_SPLIT.split(listed):
@@ -416,6 +474,26 @@ def banned_text(rule: str) -> list[tuple[str, str]]:
             if words and len(words) <= 3 and words[0].lower() not in _NOT_AN_EXAMPLE:
                 found.append(("text", item))
     return found
+
+
+def _names_to_avoid(rule: str, rest: str, examples: re.Match) -> bool:
+    """Whether a "such as" list names organisations to keep out of copy."""
+    before = rule[: len(rule) - len(rest) + examples.start()]
+    return bool(_UTTERANCE.search(before) and _ENTITIES.search(rest[: examples.start()]))
+
+
+def open_list_of_names(rule: str) -> bool:
+    """A rule whose banned names are examples of a wider class ("competitors such as").
+
+    Its names are checked, and the rule still goes to a reviewer: "such as" is an
+    open list, and a draft can name a competitor the list leaves out.
+    """
+    prohibition = _PROHIBITION.search(rule)
+    if not prohibition:
+        return False
+    rest = rule[prohibition.end() :]
+    examples = _SUCH_AS.search(rest)
+    return bool(examples and _names_to_avoid(rule, rest, examples))
 
 
 #: "on LinkedIn", "for Instagram": a rule for one channel, named with a capital,
@@ -499,6 +577,12 @@ _MONTHS = (
 ).split()
 _MONTH = r"(?:" + "|".join(m[:3] + r"(?:" + m[3:] + r")?" for m in _MONTHS) + r")\.?"
 _AMOUNT = r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+#: Indian scale words after an amount of money: "Rs 1.5 lakh" is ₹1,50,000 and
+#: "₹2 crore" is ₹2,00,00,000. Read only with a currency, so "1.5 lakh users"
+#: stays a count.
+_SCALE = r"lakhs?\b|lacs?\b|crores?\b|cr\b"
+_SCALES = {"lakh": 100_000, "lakhs": 100_000, "lac": 100_000, "lacs": 100_000}
+_SCALES.update({"crore": 10_000_000, "crores": 10_000_000, "cr": 10_000_000})
 #: A value with the kind it is: the unit decides what it can be compared with.
 _VALUES = [
     (
@@ -512,7 +596,8 @@ _VALUES = [
     (
         "money",
         re.compile(
-            rf"(?:(?:rs\.?|inr|₹|\$|usd|€|eur|£|gbp)\s?({_AMOUNT}))|(?:({_AMOUNT})\s?"
+            rf"(?:(?:rs\.?|inr|₹|\$|usd|€|eur|£|gbp)\s?(?P<a1>{_AMOUNT})(?:\s?(?P<s1>{_SCALE}))?)"
+            rf"|(?:(?P<a2>{_AMOUNT})\s?(?:(?P<s2>{_SCALE})\s?)?"
             r"(?:rupees|dollars|euros|pounds|inr|usd|eur|gbp)\b)",
             re.IGNORECASE,
         ),
@@ -557,8 +642,13 @@ def _norm_amount(text: str) -> str:
     return text.replace(",", "").rstrip("0").rstrip(".") if "." in text else text.replace(",", "")
 
 
-def _values(sentence: str) -> list[tuple[str, str, str]]:
-    """`(kind, normalised value, exact text)` for each value in a sentence."""
+@lru_cache(maxsize=65536)
+def _values(sentence: str) -> tuple[tuple[str, str, str], ...]:
+    """`(kind, normalised value, exact text)` for each value in a sentence.
+
+    Cached: every remembered line is read for its facts and again for what it is
+    about, and the result is a tuple so no caller can change a shared one.
+    """
     found: list[tuple[str, str, str]] = []
     taken: list[tuple[int, int]] = []
     for kind, pattern in _VALUES:
@@ -578,11 +668,19 @@ def _values(sentence: str) -> list[tuple[str, str, str]]:
                 family = _UNIT_FAMILY.get(unit.group(0) if unit else "", "")
                 kind = f"duration:{family}"
                 value = _norm_amount(match.group(1))
+            elif kind == "money":
+                amount = match.group("a1") or match.group("a2")
+                scale = (match.group("s1") or match.group("s2") or "").lower()
+                value = _norm_amount(amount)
+                if scale:
+                    from decimal import Decimal
+
+                    value = _norm_amount(format(Decimal(value) * _SCALES[scale], "f"))
             else:
                 amount = next(group for group in match.groups() if group)
                 value = _norm_amount(amount)
             found.append((kind, value, text))
-    return found
+    return tuple(found)
 
 
 #: What comes right after a number that says how much something differs or
@@ -645,16 +743,23 @@ def _subject(text: str, kinds: Iterable[str] = ()) -> frozenset[str]:
     Trail 2 and the Trail 3 are different things. `kinds` drops the words that
     the remembered value's kind already implies.
     """
+    words, numbers = _subject_words(text)
+    implied = frozenset().union(*(_IMPLIED.get(kind.split(":")[0], ()) for kind in kinds))
+    return (words - implied) | numbers
+
+
+@lru_cache(maxsize=65536)
+def _subject_words(text: str) -> tuple[frozenset[str], frozenset[str]]:
+    """`_subject`'s stemmed words and bare numbers, before `kinds` is applied."""
     stripped = text
     for _kind, pattern in _VALUES:
         stripped = pattern.sub(" ", stripped)
-    implied = frozenset().union(*(_IMPLIED.get(kind.split(":")[0], ()) for kind in kinds))
-    words = {
+    words = frozenset(
         _stem(word.lower())
         for word in _WORD.findall(stripped)
         if word.lower() not in _STOP and len(word) > 1
-    }
-    return frozenset(words - implied) | frozenset(_BARE_NUMBER.findall(stripped))
+    )
+    return words, frozenset(_BARE_NUMBER.findall(stripped))
 
 
 #: Where one statement ends: a sentence break (. ! or ? then space; "9.8" and
@@ -949,6 +1054,7 @@ def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
                         f"The draft says {quote} where approved memory says {expected} "
                         f"({label}).",
                         expected=expected,
+                        near=statement,
                     )
                 )
     return findings
@@ -1008,7 +1114,11 @@ def _difference_findings(
                 agreed.add(exact)
                 continue
             shown = f"{difference:g}" if difference == int(difference) else f"{difference:.2f}"
-            expected = exact.replace(re.search(r"[\d,.]*\d", exact).group(0), shown, 1)
+            # The draft's own form with the right number: "£12" becomes "£10".
+            # A scale word goes with the number it scaled ("Rs 1.5 lakh").
+            expected = re.sub(
+                rf"[\d,.]*\d(?:\s?(?:{_SCALE}))?", shown, exact, count=1, flags=re.IGNORECASE
+            )
             findings.append(
                 Finding(
                     "number",
@@ -1020,6 +1130,7 @@ def _difference_findings(
                     f"{a[2]} and {b[2]} ({'price' if kind == 'money' else 'percentage'} "
                     "difference).",
                     expected=expected,
+                    near=sentence,
                 )
             )
     return findings, frozenset(agreed)
@@ -1230,6 +1341,7 @@ def _bound_findings(draft: str, claim: dict[str, str]) -> list[Finding]:
                     exact,
                     f"The draft says {exact}, and an approved rule allows only {bound.allowed}.",
                     expected=bound.allowed,
+                    near=statement,
                 )
             )
     return findings
@@ -1301,10 +1413,16 @@ def _unsupported_findings(
     findings: list[Finding] = []
     seen: set[str] = set()
     # In the order the draft says them, so the instructions read top to bottom.
+    occurrence: dict[str, int] = {}
     for kind, value, exact in sorted(_values(draft), key=lambda found: draft.find(found[2])):
+        # The k-th time a value is written is read in the k-th statement that
+        # has it: "€30" as a price and again as a threshold are two values.
+        nth = occurrence.get(exact, 0)
+        occurrence[exact] = nth + 1
         if kind not in UNSUPPORTED_KINDS or exact.lower() in seen:
             continue
-        statement = next((part for part in statements if exact in part), draft)
+        having = [part for part in statements if exact in part]
+        statement = having[min(nth, len(having) - 1)] if having else draft
         about = []
         if exact not in _deltas(statement):
             words = _subject(statement)
@@ -1330,6 +1448,7 @@ def _unsupported_findings(
                     exact,
                     f"The draft says {exact} where approved memory says {written}.",
                     expected=written,
+                    near=statement,
                 )
             )
             continue
@@ -1340,7 +1459,7 @@ def _unsupported_findings(
                 f"The draft states the {label} {exact}; an approved line states it about "
                 "something else, and none of the lines about this does."
             )
-        findings.append(Finding("unsupported", "", "", "", exact, detail))
+        findings.append(Finding("unsupported", "", "", "", exact, detail, near=statement))
     return findings
 
 
@@ -1710,6 +1829,7 @@ def check_draft(
                     claim["path"],
                     quote,
                     f"The draft uses {what}, which an approved rule bans{where}.",
+                    near=draft,
                 )
             )
     for finding in _number_findings(draft, claims):
@@ -1735,7 +1855,7 @@ def check_draft(
                 add(finding)
     return Check(
         corpus=str(_get(current, "corpus", "")),
-        findings=tuple(findings),
+        findings=tuple(_with_span(draft, finding) for finding in findings),
         checked=len(claims),
         banned_rules=banned_rules,
         unsupported_checked=unsupported,
@@ -1775,7 +1895,9 @@ def _untested(
                 continue
         elif not (is_rule(text, headings.get(claim["id"])) or _instruction(text)):
             continue
-        elif banned_text(text) or bound_rule(text, claim.get("section", "")):
+        elif (banned_text(text) and not open_list_of_names(text)) or bound_rule(
+            text, claim.get("section", "")
+        ):
             continue
         elif _values(text) and not _NEGATION.search(text):
             continue
