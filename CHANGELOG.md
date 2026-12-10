@@ -4,7 +4,7 @@ All notable public releases are listed here. Milestone identifiers are
 preserved inside each release entry and map to the public semantic version
 through [`docs/release-map.md`](docs/release-map.md).
 
-## [v0.12.3] - 2026-12-09
+## [v0.12.3] - 2026-12-10
 
 Settle what `review` shows, check what a draft says more precisely, and do it
 faster. `verilore approve` and `reject`, and the same calls over HTTP and in
