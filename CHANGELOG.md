@@ -73,7 +73,8 @@ cache halves a warm recall.
 
 - **A file symlink inside a synced folder was followed out of it**, even with
   `VERILORE_INGEST_ROOTS` set, so `leak.md → /etc/passwd` was stored and
-  searchable. Each walked file is now resolved and must stay inside the folder.
+  searchable. Each walked file is now resolved and must stay inside the folder,
+  or inside a directory listed in `VERILORE_INGEST_ROOTS`.
 - **Two first syncs into a new corpus raced**, and one failed with "corpus
   already exists". Creating a corpus is now one `INSERT … ON CONFLICT DO
   NOTHING`.
