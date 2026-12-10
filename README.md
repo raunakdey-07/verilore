@@ -59,8 +59,18 @@ a model; the same kit cut to 500 tokens carries 22 rules and 32 such lines
 ### For a developer
 
 Record a fact, and get back an answer with its source, the time it was true, and
-the exact characters that support it. Export a receipt and verify it on a machine
-that has never heard of Verilore. Run `verilore` with no arguments and it prints
+the exact characters that support it:
+
+```python
+from verilore import Verilore
+
+client = Verilore("default")
+client.remember("Support answers within one business day.", key="support.sla")
+memory = client.recall("What is the support SLA?").current_memories[0]
+print(f"{memory.claim}  [{memory.status}]")
+```
+
+Export a receipt and verify it on a machine that has never heard of Verilore. Run `verilore` with no arguments and it prints
 the first three commands, in the order a newcomer needs them.
 
 ---
