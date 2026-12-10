@@ -89,6 +89,7 @@ pre.run { margin: 0; padding: clamp(14px, 2.6vw, 20px) clamp(14px, 3vw, 22px); f
 pre.run .cmd { color: var(--text); }
 pre.run .meta { color: var(--dim); }
 pre.run .bad { color: var(--old); }
+pre.run .hit { text-decoration: underline wavy var(--old); text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
 .term-bar { padding: 12px 18px; border-bottom: 1px solid rgba(255,255,255,0.07); font-family: var(--mono); font-size: 12px; color: var(--faint); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .term-bar.top-rule { border-top: 1px solid rgba(255,255,255,0.07); }
 .plain { background: transparent; border: 0; padding: 0; cursor: pointer; color: inherit; }
@@ -192,13 +193,13 @@ footer nav { display: flex; gap: 24px; flex-wrap: wrap; }
     <a class="primary" href="#install">Get started</a>
     <button type="button" class="plain prompt-link" id="try-link" aria-expanded="false" aria-controls="try"><span>$</span><span id="try-label" style="color: inherit">see it run</span></button>
   </div>
-  <p class="note">Open source · on PyPI · for Python, the terminal and AI assistants · calls no model itself</p>
+  <p class="note">Open source · on PyPI · for apps, Python, the terminal and AI assistants · calls no model itself</p>
 </section>
 
 <section id="try" class="wrap" aria-label="Recorded runs" inert>
   <div class="split" style="padding-bottom: var(--gap)">
     <div class="side">
-      <h2>Ask it, or check a draft.</h2>
+      <h2>Ask it, check a draft, or reject one.</h2>
       <p class="lead">Trailhead is a made-up bike brand: a guide, specs, two campaigns, a rejected headline, a draft and old notes.</p>
       <p class="note">Recorded runs, not a live server. <a href="https://github.com/raunakdey-07/verilore/tree/main/examples/trailhead">Run them yourself</a>.</p>
       <div class="picks" id="picks"></div>
@@ -246,9 +247,9 @@ footer nav { display: flex; gap: 24px; flex-wrap: wrap; }
       <h2 id="how-title">From your team's folder to a checked draft.</h2>
       <ol class="steps" role="tablist" aria-label="Steps">
         <li><button type="button" class="plain step-btn" role="tab" data-run="ingest" aria-selected="false" aria-controls="how-out"><span class="n">01</span><span class="t"><strong>Bring the folder</strong><span class="d">Markdown, Word, PowerPoint or PDF, as your team already writes it.</span></span></button></li>
-        <li><button type="button" class="plain step-btn" role="tab" data-run="review" aria-selected="false" aria-controls="how-out"><span class="n">02</span><span class="t"><strong>Review it</strong><span class="d">A person settles drafts and lines that disagree.</span></span></button></li>
+        <li><button type="button" class="plain step-btn" role="tab" data-run="review" aria-selected="false" aria-controls="how-out"><span class="n">02</span><span class="t"><strong>Review it</strong><span class="d">A person approves or rejects what's waiting, without editing a file.</span></span></button></li>
         <li><button type="button" class="plain step-btn" role="tab" data-run="brief" aria-selected="true" aria-controls="how-out"><span class="n">03</span><span class="t"><strong>Ask for a brief</strong><span class="d">The approved lines a task needs, sized for a prompt.</span></span></button></li>
-        <li><button type="button" class="plain step-btn" role="tab" data-run="check" aria-selected="false" aria-controls="how-out"><span class="n">04</span><span class="t"><strong>Check the draft</strong><span class="d">Each problem with the rule it breaks, and what a person must judge.</span></span></button></li>
+        <li><button type="button" class="plain step-btn" role="tab" data-run="check" aria-selected="false" aria-controls="how-out"><span class="n">04</span><span class="t"><strong>Check the draft</strong><span class="d">Wrong numbers and dates, banned words, channel limits, each with its rule. What it can't test goes to a person.</span></span></button></li>
       </ol>
       <p class="note" id="measured">On a harder kit, a 500-token brief carried 44 of 47 rules and leaked nothing; the kit cut to that size carried 22 and leaked 32 times (measured without a model, <a href="https://github.com/raunakdey-07/verilore/issues/207">#207</a> · <a href="https://github.com/raunakdey-07/verilore/blob/main/benchmarks/governed_context/hard/measures.md">numbers</a>).</p>
     </div>
@@ -278,7 +279,7 @@ Not included: 2 draft, 2 rejected.</pre></div>
     <div class="side">
       <h2 id="get-title">What your AI sees is what you approved.</h2>
       <p class="lead">And you can prove it later.</p>
-      <p class="note">In Python, <span class="mono">write(task, your_model)</span> runs brief, draft, check and one revision. Over MCP, an agent's writes wait as drafts until a person approves them.</p>
+      <p class="note">In Python, <span class="mono">write(task, your_model)</span> runs brief, draft, check and one revision. Over HTTP, an app gets the same brief and check, and where in the draft each problem is. Over MCP, an agent's writes wait as drafts until a person approves them.</p>
     </div>
     <div class="exhibit term">
       <div class="term-bar"><span><span class="acc">$</span> verilore --help</span></div>
@@ -286,8 +287,10 @@ Not included: 2 draft, 2 rejected.</pre></div>
         <p>usage: verilore &lt;command&gt; [options]</p>
         <dl>
           <div><dt>brief</dt><dd>Print approved memory as plain lines, ready to paste into a model's prompt.</dd></div>
-          <div><dt>check</dt><dd>Check a draft against approved memory: banned words, wrong and made-up numbers.</dd></div>
+          <div><dt>check</dt><dd>Check a draft against approved memory: banned words, wrong numbers and dates, channel limits.</dd></div>
           <div><dt>review</dt><dd>List what a person should settle before memory reaches a model.</dd></div>
+          <div><dt>approve</dt><dd>Approve what review lists, without editing a file.</dd></div>
+          <div><dt>reject</dt><dd>Reject what review lists: it is withheld from every read.</dd></div>
           <div><dt>recall</dt><dd>Answer a question from memory, with its source and the time it was true.</dd></div>
           <div><dt>history</dt><dd>Show what this memory said before, and what replaced it.</dd></div>
           <div><dt>verify</dt><dd>Verify a Memory Receipt offline: no server, database, model or network.</dd></div>
@@ -324,7 +327,7 @@ Not included: 2 draft, 2 rejected.</pre></div>
 
 <footer>
   <div class="wrap">
-    <span>Verilore v0.12.2 · Apache-2.0</span>
+    <span>Verilore v0.12.3 · Apache-2.0</span>
     <nav aria-label="Footer">
       <a href="https://github.com/raunakdey-07/verilore">GitHub</a>
       <a href="https://pypi.org/project/verilore/">PyPI</a>
@@ -365,6 +368,11 @@ Not included: 2 draft, 2 rejected.</pre></div>
   "cmd": "verilore recall --corpus trailhead \"Who is our CEO?\"",
   "out": "No memory matched that question.\n  NO_RELEVANT_MEMORY\n\nA document becomes memory from its list items, `Key: Value` lines,\ntable rows and the sentences of its paragraphs, or from an authored\n`claims:` block. A document marked `prose: off` with none of those\ncontributes nothing here. See docs/authoring.md.\n\nNothing was invented: Verilore records only what was remembered.",
   "exit": 0
+ },
+ "reject": {
+  "cmd": "verilore reject --corpus trailhead --path brand/drafts/voice-refresh.md",
+  "out": "rejected: Always open with a pun.  [brand/drafts/voice-refresh.md, ef748e0cd814]\nrejected: Our voice is bold, cheeky and loud.  [brand/drafts/voice-refresh.md, 9d396aff377a]",
+  "exit": 0
  }
 }
 </script>
@@ -376,6 +384,9 @@ Not included: 2 draft, 2 rejected.</pre></div>
   // names on examples/trailhead. tests/test_site.py re-runs them and fails
   // when this page shows anything they no longer print.
   var RUNS = JSON.parse(document.getElementById('recorded').textContent);
+  // What `check` found in the draft it was given, underlined where the draft
+  // says it. tests/test_site.py holds these to the findings the run prints.
+  var MARKS = { check: ['curated', '10.4 kg', '20 March 2027'] };
   var $ = function (id) { return document.getElementById(id); };
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -384,12 +395,25 @@ Not included: 2 draft, 2 rejected.</pre></div>
     return n;
   }
 
+  // Text, with each of `marks` underlined at its first place after the last.
+  function marked(parent, text, marks) {
+    var at = 0;
+    (marks || []).forEach(function (m) {
+      var i = text.indexOf(m, at);
+      if (i < 0) return;
+      parent.appendChild(document.createTextNode(text.slice(at, i)));
+      parent.appendChild(el('span', 'hit', m));
+      at = i + m.length;
+    });
+    parent.appendChild(document.createTextNode(text.slice(at)));
+  }
+
   // One run: the command, then its output exactly as printed.
-  function fill(pre, run) {
+  function fill(pre, run, marks) {
     pre.textContent = '';
     var line = el('span', 'cmd');
     line.appendChild(el('span', 'acc', '$ '));
-    line.appendChild(document.createTextNode(run.cmd));
+    marked(line, run.cmd, marks);
     pre.appendChild(line);
     run.out.split('\n').forEach(function (text) {
       pre.appendChild(document.createTextNode('\n'));
@@ -404,7 +428,8 @@ Not included: 2 draft, 2 rejected.</pre></div>
   var PICKS = [
     ['recall-voice', 'What does our brand voice sound like?'],
     ['recall-ceo', 'Who is our CEO?'],
-    ['check', 'Check a draft with three mistakes']
+    ['check', 'Check a draft with three mistakes'],
+    ['reject', 'Reject the draft voice']
   ];
   var trySection = $('try');
   var tryLink = $('try-link');
@@ -412,7 +437,7 @@ Not included: 2 draft, 2 rejected.</pre></div>
     document.querySelectorAll('#picks button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.run === key)); });
     var box = $('try-out');
     box.textContent = '';
-    box.appendChild(fill(el('pre', 'run'), RUNS[key]));
+    box.appendChild(fill(el('pre', 'run'), RUNS[key], MARKS[key]));
   }
   PICKS.forEach(function (p) {
     var b = el('button', 'plain');
@@ -446,7 +471,7 @@ Not included: 2 draft, 2 rejected.</pre></div>
   document.querySelectorAll('.step-btn').forEach(function (b) {
     b.addEventListener('click', function () {
       document.querySelectorAll('.step-btn').forEach(function (o) { o.setAttribute('aria-selected', String(o === b)); });
-      fill($('how-run'), RUNS[b.dataset.run]);
+      fill($('how-run'), RUNS[b.dataset.run], MARKS[b.dataset.run]);
     });
   });
   fill($('how-run'), RUNS.brief);

@@ -80,6 +80,21 @@ def test_the_description_says_what_the_hero_says():
     assert f'<meta property="og:description" content="{lead}">' in page
 
 
+def test_the_underlined_words_are_what_check_found():
+    """The page underlines words in the check run's draft; each must be one of its findings."""
+    found = re.search(r"var MARKS = \{ check: \[(.*?)\] \};", _page())
+    assert found, "the page names no MARKS for the check run"
+    marks = json.loads("[" + found.group(1).replace("'", '"') + "]")
+    run = _recorded()["check"]
+    draft = re.search(r'echo "(.*?)" \|', run["cmd"]).group(1)
+    findings = [line for line in run["out"].splitlines() if line.startswith("- The draft ")]
+    assert len(marks) == len(findings), (marks, findings)
+    places = [draft.find(mark) for mark in marks]
+    assert -1 not in places and places == sorted(places), (marks, draft)
+    for mark, finding in zip(marks, findings):
+        assert mark in finding, (mark, finding)
+
+
 def test_no_api_the_page_names_is_gone():
     page = _page()
     for gone in ("memory.pack(", "pack.current_memories", "about a tenth of a second"):
@@ -124,6 +139,8 @@ def test_the_help_lines_are_the_clis_own():
         "brief",
         "check",
         "review",
+        "approve",
+        "reject",
         "recall",
         "history",
         "verify",

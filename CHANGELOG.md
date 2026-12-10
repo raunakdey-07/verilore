@@ -6,6 +6,112 @@ through [`docs/release-map.md`](docs/release-map.md).
 
 ## [Unreleased]
 
+## [v0.12.3] - 2026-12-09
+
+Settle what `review` shows, check what a draft says more precisely, and do it
+faster. `verilore approve` and `reject`, and the same calls over HTTP and in
+Python, record a person's decision without editing a file. `brief`, `check` and a
+batch of checks are HTTP routes, and every finding says where in the draft it is.
+`check` names a competitor a rule lists, reads lakh and crore, and no longer
+takes a value from the wrong line. A file link that leaves a synced folder is no
+longer read. Sync is about twice as fast at 25,000 claims, and an opt-in read
+cache halves a warm recall.
+
+### Upgrading from v0.12.2
+
+- **One migration, `017_drop_claim_embedding_hnsw`.** `alembic upgrade head`
+  (or `verilore init`) drops the HNSW index over cached claim vectors. The
+  vectors stay; nothing is reindexed. Its one reader, `remember`'s conflict
+  hint above 1,000 vectors, now searches exactly at every size, so it can only
+  find more. Downgrading rebuilds the index.
+- **A file link in a synced folder that points outside it is not read**, unless
+  it points into a directory listed in `VERILORE_INGEST_ROOTS`. The sync skips
+  it, names it in `warnings` (`link_leaves_folder`) with what to do, and stores
+  everything else. A link inside the folder is read as before, and a linked
+  directory is still not followed. A sidecar (`guide.pdf.yaml`) that links out
+  is refused the same way.
+- **`check` reports differently.** A value in a draft counts only for the lines
+  the sentence is about, so a price that matches some other line is now a
+  finding that names the right value. A word only one priced line has names that
+  line ("Perks is £10 cheaper than Max"). A rule that keeps named competitors or
+  brands out of copy bans the names it lists, and still goes to a reviewer.
+  "1.5 lakh" and "₹2 crore" are amounts. Each finding carries `start` and `end`
+  (`null` when the quote is not text of the draft).
+- **Opt-in settings, off by default:** `VERILORE_READ_CACHE=1` keeps the
+  archive and claim vectors between reads in a long-lived process;
+  `VERILORE_CORS_ORIGINS` lists the browser origins the API allows (unset, it is
+  `http://localhost:3000` as before; `*` is refused).
+- **Approving and rejecting write to `.verilore/` in the corpus.** No read shows
+  it, no folder sync deletes it, and a file under it cannot be ingested from
+  outside. A document already stored at a path starting `.verilore/` (none is
+  expected) stops being shown.
+- **A non-UTF-8 file fails with "not_utf8: the file is not UTF-8 text; save it
+  as UTF-8"** instead of a codec error, and the CLI no longer prints raw log event names unless
+  `--debug`.
+
+### Added
+
+- **`verilore approve` / `verilore reject`**, `memory.approve` / `memory.reject`
+  in the SDK, and `POST /api/memory/approve` / `/reject`. Name lines by
+  claim id as `review` lists them, by path and claim text, or approve a whole
+  document's waiting lines. A decision is bound to the line's exact wording: it
+  survives edits elsewhere in the file, lapses when the line changes, and gives
+  way to a `status:` the file sets later. A line that changed since it was
+  listed refuses the whole call with `409 changed_since_listed`. Settling needs
+  write access; `history` is the audit trail. Not MCP tools: a model can suggest
+  a line, never approve one.
+- **`POST /api/memory/brief`, `/check` and `/check/batch`** (up to 16 drafts of
+  up to 1,000,000 characters each), with the same corpus scope as every other
+  read. A batch answers exactly as single checks do.
+- **`check --valid-at`**, `check(valid_at=...)` and `check_many` in the SDK, and
+  `valid_at` on the MCP `memory_brief` and `memory_check` tools: check launch copy
+  against the rules in force on launch day.
+- **Spans on findings.** `start` and `end` index the draft, so a UI can underline
+  the words. A value written twice is underlined where it is wrong.
+- **`scripts/benchmark/realistic_scale.py`**, and the figures it measured in
+  `docs/STATUS.md` ("Measured at v0.12.3").
+
+### Fixed
+
+- **A file symlink inside a synced folder was followed out of it**, even with
+  `VERILORE_INGEST_ROOTS` set, so `leak.md → /etc/passwd` was stored and
+  searchable. Each walked file is now resolved and must stay inside the folder.
+- **Two first syncs into a new corpus raced**, and one failed with "corpus
+  already exists". Creating a corpus is now one `INSERT … ON CONFLICT DO
+  NOTHING`.
+- **An ambiguous answer listed one candidate.** It lists the runner-up that set
+  the margin, and the CLI calls a weak lone match weak, not a near tie. Through
+  the runtime the verdict and its shortlist arrive too: they were dropped.
+- **Model-free recall withheld the answer when every line named the subject**
+  ("The Pro plan costs…", "The Pro plan includes…" under a "Pro plan" heading).
+  It offers them, and a word that tells one apart still picks it.
+- **The MCP server reported an empty version.**
+- **`verilore doctor` said "runtime failed" and nothing else** when a runtime
+  started by an earlier build was still running after an upgrade. It now says why
+  the runtime cannot be used and that `verilore runtime stop` discards it.
+- **`ort_import` no longer fails on a closed stderr pipe.**
+
+### Changed
+
+- **Faster at scale, the same answers.** Claim vectors are read in binary
+  instead of parsed from text (9x less work, and the exact stored floats);
+  `brief` and `check` keep what they derive from a line's text; conflicts are
+  paired only between claims that state different values, with each value and
+  match computed once per claim, not once per pair; and sync no longer
+  maintains an HNSW index on every insert. All 202 baseline packs are identical
+  to v0.12.2's with the model, without it, and with the read cache on.
+- **`docs/STATUS.md` restates the old 25,000-claim figures** as the dense-key
+  worst case they measured, and adds a realistic kit.
+- **The README is a third of its length.** What Verilore does not do is in
+  `docs/limits.md`, and the comparison with plain RAG on stale facts in
+  `docs/evaluation/stale-facts.md`. Each held-out figure carries its 95% interval.
+- **CI caches the model in the embedding-backends job** and times out a stuck
+  step instead of the job.
+- **The site** shows the whole loop: a person approves or rejects without editing a
+  file (with a recorded `reject` to try), `check` underlines in its demo draft the
+  words it finds, apps get brief and check over HTTP, and the command list names
+  `approve` and `reject`. `check`'s help line now names dates and channel limits.
+
 ## [v0.12.2] - 2026-11-24
 
 Hosted databases, fewer false findings, and the same answers everywhere. A

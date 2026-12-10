@@ -30,6 +30,7 @@ relationship between the two numbering systems.
 | — | Brief, check and review; Word, PowerPoint and PDF; lines that end; drafts from agents | `v0.12.0` |
 | — | Team 052's evaluation: sibling prices, eight more rules, unmarked files, the runtime | `v0.12.1` |
 | — | Hosted databases, discounts and differences, rule edges, one order for ties, the one-file route | `v0.12.2` |
+| — | Approve and reject, HTTP brief and check, spans, competitor lists, a folder boundary, speed at scale | `v0.12.3` |
 
 ### The trust boundary, stated here
 
@@ -73,9 +74,9 @@ the existing `M015` / `M015.1` pattern for the same release line and is recorded
 
 ## Current release
 
-**The release being prepared is `v0.12.2`**: `pyproject.toml` says `0.12.2` and
-`CHANGELOG.md` has its `[v0.12.2]` entry. The owner tags it. The current release
-on PyPI is `v0.12.1`, tagged at `77bbfbf`. Install from PyPI:
+**The release being prepared is `v0.12.3`**: `pyproject.toml` says `0.12.3` and
+`CHANGELOG.md` has its `[v0.12.3]` entry. The owner tags it. The current release
+on PyPI is `v0.12.2`, tagged at `10afe2b`. Install from PyPI:
 
 ```
 uv tool install --python 3.13 verilore
@@ -86,8 +87,21 @@ on PyPI. `v0.10.0`, tagged at `1fad1e8`, was never published on PyPI and
 installs from its tag
 (`uv tool install git+https://github.com/raunakdey-07/verilore@v0.10.0`).
 
-`v0.11.0`, `v0.12.0`, `v0.12.1` and `v0.12.2` have no milestone identifier: their work was tracked as
+`v0.11.0` and the `v0.12` releases have no milestone identifier: their work was tracked as
 GitHub issues, which the changelog names entry by entry.
+
+### What v0.12.3 changed
+
+**Settling, precision and speed.** `verilore approve` and `reject` (and
+`POST /api/memory/approve` and `/reject`) settle what `review` shows without
+editing a file, bound to each line's exact wording. `brief`, `check` and a batch
+of checks are HTTP routes, `check` takes `--valid-at`, and each finding says
+where in the draft it is. `check` reads a value only for the lines a sentence is
+about, a brand's short plan names, a rule's list of competitors, and lakh and
+crore. A file link that leaves a synced folder is not read. Migration 017 drops
+an index that taxed every sync, vectors are read in binary, and an opt-in read
+cache keeps the archive between reads: about twice as fast at 25,000 claims,
+with every baseline pack unchanged.
 
 ### What v0.12.2 changed
 
