@@ -2,6 +2,18 @@
 
 > See the [integration guide](guide.md) for wiring Verilore into a content-generation app.
 
+## Status at v0.12.3
+
+v0.12.3 settles what `review` shows through the API, which v0.12.2 left open:
+`POST /api/memory/approve` and `/reject` record a reviewer's decision without
+editing the kit, bound to each line's wording (`test_settlements.py`,
+`test_http_brief_and_check.py`). `brief`, `check` and `check/batch` are HTTP
+routes, so the pipeline needs no Python import; findings carry `start` and `end`
+for the editor to underline (`test_check_spans.py`), and `valid_at` checks a
+scheduled post against the rules of its day (`test_check_valid_at.py`). A rule
+listing competitors bans the names it lists (`test_check_names_to_avoid.py`), and
+lakh and crore are amounts (`test_check_indian_amounts.py`).
+
 ## Status at v0.12.2
 
 v0.12.2 works with a hosted database: a Neon URL, `-pooler` host included,

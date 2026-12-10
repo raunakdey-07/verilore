@@ -1174,7 +1174,7 @@ def check(
     verbose: State = False,
     debug: Debug = False,
 ) -> None:
-    """Check a draft against approved memory: banned words, wrong and made-up numbers.
+    """Check a draft against approved memory: banned words, wrong numbers and dates, channel limits.
 
     A price, percentage or date that no approved line states is reported, unless
     --allow-unsupported. Exits 1 when it finds a problem, so it can gate a
@@ -1346,7 +1346,7 @@ def approve(
     verbose: State = False,
     debug: Debug = False,
 ) -> None:
-    """Approve lines `review` shows, without editing their files.
+    """Approve what review lists, without editing a file.
 
     The approval holds the line's exact wording: it survives edits elsewhere in
     the file and lapses if the line changes. A `status:` the file sets later wins.
@@ -1365,7 +1365,7 @@ def reject(
     verbose: State = False,
     debug: Debug = False,
 ) -> None:
-    """Reject lines `review` shows: they are withheld from every read.
+    """Reject what review lists: it is withheld from every read.
 
     To keep one side of a disagreement, reject the other.
     """

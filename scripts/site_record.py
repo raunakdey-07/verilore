@@ -72,6 +72,14 @@ RUNS: list[tuple[str, str, list[str], str | None]] = [
         ["recall", "Who is our CEO?"],
         None,
     ),
+    # Last, because it changes what the corpus holds: run earlier, the brief's
+    # "Not included" counts and any recall that saw the draft would change too.
+    (
+        "reject",
+        "verilore reject --corpus trailhead --path brand/drafts/voice-refresh.md",
+        ["reject", "--path", "brand/drafts/voice-refresh.md"],
+        None,
+    ),
 ]
 
 _BLOCK = re.compile(r'(<script type="application/json" id="recorded">)(.*?)(</script>)', re.DOTALL)

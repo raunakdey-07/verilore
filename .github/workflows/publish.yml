@@ -179,7 +179,7 @@ jobs:
   # version only on TestPyPI was never found.) A new upload can take a few
   # minutes to become downloadable.
   verify-testpypi:
-    name: Installs from TestPyPI (${{ matrix.os }})
+    name: Installs from TestPyPI
     needs: [build, publish-testpypi]
     if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
     runs-on: ${{ matrix.os }}
@@ -232,7 +232,7 @@ jobs:
 
   # The same check against PyPI, after the release is approved and published.
   verify-pypi:
-    name: Installs from PyPI (${{ matrix.os }})
+    name: Installs from PyPI
     needs: [build, publish-pypi]
     if: >-
       github.event_name == 'release' ||
