@@ -41,6 +41,8 @@ KEY_PREFIX = "verilore.decision."
 DECISIONS_ALLOWED = ("approved", "rejected")
 #: The most lines one call settles.
 MAX_ITEMS = 100
+#: The shortest id prefix taken for a claim; `review` prints 12 characters.
+SHORT_ID_MIN = 8
 
 
 class SettleError(Exception):
@@ -198,6 +200,16 @@ async def settle(
     missing: list[str] = []
     for claim_id in claim_ids:
         claim = by_id.get(claim_id)
+        if claim is None and len(claim_id) >= SHORT_ID_MIN:
+            # `review` prints the first 12 characters of an id; take a prefix that
+            # names exactly one listed line, and refuse one that names several.
+            named = [c for c in claims if c.id.startswith(claim_id)]
+            if len(named) > 1:
+                raise SettleError(
+                    f"claim {claim_id} names {len(named)} lines; give more of its id",
+                    code="ambiguous_claim_id",
+                )
+            claim = named[0] if named else None
         if claim is None:
             missing.append(f"claim {claim_id}")
         else:

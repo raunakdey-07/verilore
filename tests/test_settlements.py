@@ -77,6 +77,16 @@ def test_an_approval_holds_through_an_edit_elsewhere_and_lapses_when_its_line_ch
     assert "The spring launch is on 21 March." in _waiting(corpus)
 
 
+def test_the_short_id_review_prints_settles_its_line(team):
+    corpus, _ = team
+    full = _waiting(corpus)["The spring launch is on 14 March."]
+    result = corpus.memory.approve(claim_ids=[full[:12]])
+    assert [line["claim_id"] for line in result["settled"]] == [full]
+    assert "The spring launch is on 14 March." in _served(corpus)
+    with pytest.raises(Exception, match="changed or gone since it was listed"):
+        corpus.memory.reject(claim_ids=["0123456789ab"])
+
+
 def test_a_whole_document_is_approved_and_a_rejection_withholds(team):
     corpus, _folder = team
     corpus.memory.approve(paths=["spring.md"], note="spring copy signed off")
@@ -167,3 +177,25 @@ def test_an_approval_is_seen_at_once_with_the_read_cache_on(team, monkeypatch):
         assert read_cache.stats["archive_hits"] >= 1
     finally:
         read_cache.clear()
+
+
+def test_a_short_id_that_names_two_lines_is_refused(monkeypatch):
+    """Two lines whose ids share the prefix given: settle neither, and say why."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from verilore.api.services import memory_public, settlements
+
+    claims = [
+        SimpleNamespace(id="abcdef12" + "0" * 56, path="a.md", claim="One.", info_state="draft"),
+        SimpleNamespace(id="abcdef12" + "1" * 56, path="b.md", claim="Two.", info_state="draft"),
+    ]
+
+    async def every(*_args, **_kwargs):
+        return SimpleNamespace(current_memories=claims)
+
+    monkeypatch.setattr(memory_public, "execute", every)
+    with pytest.raises(settlements.SettleError) as refused:
+        asyncio.run(settlements.settle("c", "approved", claim_ids=["abcdef12"]))
+    assert refused.value.code == "ambiguous_claim_id"
+    assert "names 2 lines" in refused.value.message
