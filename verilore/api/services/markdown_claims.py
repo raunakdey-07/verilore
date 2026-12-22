@@ -127,6 +127,13 @@ _HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 #: A line too short to be a statement. A lone "Yes." or "N/A" carries no fact.
 MIN_CLAIM_CHARS = 12
 
+#: Two kinds of line say something in fewer: a rule ("No emojis") and a labelled
+#: number ("Price: $20"). A list of names ("Grafana") is what the length is for.
+_SHORT_STATEMENT = re.compile(
+    r"\W*(?:(?:no|not|never|don['\u2019]t|avoid|always|use|only|say)\s+\S*\w" r"|\w[\w ]*:\W*\d)",
+    re.I,
+)
+
 #: A bullet is declarative when it reads as an assertion rather than a pointer.
 #: Short fragments, pure links and pure code references are structure, not facts.
 _MAX_LINKS = 2
@@ -365,7 +372,7 @@ def _prose_key_base(path: str) -> str:
 def _declarative(text: str) -> bool:
     """Whether a line reads as a statement rather than as structure."""
     stripped = text.strip()
-    if len(stripped) < MIN_CLAIM_CHARS:
+    if len(stripped) < MIN_CLAIM_CHARS and not _SHORT_STATEMENT.match(stripped):
         return False
     if stripped.startswith("```") or stripped.startswith("~~~"):
         return False
