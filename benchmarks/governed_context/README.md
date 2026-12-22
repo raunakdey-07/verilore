@@ -37,7 +37,27 @@ tier allows 20 requests a minute and 50 a day, so one model fits in a day and
 two do not. If the provider refuses, the run stops, keeps what it has, and
 continues from there the next time you run the same command. Every raw answer
 is in `governed-context-results/results.jsonl`, and `summary.md` beside it holds
-the table: tasks passed, rule violations and context size, by context.
+the table: tasks passed, rule violations, invalid answers and context size, by
+context.
+
+Each row also records the suite, the commit, the date, the token limit, the model
+and provider that answered, and why the answer ended. An answer with no text, or
+one cut off at the limit, is `invalid`: it is counted and not scored, and the next
+run of the same command asks only for it. The last row for an answer is the one
+that counts; the invalid row stays in the file. If answers are cut off at the
+limit, run that model again with a larger `--max-tokens` (2,000 by default, the
+model's thinking included) and a new `--out`.
+
+A folder holds one suite at one commit, and one token limit for each model; a run
+that would mix them is refused. So is a run with uncommitted changes in
+`benchmarks/` or `verilore/`.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | every answer is there and valid |
+| 2 | nothing was asked: an option, the key or the checkout is wrong |
+| 3 | stopped early; run the same command again to continue |
+| 4 | finished, with invalid answers; run the same command again to ask for those |
 
 ## The hard kit, and two measures that need no model
 
@@ -75,6 +95,11 @@ The hard suite adds a fourth condition, `checked`: the same brief, then
 `vl.memory.write` runs. It costs a second call only for a task whose first draft
 had a finding, so the eight tasks take 32 to 40 calls in all, inside the free
 tier's 50 a day.
+
+`checked` changes two things at once: its prompt carries the instructions of
+`verilore.write`, and its draft is checked. So its first draft is scored too, as
+`brief+instructions`, at no extra call. `brief` against `brief+instructions` is
+what the prompt did; `brief+instructions` against `checked` is what the check did.
 
 ## What it does and does not show
 
