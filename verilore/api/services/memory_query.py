@@ -505,7 +505,6 @@ def select(
     policy=None,
     lexical: bool = False,
     claim_vectors: dict[str, list[float]] | None = None,
-    vectorized: bool = False,
     fresh: dict[str, list[float]] | None = None,
 ) -> MemoryResponse:
     """Resolve first, then select relevant authored keys and complete conflict groups.
@@ -528,7 +527,6 @@ def select(
         policy,
         lexical=lexical,
         claim_vectors=claim_vectors,
-        vectorized=vectorized,
         fresh=fresh,
     )
     keys = set(key_scores)
@@ -619,7 +617,6 @@ async def query(
     *,
     db=None,
     corpus_id: str | None = None,
-    vectorized: bool = False,
 ) -> MemoryResponse:
     """Keep model inference off the async database/event-loop thread.
 
@@ -698,7 +695,6 @@ async def query(
                 intent,
                 Lazy(),
                 claim_vectors=cached or None,
-                vectorized=vectorized,
                 fresh=fresh,
             )
         return select(
@@ -707,7 +703,6 @@ async def query(
             intent,
             embedder,
             claim_vectors=cached or None,
-            vectorized=vectorized,
             fresh=fresh,
         )
 

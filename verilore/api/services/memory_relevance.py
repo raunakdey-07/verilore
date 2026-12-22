@@ -11,7 +11,6 @@ import os
 import re
 from dataclasses import dataclass
 from operator import mul
-from typing import Any
 
 from verilore.api.models.memory import MemoryRequest, MemoryResponse
 from verilore.api.services import similarity
@@ -191,7 +190,6 @@ def _subject_is_absent(
     counts: dict[str, int],
     best: float,
     strong: float,
-    corpus_terms: set[str] | None = None,
 ) -> bool:
     """Whether the corpus has none of the question's subject words.
 
@@ -580,6 +578,31 @@ def _dot_scalar(topic_vector, claim_vector) -> float:
     return sum(map(mul, topic_vector, claim_vector))
 
 
+#: How many of the best scores are always exact, however low they are: what an
+#: abstention names as the closest lines comes from these.
+EXACT_SCORES = 100
+
+
+def _scores(topic_vector, claim_vectors, policy) -> list[float]:
+    """What `_dot_scalar` gives for each claim, wherever the value can matter.
+
+    NumPy scores them all at once, and differs from `_dot_scalar` in the last
+    digits. So every score that a gate could accept, or that ranks among the best,
+    is computed again exactly. The rest are below every gate, and only the fact
+    that they are is used.
+    """
+    import numpy as np
+
+    scores = np.asarray(claim_vectors, dtype=np.float64) @ np.asarray(
+        topic_vector, dtype=np.float64
+    )
+    best = min(EXACT_SCORES, len(scores))
+    floor = min(policy.minimum, 0.30, float(np.partition(scores, -best)[-best]))
+    for position in np.flatnonzero(scores >= floor - 1e-9).tolist():
+        scores[position] = _dot_scalar(topic_vector, claim_vectors[position])
+    return scores.tolist()
+
+
 _TERM_CACHE: dict[str, frozenset[str]] = {}
 _TERM_CACHE_LIMIT = 200_000
 
@@ -626,6 +649,32 @@ def claim_headings(full: MemoryResponse) -> dict[str, frozenset[str]]:
     return {claim_id: frozenset(found) for claim_id, found in out.items()}
 
 
+def _without_common(claims, ids, documents, interpreted) -> tuple[list[frozenset[str]], list[set]]:
+    """Each candidate's words and each topic's, less the words every candidate carries.
+
+    Terms occurring in every candidate (e.g. project name) cannot DISCRIMINATE
+    between candidates, so ranking is computed on documents with them removed.
+    They are not evidence that the question is off-topic, so the acceptance gate
+    still sees the full documents: see `overlap` in `relevance`.
+
+    "Every candidate" has to mean every live subject. The candidates include the
+    lines a decision replaced, and a replaced line shares its subject with its
+    replacement by design: in a corpus whose only live line was a replacement,
+    the subject was dropped as common, every score was zero, and lexical recall
+    answered that nothing matched. With fewer than two live lines nothing can
+    be common to the corpus.
+    """
+    live = sum(1 for cid in ids if claims[cid].status in ("CURRENT", "CONFLICTING"))
+    # Common to every candidate's own words, not to its key or path. A claim's
+    # key is built from its heading, and every claim in a one-section file shares
+    # one heading and one path: counting them made the heading's words "common",
+    # stripped the subject from the question, and scored the answer 0.0.
+    own_terms = [claim_terms(claims[c].claim) for c in ids]
+    common = frozenset.intersection(*own_terms) if len(own_terms) > 1 and live > 1 else frozenset()
+    reduced = [document - common for document in documents]
+    return reduced, [terms(topic) - common for topic in interpreted.topics]
+
+
 def relevance(
     full: MemoryResponse,
     request: MemoryRequest,
@@ -635,7 +684,6 @@ def relevance(
     *,
     lexical: bool = False,
     claim_vectors: dict[str, list[float]] | None = None,
-    vectorized: bool = False,
     fresh: dict[str, list[float]] | None = None,
 ) -> tuple[dict[str, float], QueryPlan, dict]:
     """Score authored keys against the question, then apply the acceptance gates.
@@ -659,12 +707,6 @@ def relevance(
     key reached, *before* the acceptance gates. The gates decide what to answer
     from; ``scored`` is what the ranking actually looked like, and it is what makes
     a near-tie visible instead of silently dropping the runner-up.
-
-    ``vectorized=True`` computes the same inner product with NumPy. It is off by
-    default because it was measured at 1.00x to 1.07x end to end and bought
-    nothing: the inner product was never the cost. It is kept because the switch
-    and the equivalence proof are reusable, and all 202 benchmark questions give
-    byte-identical canonical Memory Packs either way.
     """
     from verilore.api.services.claim_embeddings import representation
     from verilore.api.services.memory_public import _claims
@@ -693,7 +735,6 @@ def relevance(
     # `documents` is the claim's whole vocabulary, and it is what the question
     # is compared against: which of the question's words this claim actually
     # contains, and how rare each of them is in the corpus.
-    representations = [representation(claims[c]) for c in ids]
     documents = [claim_terms(f"{claims[c].claim} {claims[c].key} {claims[c].path}") for c in ids]
     # The section a claim sits under is part of what the claim is about, so it
     # is part of the vocabulary the question is compared against. It is kept
@@ -705,29 +746,11 @@ def relevance(
     context = [
         documents[position] | headings.get(cid, frozenset()) for position, cid in enumerate(ids)
     ]
-    # Terms occurring in every candidate (e.g. project name) cannot DISCRIMINATE
-    # between candidates, so ranking is computed on documents with them removed.
-    # They are not evidence that the question is off-topic, so the acceptance gate
-    # still sees the full documents -- see `overlap` below.
-    #
-    # "Every candidate" has to mean every live subject. The candidates include the
-    # lines a decision replaced, and a replaced line shares its subject with its
-    # replacement by design: in a corpus whose only live line was a replacement,
-    # the subject was dropped as common, every score was zero, and lexical recall
-    # answered that nothing matched. With fewer than two live lines nothing can
-    # be common to the corpus. Only the lexical score reads `common`.
-    live = sum(1 for cid in ids if claims[cid].status in ("CURRENT", "CONFLICTING"))
-    # Common to every candidate's own words, not to its key or path. A claim's
-    # key is built from its heading, and every claim in a one-section file shares
-    # one heading and one path: counting them made the heading's words "common",
-    # stripped the subject from the question, and scored the answer 0.0.
-    own_terms = [claim_terms(claims[c].claim) for c in ids]
-    common = frozenset.intersection(*own_terms) if len(own_terms) > 1 and live > 1 else frozenset()
-    # Depends on neither the topic nor the gate, so it is computed once. Rebuilding
-    # this per candidate and per topic was the dominant cost at scale.
-    reduced = [document - common for document in documents]
-    topic_terms = [terms(topic) - common for topic in interpreted.topics]
-    # The question's own terms, un-reduced, for the same reason.
+    # The lexical score ranks on these. Nothing reads them with the model.
+    reduced, topic_terms = (
+        _without_common(claims, ids, documents, interpreted) if lexical else ([], [])
+    )
+    # The question's own terms, with nothing removed.
     question_terms = [terms(topic) for topic in interpreted.topics]
     # The words in the question that name a subject: neither the corpus's own
     # vocabulary nor a verb that names an action.
@@ -756,7 +779,7 @@ def relevance(
         # The ordering convention is unchanged from the uncached path, so any
         # embedder that treats the first text as the query still works.
         topics = list(interpreted.topics)
-        texts = topics + [representations[p] for p in missing]
+        texts = topics + [representation(claims[ids[p]]) for p in missing]
         vectors = embedder.embed(texts)
         embedding_calls, embedding_texts = 1, len(texts)
         if len(vectors) != len(texts) or not vectors or not vectors[0]:
@@ -774,19 +797,11 @@ def relevance(
                 {ids[position]: vector for position, vector in zip(missing, vectors[len(topics) :])}
             )
 
-    # Relevance is the dominant cost at scale, and the inner product is an
-    # interpreted multiply-accumulate per dimension. When asked for, the same
-    # product is computed once per topic for every candidate, and the gate loop
-    # below is left exactly as it was, so only the number's origin changes.
-    columns: list[Any] | None = None
-    if vectorized and not lexical and len(ids) > 1:
-        import numpy as np
-
-        matrix = np.asarray([cached[cid] for cid in ids], dtype=np.float64)
-        columns = [
-            matrix @ np.asarray(topic_vectors[i], dtype=np.float64)
-            for i in range(len(interpreted.topics))
-        ]
+    columns = (
+        []
+        if lexical
+        else [_scores(vector, [cached[cid] for cid in ids], policy) for vector in topic_vectors]
+    )
 
     def score(i: int, position: int) -> float:
         if lexical:
@@ -802,9 +817,7 @@ def relevance(
             if not full_terms:
                 return 0.0
             return len(full_terms & documents[position]) / len(full_terms)
-        if columns is not None:
-            return float(columns[i][position])
-        return _dot_scalar(topic_vectors[i], cached[ids[position]])
+        return columns[i][position]
 
     chosen = {}
     ranked_scores: dict[str, float] = {}
@@ -889,35 +902,17 @@ def relevance(
                     coverage = sum(weights[0][token] for token in shared) / weight_totals[0]
                     adjusted = value * (1.0 + COVERAGE_WEIGHT * coverage)
                     ranked_by_key[claim.key] = max(ranked_by_key.get(claim.key, -1.0), adjusted)
-        _dbg_distinctive = _distinctive_subject_absent(
+        distinctive_absent = _distinctive_subject_absent(
             subject_terms[i], counts, best_overall, policy.strong, documents
         )
-        if False:
-            import sys as _dbg_sys
-
-            print(
-                "DISTINCTIVE",
-                i,
-                sorted(subject_terms[i]),
-                "best",
-                round(best_overall, 3),
-                "total",
-                len(documents),
-                "result",
-                _dbg_distinctive,
-                "present_counts",
-                {t: counts.get(t) for t in subject_terms[i] if counts.get(t, 0) > 0},
-                file=_dbg_sys.stderr,
-            )
         if subject_terms[i] and (
             _subject_is_absent(
                 subject_terms[i],
                 counts,
                 best_overall,
                 policy.strong,
-                set().union(*documents) if documents else None,
             )
-            or _dbg_distinctive
+            or distinctive_absent
             or (
                 lexical
                 and _named_subject_unknown(

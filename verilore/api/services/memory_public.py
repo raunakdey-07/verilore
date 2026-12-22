@@ -226,11 +226,11 @@ def _withhold(response: MemoryResponse, include_states: list[str] | None = None)
         if claim.info_state in _WITHHELD_STATES and claim.info_state not in include:
             withheld[claim.info_state].add(claim.id)
 
-    _keep_only(response, lambda c: c.info_state not in _WITHHELD_STATES or c.info_state in include)
-
     counts = {state: len(ids) for state, ids in withheld.items()}
-    if any(counts.values()):
-        response.withheld_counts = counts
+    if not any(counts.values()):
+        return
+    _keep_only(response, lambda c: c.info_state not in _WITHHELD_STATES or c.info_state in include)
+    response.withheld_counts = counts
 
 
 def _scope_conflicts(response: MemoryResponse, prefixes: tuple[str, ...]) -> None:
@@ -264,17 +264,18 @@ def _scope_conflicts(response: MemoryResponse, prefixes: tuple[str, ...]) -> Non
 def _attach(response: MemoryResponse, evidence: dict[str, Evidence]) -> None:
     ids = {eid for c in _claims(response) for eid in c.evidence_ids}
     response.evidence = [evidence[eid] for eid in sorted(ids)]
-    sources = {
-        e.version_id: Source(
+    # One per version. Every quote from a version names the same source.
+    versions = {e.version_id: e for e in response.evidence}
+    response.sources = [
+        Source(
             document_id=e.document_id,
             version_id=e.version_id,
             path=e.path,
             source_hash=e.source_hash,
             observed_at=e.observed_at,
         )
-        for e in response.evidence
-    }
-    response.sources = [sources[key] for key in sorted(sources)]
+        for _version, e in sorted(versions.items())
+    ]
 
 
 def _semantic(claims: list[Claim]) -> list[str]:
@@ -632,7 +633,7 @@ def bounded_pack(full: MemoryResponse, budget: int) -> MemoryResponse:
 WRITE_OPERATIONS = frozenset({"snapshot"})
 
 
-async def execute_in_session(db, operation: str, request: MemoryRequest, vectorized: bool = False):
+async def execute_in_session(db, operation: str, request: MemoryRequest):
     """Execute in caller's transaction (also used by integration tests).
 
     Public callers use execute(); ingestion retains its existing transaction.
@@ -715,7 +716,7 @@ async def execute_in_session(db, operation: str, request: MemoryRequest, vectori
             # claim competes for the answer and shows up among its near-misses.
             prefixes = _prefixes(request)
             _keep_only(full, lambda c: _in_scope(c.path, prefixes))
-        result = await query(full, request, db=db, corpus_id=corpus["id"], vectorized=vectorized)
+        result = await query(full, request, db=db, corpus_id=corpus["id"])
         result.withheld_counts = full.withheld_counts
         if request.path_prefix is not None:
             _scope_conflicts(result, _prefixes(request))
