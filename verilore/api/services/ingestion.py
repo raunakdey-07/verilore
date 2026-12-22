@@ -1523,6 +1523,8 @@ class IngestionService:
         document is gone) — a stale manifest must never cause a file to be
         reported as 'unchanged' when it is not actually indexed.
         """
+        from verilore.api.services.remember import is_remembered
+
         result = await db.execute(
             text("SELECT id, path FROM documents WHERE corpus_id = :c"),
             {"c": corpus_id},
@@ -1534,6 +1536,9 @@ class IngestionService:
             # Verilore's own records are not files of the folder; a sync with
             # `--delete-removed` never retires a person's decision.
             and not row[1].startswith(".verilore/")
+            # Nor is a remembered fact. It was never in the folder, so its absence
+            # there says nothing, and one sync retired every one of them.
+            and not is_remembered(row[1])
             and (suffixes is None or Path(row[1]).suffix.lower() in suffixes)
         ]
         for doc_id, path in stale:
