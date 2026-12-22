@@ -577,19 +577,28 @@ _MONTHS = (
 ).split()
 _MONTH = r"(?:" + "|".join(m[:3] + r"(?:" + m[3:] + r")?" for m in _MONTHS) + r")\.?"
 _AMOUNT = r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?"
-#: Indian scale words after an amount of money: "Rs 1.5 lakh" is ₹1,50,000 and
-#: "₹2 crore" is ₹2,00,00,000. Read only with a currency, so "1.5 lakh users"
+#: Scale words after an amount of money: "Rs 1.5 lakh" is ₹1,50,000, "₹2 crore" is
+#: ₹2,00,00,000, and "$5M" is $5,000,000. Unread, "$5 billion" agreed with an
+#: approved "$5 million". A single letter counts only right after the number, so
+#: "$5 m" stays $5. Read only with a currency, so "1.5 lakh users"
 #: stays a count.
-_SCALE = r"lakhs?\b|lacs?\b|crores?\b|cr\b"
+_SCALE = (
+    r"lakhs?\b|lacs?\b|crores?\b|cr\b|thousands?\b|millions?\b|billions?\b|mn\b|bn\b"
+    r"|(?<=\d)[klmb]\b"
+)
 _SCALES = {"lakh": 100_000, "lakhs": 100_000, "lac": 100_000, "lacs": 100_000}
-_SCALES.update({"crore": 10_000_000, "crores": 10_000_000, "cr": 10_000_000})
+_SCALES.update({"l": 100_000, "crore": 10_000_000, "crores": 10_000_000, "cr": 10_000_000})
+_SCALES.update(dict.fromkeys(("thousand", "thousands", "k"), 1_000))
+_SCALES.update(dict.fromkeys(("million", "millions", "mn", "m"), 1_000_000))
+_SCALES.update(dict.fromkeys(("billion", "billions", "bn", "b"), 1_000_000_000))
 #: A value with the kind it is: the unit decides what it can be compared with.
 _VALUES = [
     (
         "date",
         re.compile(
             rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({_MONTH})(?:,?\s+(\d{{4}}))?\b|"
-            rf"\b({_MONTH})\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:,?\s+(\d{{4}}))?\b",
+            rf"\b({_MONTH})\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:,?\s+(\d{{4}}))?\b|"
+            r"(?<![\d-])(?P<y>\d{4})-(?P<m>0[1-9]|1[0-2])-(?P<d>0[1-9]|[12]\d|3[01])(?![\d-])",
             re.IGNORECASE,
         ),
     ),
@@ -659,9 +668,10 @@ def _values(sentence: str) -> tuple[tuple[str, str, str], ...]:
             taken.append(span)
             text = match.group(0).strip()
             if kind == "date":
-                day = match.group(1) or match.group(5)
+                day = match.group(1) or match.group(5) or match.group("d")
                 month = (match.group(2) or match.group(4) or "").lower()[:3]
-                year = match.group(3) or match.group(6) or ""
+                month = month or _MONTHS[int(match.group("m")) - 1][:3]
+                year = match.group(3) or match.group(6) or match.group("y") or ""
                 value = f"{int(day)} {month} {year}".strip()
             elif kind == "duration":
                 unit = re.search(r"[a-z]+$", text.lower())
@@ -957,11 +967,26 @@ def _about(fact: _Fact, words: frozenset[str], weights: dict[str, float]) -> flo
     return named / total
 
 
-def _agrees(kind: str, fact_value: tuple[str, str, str, str], value: str, period: str) -> bool:
-    _kind, mine, _exact, my_period = fact_value
+_CURRENCIES = {
+    "usd": re.compile(r"\$|usd|dollars", re.I),
+    "eur": re.compile(r"€|eur", re.I),
+    "gbp": re.compile(r"£|gbp|pounds", re.I),
+    "inr": re.compile(r"₹|rs\b|inr|rupees", re.I),
+}
+
+
+def _money_in(exact: str) -> str:
+    """The currency of a money value as written: "€20" is not the approved "$20"."""
+    return next((name for name, sign in _CURRENCIES.items() if sign.search(exact)), "")
+
+
+def _agrees(
+    kind: str, fact_value: tuple[str, str, str, str], value: str, period: str, exact: str
+) -> bool:
+    _kind, mine, my_exact, my_period = fact_value
     if kind == "date":
         return _same_date(mine, value)
-    if mine != value:
+    if mine != value or (kind == "money" and _money_in(my_exact) != _money_in(exact)):
         return False
     # "£9" agrees with "£9 a month"; "£9 a year" does not.
     return not (my_period and period and my_period != period)
@@ -1007,7 +1032,7 @@ def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
             # A fact can state two values of one kind ("Orders below Rs 999 pay
             # Rs 79"): a statement that repeats either one agrees with it.
             stated = [
-                (v, _period(statement, t)[0] if kind == "money" else "")
+                (v, _period(statement, t)[0] if kind == "money" else "", t)
                 for k, v, t in written
                 if k == kind
             ]
@@ -1020,7 +1045,7 @@ def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
                 score = max(_about(fact, words, weights.get(kind, {})) for words in windows)
                 if not score:
                     continue
-                if any(_agrees(kind, v, said, when) for v in mine for said, when in stated):
+                if any(_agrees(kind, v, *said) for v in mine for said in stated):
                     agreed = True
                     break
                 matched.append((score, fact))
