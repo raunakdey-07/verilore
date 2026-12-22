@@ -443,6 +443,33 @@ def _disagree(left: dict[str, Any], right: dict[str, Any], reasons: Iterable[str
     return any(r.startswith("one says") for r in reasons) and (nearly or differ)
 
 
+def _within(lines: list[str], room: int, size) -> list[str]:
+    """The disagreements that fit in `room`, and a line counting the rest.
+
+    They come before any approved line is chosen, so without a limit of their
+    own enough of them leave no room for a single rule. `lines` is a blank line,
+    the heading and one line per disagreement. The last line says the statements
+    are missing, because a disputed line is printed nowhere else.
+    """
+    if size("\n".join(lines)) <= room:
+        return lines
+    disagreements = lines[2:]
+
+    def shortened(count: int) -> list[str]:
+        left = len(disagreements) - count
+        return [
+            *lines[: 2 + count],
+            f"- {left} {'more ' if count else ''}disagreement{'s' if left != 1 else ''} "
+            "left out for length. "
+            "What they are about is not in this brief.",
+        ]
+
+    count = 0
+    while count + 1 < len(disagreements) and size("\n".join(shortened(count + 1))) <= room:
+        count += 1
+    return shortened(count)
+
+
 def render_brief(
     response: Any,
     *,
@@ -592,6 +619,7 @@ def render_brief(
                 for claim in _get(group, "claims", [])
             )
             conflict_lines.append(f"- {sides}")
+        conflict_lines = _within(conflict_lines, limit // 2, size)
 
     total = sum(len(entry["ids"]) for entry in entries)
     total_rules = sum(len(entry["ids"]) for entry in entries if entry["rule"])
