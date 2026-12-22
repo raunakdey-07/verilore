@@ -1,0 +1,40 @@
+# Weekly dependency updates, grouped so a week is a pull request or two.
+#
+# The Python requirements are ranges, and a release inside a range changes what
+# people install without changing a file here, so Dependabot has nothing to
+# propose. It opens a pull request when a release falls outside a range, such as
+# a new major above a cap, and for the exact pins. Releases inside a range are
+# what the daily "Fresh install" workflow watches.
+version: 2
+
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Change a requirement only when the new version does not already satisfy it:
+    # a floor raised every week would force upgrades on whoever installs Verilore.
+    versioning-strategy: increase-if-necessary
+    open-pull-requests-limit: 5
+    groups:
+      # A major stays on its own, because it is usually a port and not a bump.
+      python:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # Has no onnxruntime wheel yet; "Watch for the next Python" says when it does.
+      - dependency-name: python
+        versions: [">=3.15"]
