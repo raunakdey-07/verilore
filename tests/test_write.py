@@ -165,6 +165,7 @@ def test_the_checked_condition_revises_once_and_records_it(tmp_path, monkeypatch
     from benchmarks.governed_context import run as bench
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "test")
+    monkeypatch.setattr(bench, "commit", lambda: "a" * 40)
     args = bench.parser().parse_args(
         ["--suite", "hard", "--model", "m:free", "--conditions", "checked", "--out", str(tmp_path)]
     )
@@ -184,7 +185,7 @@ def test_the_checked_condition_revises_once_and_records_it(tmp_path, monkeypatch
     http = FakeHttp(answers)
     assert bench.run(args, client=http, sleep=lambda s: None, out=open(tmp_path / "log", "w")) == 0
     rows = [json.loads(line) for line in (tmp_path / "results.jsonl").read_text().splitlines()]
-    row = [r for r in rows if r["task"] == "assam-price"][0]
+    row = [r for r in rows if r["task"] == "assam-price" and r["condition"] == "checked"][0]
     assert row["condition"] == "checked" and row["attempts"] == 2
     assert row["passed"] and row["findings_left"] == []
     revisions = [b["messages"][1]["content"] for b in http.bodies]

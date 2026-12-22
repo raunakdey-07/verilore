@@ -167,3 +167,4 @@ def test_a_dry_run_and_a_run_without_a_key_never_touch_the_network(tmp_path, mon
 @pytest.fixture(autouse=True)
 def _key(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(bench, "commit", lambda: "a" * 40)
