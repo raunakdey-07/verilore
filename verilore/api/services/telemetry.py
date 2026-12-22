@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Optional OpenTelemetry spans for the five product operations.
 
-Deliberately not a dependency. `opentelemetry-api` is imported lazily and every
-call here is a no-op when it is absent, so installing Verilore does not install
-tracing, and a deployment that has not configured an exporter pays one import
-attempt per operation. Nothing here is a requirement to run the product.
+Deliberately not a dependency of ours. `opentelemetry-api` arrives with `mcp`, so
+it is usually importable with no tracer behind it, and then its spans record
+nothing. Every call here is a no-op unless a span is being recorded, so a
+deployment that has not configured tracing does no work for it.
 
 Three rules this module exists to enforce:
 
@@ -58,8 +58,9 @@ def span(operation: str, **attributes):
 
     Yields the active span so the caller can set attributes on it *inside* the
     block -- OpenTelemetry drops attributes set on an ended span -- or None when
-    there is no tracer. An exception from the body is passed to the span and then
-    re-raised unchanged.
+    nothing is being recorded, so the caller does not compute attributes to throw
+    away: the size of an answer cost 0.27 s at 25,000 claims. An exception from the
+    body is passed to the span and then re-raised unchanged.
     """
     tracer = _tracer()
     if tracer is None:
@@ -74,8 +75,11 @@ def span(operation: str, **attributes):
         return
 
     try:
-        _annotate(active, attributes)
-        yield active
+        if active.is_recording():
+            _annotate(active, attributes)
+            yield active
+        else:
+            yield None
     except BaseException as exc:
         # Record the failure on the span, then let the caller see it unchanged.
         _record_failure(active, exc)
