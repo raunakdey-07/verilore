@@ -85,10 +85,12 @@ say "installing $BASE_TAG into its own venv ($OLD[cli,migrations])"
 # `[migrations]` is required: `env.py` rewrites the sync driver to psycopg2,
 # which lives in that extra, not in `[cli]` or the base deps.
 #
-# `tokenizers<1` because v0.12.3 does not cap it, and 1.0.0 removed a method that
-# release calls. An archive made by v0.12.3 was made with an older tokenizers, so
-# this is what its users have. Remove it when BASE_TAG is a release with the cap.
-"$BASE_PY" -m pip install "$OLD[cli,migrations]" "tokenizers<1"
+# With the packages that existed the day it was tagged, because that is what its
+# users have. Today's gave a false alarm: tokenizers 1.0.0 broke new installs of
+# v0.12.3, and this check failed on that before it reached the upgrade.
+BASE_DATE="$(git -C "$REPO" log -1 --format=%cI "$BASE_TAG")"
+"$BASE_PY" -m pip install --upgrade "pip>=26"
+"$BASE_PY" -m pip install --uploaded-prior-to "$BASE_DATE" "$OLD[cli,migrations]"
 
 # The base head revision, derived from the base tree's own migration files --
 # never hard-coded, so the job survives the next tag. Derived with the same
