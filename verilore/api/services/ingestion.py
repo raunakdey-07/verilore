@@ -19,7 +19,7 @@ from verilore.api.services.db import session_scope, sync_session_scope
 from verilore.api.services.embedder import Embedder
 from verilore.api.services.ingest_paths import require_permitted
 from verilore.api.services.retrieval_mode import lexical_requested
-from verilore.api.services import markdown_claims
+from verilore.api.services import markdown_claims, sync_record
 from verilore.api.services.parser import (
     chunk_with_heading_paths,
     extract_sections_with_paths,
@@ -1241,24 +1241,36 @@ class IngestionService:
                     if not markdown_claims.declared_states(metadata)
                     and (stored.get(rel) or {}).get(markdown_claims.DEFAULT_STATUS_KEY) == "draft"
                 )
+            # A file that is as the last sync left it repeats that sync's report.
+            setting = sync_record.settings(unmarked)
+            async with db.begin():
+                recorded = await sync_record.load(db, corpus_id)
+            to_record: list[dict] = []
             for rel_path in order:
                 source_paths.add(rel_path)
                 try:
                     content = texts[rel_path]
                     if isinstance(content, Exception):
                         raise content
-                    async with db.begin():
-                        known = await self._path_known(db, corpus_id, rel_path)
-
-                    state = "changed" if known else "added"
-                    result = await self._ingest_content(
-                        db,
-                        content,
-                        rel_path,
-                        corpus_id,
-                        embed_chunks=embed_chunks,
-                        unmarked=unmarked,
-                    )
+                    content_digest = sync_record.digest(content, setting)
+                    last_digest, last_report = (recorded or {}).get(rel_path, (None, None))
+                    state = "changed"
+                    if last_digest == content_digest:
+                        result = {"success": True, "event": "UNCHANGED", **last_report}
+                    else:
+                        async with db.begin():
+                            known = await self._path_known(db, corpus_id, rel_path)
+                        state = "changed" if known else "added"
+                        result = await self._ingest_content(
+                            db,
+                            content,
+                            rel_path,
+                            corpus_id,
+                            embed_chunks=embed_chunks,
+                            unmarked=unmarked,
+                        )
+                        if result.get("event") == "UNCHANGED" and result.get("version_id"):
+                            to_record.append(sync_record.entry(rel_path, content_digest, result))
 
                     for warning in result.get("warnings", []):
                         warnings.append({**warning, "path": rel_path})
@@ -1352,6 +1364,10 @@ class IngestionService:
                             "reason": reason,
                         },
                     )
+
+            if recorded is not None and to_record:
+                async with db.begin():
+                    await sync_record.save(db, corpus_id, to_record)
 
             if delete_removed:
                 async with db.begin():
