@@ -325,17 +325,16 @@ def table_cells(line: str) -> list[str]:
     """The cells of one Markdown table row.
 
     A row is written between pipes, and the pipes at the ends are decoration:
-    `| a | b |` has two cells, not four. A cell may hold a pipe of its own, and
-    a table that carries one is rare enough that splitting on every pipe is the
-    honest reading: a cell that claims to hold two columns is a malformed row,
-    and dropping the row is better than inventing a column.
+    `| a | b |` has two cells, not four. A cell that holds a pipe of its own
+    writes it `\\|`, which is how Markdown and the Word reader both do. Split
+    there, `| Pro \\| Max | $30 |` gave Pro the price "Max".
     """
     text = line.strip()
     if text.startswith("|"):
         text = text[1:]
-    if text.endswith("|"):
+    if text.endswith("|") and not text.endswith("\\|"):
         text = text[:-1]
-    return [cell.strip() for cell in text.split("|")]
+    return [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", text)]
 
 
 def is_table_separator(line: str) -> bool:

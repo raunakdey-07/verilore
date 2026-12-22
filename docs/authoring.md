@@ -306,8 +306,8 @@ the claims quote the converted text:
 
 | File | What becomes a line |
 |---|---|
-| Word | Headings stay headings, bulleted and numbered paragraphs are a list, tables are tables, and each other paragraph is prose. |
-| PowerPoint | Each slide is a heading with its text as a list. Speaker notes are kept as a quote, which is not read as a line. |
+| Word | Headings stay headings, bulleted and numbered paragraphs are a list, tables are tables, and each other paragraph is prose. Struck-out, hidden and deleted text is left out. |
+| PowerPoint | Each slide is a heading with its paragraphs as a list, and tables are tables. Hidden slides are left out. Speaker notes are kept as a quote, which is not read as a line. |
 | PDF | The text layer, page by page. A bullet glyph starts a list item, a short line with no punctuation is a label, and a sentence wrapped across lines stays one sentence. Tables come out as loose text: for a table that matters, sync the Word file instead. |
 
 A file cannot carry frontmatter, so a sidecar beside it does: `rules.pdf.yaml`
