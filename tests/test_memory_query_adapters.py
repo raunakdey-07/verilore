@@ -98,6 +98,22 @@ async def test_rest_and_mcp_forward_intent(client, service, intent_contract, int
     service.execute.assert_awaited_once_with("query", MemoryRequest(**body))
 
 
+def without_titles(schema):
+    """`schema` minus the titles Pydantic generates, which mcp 2.4.0 leaves out.
+
+    A property named "title" is a dict, not a string, so it is kept.
+    """
+    if isinstance(schema, dict):
+        return {
+            key: without_titles(value)
+            for key, value in schema.items()
+            if not (key == "title" and isinstance(value, str))
+        }
+    if isinstance(schema, list):
+        return [without_titles(value) for value in schema]
+    return schema
+
+
 async def test_query_schemas_are_shared():
     route = app.openapi()["paths"]["/api/memory/query"]["post"]
     assert route["requestBody"]["content"]["application/json"]["schema"] == {
@@ -113,8 +129,10 @@ async def test_query_schemas_are_shared():
     tools = {tool.name: tool for tool in await mcp_server.mcp.list_tools()}
     tool = tools["memory_recall"]
     assert tool.input_schema["required"] == ["request"]
-    assert tool.input_schema["$defs"]["MemoryRequest"] == MemoryRequest.model_json_schema()
-    assert tool.output_schema == MemoryWire.model_json_schema()
+    assert without_titles(tool.input_schema["$defs"]["MemoryRequest"]) == without_titles(
+        MemoryRequest.model_json_schema()
+    )
+    assert without_titles(tool.output_schema) == without_titles(MemoryWire.model_json_schema())
     assert tool.annotations.read_only_hint is True
     assert tool.annotations.destructive_hint is False
     assert tool.annotations.open_world_hint is False

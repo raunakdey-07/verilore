@@ -8,7 +8,9 @@ pgvector>=0.3.0
 # `sentence-transformers` is the `[torch]` extra and is not needed here: the
 # onnxruntime backend runs the same published weights. See api/services/embedder.py.
 onnxruntime>=1.17.0
-tokenizers>=0.15.0
+# Below 1: 1.0.0 (2026-12-15) removed `enable_truncation` and `enable_padding`,
+# which the embedder calls, so every new install failed at its first recall.
+tokenizers>=0.15.0,<1
 huggingface-hub>=0.23.0
 pydantic>=2.0.0
 python-frontmatter>=1.1.0
