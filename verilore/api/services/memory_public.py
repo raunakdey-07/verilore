@@ -298,8 +298,13 @@ def project(
     operation: str,
     state: State,
     saved: dict | None = None,
+    *,
+    changes: bool = True,
 ) -> MemoryResponse:
     """Project one coherent archive view without exposing database rows or raw files.
+
+    `changes=False` leaves out the change records, for a caller that will not
+    return them: building one compares every version with the one before it.
 
     `Claim` objects are built from `_query_result`'s complete claim list rather
     than from the four buckets it returns. A claim the buckets do not classify
@@ -414,7 +419,7 @@ def project(
                 response, field, [c for c in getattr(response, field) if c.id == request.claim_id]
             )
 
-    if operation in {"history", "changes", "pack", "snapshot", "replay"}:
+    if changes and operation in {"history", "changes", "pack", "snapshot", "replay"}:
         by_version = {v["id"]: v for v in versions}
         for v in versions:
             prior = by_version.get(v["predecessor_id"], {})
@@ -698,6 +703,8 @@ async def execute_in_session(db, operation: str, request: MemoryRequest, vectori
             "pack",
             state,
             saved,
+            # The only two intents whose answer carries them (`memory_query.select`).
+            changes=interpreted.name in {"historical", "change"},
         )
         # Withhold before ranking, so a draft can neither be the answer nor push an
         # approved claim out of it (#138).
