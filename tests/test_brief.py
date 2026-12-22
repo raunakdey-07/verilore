@@ -170,6 +170,48 @@ def test_an_empty_scope_says_so_instead_of_returning_nothing():
     assert brief.kept == 0
 
 
+def _disputed(count):
+    """`count` disagreements, two approved lines that give one plan two prices."""
+    groups = []
+    for n in range(count):
+        sides = [
+            _claim(n + base, f"Plan {n} of the hosted service costs {base + n} dollars.", path)
+            for base, path in ((100, "old.md"), (300, "new.md"))
+        ]
+        groups.append({"id": f"g{n}", "key": f"plan.{n}.price", "claims": sides})
+    return groups
+
+
+@pytest.mark.parametrize("limits", [{}, {"max_chars": 600}, {"max_tokens": 1500}])
+def test_many_disagreements_never_push_out_every_rule_or_pass_the_limit(limits):
+    rules = [
+        _claim(1, 'Never use the word "cheap".', "voice.md"),
+        _claim(2, "Always write in British English.", "voice.md"),
+    ]
+    groups = _disputed(80)
+    disputed = [claim for group in groups for claim in group["claims"]]
+    brief = render_brief(_response(rules + disputed, conflicts=groups), **limits)
+
+    limit = limits.get("max_chars", 6000)
+    used = brief.approx_tokens if "max_tokens" in limits else len(brief.text)
+    assert used <= limits.get("max_tokens", limit)
+    assert "c1" in brief.claim_ids
+    # The reader still learns that sources disagree, and about how many.
+    assert "Sources disagree on these." in brief.text
+    shown = sum("  |  " in line for line in brief.text.splitlines())
+    more = "more " if shown else ""
+    assert f"- {80 - shown} {more}disagreements left out for length." in brief.text
+    assert brief.conflicts == 80
+
+
+def test_disagreements_that_leave_room_are_all_printed():
+    groups = _disputed(5)
+    disputed = [claim for group in groups for claim in group["claims"]]
+    brief = render_brief(_response(disputed, conflicts=groups))
+    assert sum("  |  " in line for line in brief.text.splitlines()) == 5
+    assert "more disagreement" not in brief.text
+
+
 def test_the_limits_are_the_documented_ones():
     import verilore.brief as module
 
