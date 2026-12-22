@@ -3,6 +3,7 @@
 import hashlib
 import os
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
@@ -33,6 +34,12 @@ def pytest_sessionstart(session) -> None:
     milestone.
     """
     import session_database
+
+    # A background process left by another checkout must not answer these tests.
+    if not os.environ.get("VERILORE_STATE_DIR"):
+        private = tempfile.TemporaryDirectory(prefix="verilore-test-")
+        session.config._verilore_state_dir = private  # removed with the session
+        os.environ["VERILORE_STATE_DIR"] = private.name
 
     if os.getenv("VERILORE_TEST_DB", "session").lower() == "off":
         print(

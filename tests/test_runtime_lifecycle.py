@@ -563,6 +563,54 @@ def test_a_stale_runtime_is_discarded_and_the_command_still_succeeds(tmp_path):
             stop(runtime_module, process)
 
 
+def _wait_for_exit(process) -> bool:
+    deadline = time.monotonic() + 30.0
+    while time.monotonic() < deadline and process.poll() is None:
+        time.sleep(0.2)
+    return process.poll() is not None
+
+
+def test_runtime_stop_ends_a_process_from_another_build(tmp_path, monkeypatch):
+    """The refusal tells the user to run it, so it has to work on that process."""
+    from typer.testing import CliRunner
+
+    from verilore.cli.runtime import app
+
+    with isolated_state(tmp_path) as (runtime_module, state):
+        process = launch(state)
+        wait_until(runtime_module, process)
+        try:
+            monkeypatch.setattr(runtime_module, "build_id", lambda: "0" * 16)
+            refused = runtime_module.call({"op": "status"}, timeout=10.0)
+            assert refused["error"]["code"] == "build_mismatch", refused
+            result = CliRunner().invoke(app, ["stop"])
+            assert result.exit_code == 0, result.output
+            assert _wait_for_exit(process), "the old process survived `runtime stop`"
+        finally:
+            stop(runtime_module, process)
+
+
+@pytest.mark.parametrize("code", ["build_mismatch", "database_mismatch"])
+def test_a_read_refused_by_a_stale_runtime_is_answered_in_process(monkeypatch, code):
+    """An upgrade must not turn the next `recall` into an error."""
+    from types import SimpleNamespace
+
+    from verilore import sdk
+    from verilore.api import runtime as runtime_module
+
+    asked = []
+    monkeypatch.delenv("VERILORE_LEXICAL", raising=False)
+    monkeypatch.setattr(
+        runtime_module, "call", lambda *a, **k: {"ok": False, "error": {"code": code}}
+    )
+    monkeypatch.setattr(runtime_module, "shutdown", lambda **k: asked.append("shutdown"))
+    client = sdk.MemoryClient(SimpleNamespace(use_runtime=True, timeout=5.0))
+    request = SimpleNamespace(model_dump=lambda **k: {})
+    # None means "answer it here", which is what the caller then does.
+    assert client._through_runtime("query", request) is None
+    assert asked == ["shutdown"]
+
+
 def test_the_socket_is_private_and_never_a_port(tmp_path):
     """The authorisation boundary is the filesystem, and it must be a socket.
 

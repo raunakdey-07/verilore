@@ -353,7 +353,7 @@ def _discard_stale_runtime() -> None:
     try:
         from verilore.api import runtime as runtime_module
 
-        runtime_module.call({"op": "shutdown"}, timeout=2.0)
+        runtime_module.shutdown(timeout=2.0)
     except Exception:  # noqa: BLE001 - best effort by definition
         pass
 
@@ -485,10 +485,10 @@ class MemoryClient:
             # A runtime that answered is authoritative about failure: re-raise its
             # error rather than silently producing a different answer in-process.
             error = reply.get("error") or {}
-            if error.get("code") == "database_mismatch":
-                # The runtime is attached to another database, so it can only
-                # answer from the wrong archive. Discard it and answer here; the
-                # next command gets a runtime pointed at this database.
+            if error.get("code") in ("build_mismatch", "database_mismatch"):
+                # The runtime is running code this process is not (an upgrade
+                # does that), or is attached to another database. It must not
+                # answer. Discard it and answer here; the next runtime matches.
                 _discard_stale_runtime()
                 return None
             raise MemoryClientError(

@@ -388,6 +388,15 @@ def call(payload: dict, *, timeout: float = 30.0, connect_timeout: float = CONNE
     return asyncio.run(_call_async(socket_path(), token, payload, timeout, connect_timeout))
 
 
+def shutdown(*, timeout: float = 5.0) -> dict:
+    """Ask the running process to stop, whatever build or database it holds.
+
+    A process refuses any request that names another build or database, and
+    stopping it is the way out of that refusal. So this names neither.
+    """
+    return call({"op": "shutdown", "build": None, "database": None}, timeout=timeout)
+
+
 async def _call_async(
     path: Path, token: str, payload: dict, timeout: float, connect_timeout: float
 ) -> dict:
