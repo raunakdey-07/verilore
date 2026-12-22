@@ -204,7 +204,7 @@ Final project-runtime regression for the follow-up changes:
 
 A later follow-up on the same release line supersedes this count with
 `994 passed, 153 skipped, 10 warnings`. See
-[`docs/architecture/durable-memory-substrate-report.md`](../architecture/durable-memory-substrate-report.md)
+`docs/architecture/durable-memory-substrate-report.md` (removed, kept in the v0.12.3 tag)
 for that pass.
 
 The first full run exposed one reproducibility issue: the frozen M006.75
