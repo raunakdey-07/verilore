@@ -1071,10 +1071,10 @@ async def record_version(
     that does not land at all -- it marks a live fact as history.
 
     `owner_principal_id` is inert while resource-level authorization is
-    withdrawn. It is kept on the signature so the callers, the CLI, and
-    `api/services/resources.py` still describe the intended shape, and so
-    reinstating it is a migration rather than an edit at twenty call sites. Do not
-    rely on it setting anything today -- see `docs/archive/withdrawn/`.
+    withdrawn. It is kept on the signature so the callers and the CLI still
+    describe the intended shape, and so reinstating it is a migration rather than
+    an edit at twenty call sites. Do not rely on it setting anything today -- see
+    `docs/archive/withdrawn/`.
     """
     if not isinstance(path, str) or not path or not isinstance(content, str):
         raise ValueError("path must be nonempty and content must be raw text")

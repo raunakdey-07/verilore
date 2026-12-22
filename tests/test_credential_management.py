@@ -1068,8 +1068,6 @@ def test_no_request_serving_surface_reads_a_raw_file():
         "verilore/cli/config.py",
         "verilore/api/services/memory_query_benchmark.py",
         "verilore/api/services/memory_benchmark.py",
-        "verilore/api/services/memory_adjudication.py",
-        "verilore/api/services/memory_decision_dataset.py",
         "verilore/api/services/evaluation.py",
         "verilore/api/services/source_formats.py",
     }
