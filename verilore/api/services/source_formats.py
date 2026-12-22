@@ -163,6 +163,12 @@ SUPPORTED_EXTENSIONS = {
 } | set(_CODE_EXTENSIONS.keys())
 
 
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+_P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+_R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+
+
 def _end_block(lines: list) -> None:
     """End the Markdown block in progress, so the next line starts a new one."""
     if lines and lines[-1] != "":
@@ -203,9 +209,69 @@ def _open_zip(p, kind: str):
     return z, _Unpacked()
 
 
+def _off(run, *names: str) -> bool:
+    """Whether a run's own formatting says one of `names`, such as `strike`."""
+    properties = run.find(_W + "rPr")
+    if properties is None:
+        return False
+    found = [properties.find(_W + name) for name in names]
+    return any(
+        mark is not None and (mark.get(_W + "val") or "1").lower() not in ("0", "false", "off")
+        for mark in found
+    )
+
+
+def _word_text(element) -> str:
+    """The text a reader of the Word file sees in one paragraph or cell.
+
+    Not struck out, not hidden, and not the old side of a tracked move; deleted
+    text has an element of its own and is never here. A tab and a line break are
+    spaces, or "Team plan<tab>$20" reads as one word.
+    """
+    parts: list[str] = []
+
+    def walk(node) -> None:
+        for child in node:
+            name = child.tag.split("}")[-1]
+            if name in ("moveFrom", "del", "pPr", "rPr"):
+                continue
+            if name == "r" and _off(child, "strike", "dstrike", "vanish"):
+                continue
+            if name == "t":
+                parts.append(child.text or "")
+            elif name in ("tab", "br", "cr"):
+                parts.append(" ")
+            else:
+                if name == "p" and parts:
+                    parts.append(" ")
+                walk(child)
+
+    walk(element)
+    return " ".join("".join(parts).split())
+
+
+def _blocks(body):
+    """The paragraphs and tables of a Word body, content controls opened."""
+    for child in body:
+        if child.tag == _W + "sdt":
+            content = child.find(_W + "sdtContent")
+            if content is not None:
+                yield from _blocks(content)
+        else:
+            yield child
+
+
+def _markdown_table(rows: list[list[str]]) -> list[str]:
+    """`rows` as a Markdown table, the first one its header."""
+    width = len(rows[0])
+    rows = [[cell.replace("|", "\\|") for cell in row] for row in rows]
+    rows = [(row + [""] * width)[:width] for row in rows]
+    lines = ["| " + " | ".join(row) + " |" for row in rows]
+    return [lines[0], "| " + " | ".join(["---"] * width) + " |", *lines[1:], ""]
+
+
 def _parse_docx(p):
-    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-    W = "{%s}" % ns
+    W = _W
     z, unpacked = _open_zip(p, "docx")
     try:
         doc_xml = unpacked.read(z, "word/document.xml")
@@ -215,7 +281,7 @@ def _parse_docx(p):
     body = root.find(W + "body")
     lines = []
     if body is not None:
-        for child in body:
+        for child in _blocks(body):
             tag = child.tag.split("}")[-1]
             if tag == "p":
                 ppr = child.find(W + "pPr")
@@ -229,8 +295,7 @@ def _parse_docx(p):
                     # properties, or a list style ("List Bullet", "ListParagraph").
                     listed = ppr.find(W + "numPr") is not None
                 listed = listed or bool(pstyle and pstyle.lower().startswith("list"))
-                texts = [t.text or "" for t in child.iter(W + "t")]
-                text = "".join(texts)
+                text = _word_text(child)
                 if not text.strip():
                     lines.append("")
                     continue
@@ -252,23 +317,12 @@ def _parse_docx(p):
                     lines.append("")
             elif tag == "tbl":
                 _end_block(lines)
-                rows = []
-                for tr in child.findall(W + "tr"):
-                    cells = []
-                    for tc in tr.findall(W + "tc"):
-                        ctext = "".join(t.text or "" for t in tc.iter(W + "t"))
-                        cells.append(ctext.strip().replace("|", "\\|"))
-                    rows.append(cells)
-                if not rows:
-                    continue
-                header = rows[0]
-                lines.append("| " + " | ".join(header) + " |")
-                lines.append("| " + " | ".join(["---"] * len(header)) + " |")
-                for r in rows[1:]:
-                    while len(r) < len(header):
-                        r.append("")
-                    lines.append("| " + " | ".join(r[: len(header)]) + " |")
-                lines.append("")
+                rows = [
+                    [_word_text(cell) for cell in row.findall(W + "tc")]
+                    for row in child.findall(W + "tr")
+                ]
+                if rows and rows[0]:
+                    lines += _markdown_table(rows)
     body_text = "\n".join(lines).strip()
     title = p.stem
     try:
@@ -284,24 +338,95 @@ def _parse_docx(p):
     return meta, body
 
 
-def _parse_pptx(p):
-    A = "http://schemas.openxmlformats.org/drawingml/2006/main"
-    AT = "{%s}" % A
-    z, unpacked = _open_zip(p, "pptx")
-    slide_files = sorted(
-        [n for n in z.namelist() if n.startswith("ppt/slides/slide") and n.endswith(".xml")],
-        key=lambda x: (
-            int(_re2.search(r"slide(\d+)", x).group(1)) if _re2.search(r"slide(\d+)", x) else 0
-        ),
+def _slides(z, unpacked) -> list[str]:
+    """The slide files, in the order the deck shows them.
+
+    A file keeps its number when its slide is moved, so `slide2.xml` can be the
+    last slide. Without a readable `presentation.xml` the numbers have to do.
+    """
+    numbered = sorted(
+        (n for n in z.namelist() if _re2.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
+        key=lambda name: int(_re2.search(r"(\d+)\.xml", name).group(1)),
     )
+    try:
+        deck = _ET.fromstring(unpacked.read(z, "ppt/presentation.xml"))
+        rels = _ET.fromstring(unpacked.read(z, "ppt/_rels/presentation.xml.rels"))
+    except (KeyError, _ET.ParseError):
+        return numbered
+    target = {
+        rel.get("Id"): "ppt/" + (rel.get("Target") or "").removeprefix("/ppt/") for rel in rels
+    }
+    shown = [target.get(slide.get(_R + "id")) for slide in deck.iter(_P + "sldId")]
+    return [name for name in shown if name in numbered] or numbered
+
+
+def _slide_text(paragraph) -> str:
+    """One paragraph of a slide. Its runs are pieces of one line, not lines."""
+    parts = []
+    for node in paragraph:
+        name = node.tag.split("}")[-1]
+        if name == "br":
+            parts.append(" ")
+        elif name in ("r", "fld"):
+            properties = node.find(_A + "rPr")
+            struck = properties is not None and properties.get("strike", "noStrike") != "noStrike"
+            if not struck:
+                parts.append(node.findtext(_A + "t") or "")
+    return " ".join("".join(parts).split())
+
+
+def _slide(root) -> tuple[str | None, list]:
+    """A slide's title, and its paragraphs (text) and tables (rows) in order."""
+    title: str | None = None
+    content: list = []
+
+    def walk(node) -> None:
+        nonlocal title
+        for child in node:
+            name = child.tag.split("}")[-1]
+            if name == "sp":
+                kind = child.find(f"{_P}nvSpPr/{_P}nvPr/{_P}ph")
+                kind = kind.get("type") if kind is not None else None
+                if kind in ("sldNum", "dt", "ftr"):
+                    continue
+                if kind in ("title", "ctrTitle") and title is None:
+                    title = " ".join(filter(None, map(_slide_text, child.iter(_A + "p")))) or None
+                    continue
+            if name == "tbl":
+                content.append(
+                    [
+                        [
+                            " ".join(filter(None, map(_slide_text, cell.iter(_A + "p"))))
+                            for cell in row.findall(_A + "tc")
+                        ]
+                        for row in child.findall(_A + "tr")
+                    ]
+                )
+            elif name == "p":
+                text = _slide_text(child)
+                if text:
+                    content.append(text)
+            else:
+                walk(child)
+
+    walk(root)
+    if title is None and content and isinstance(content[0], str):
+        title = content.pop(0)
+    return title, content
+
+
+def _parse_pptx(p):
+    z, unpacked = _open_zip(p, "pptx")
     lines = []
     title = p.stem
-    for idx, sf in enumerate(slide_files, start=1):
+    for idx, sf in enumerate(_slides(z, unpacked), start=1):
         try:
             root = _ET.fromstring(unpacked.read(z, sf))
         except _ET.ParseError:
             continue
-        texts = [t.text for t in root.iter(AT + "t") if t.text]
+        if root.get("show") in ("0", "false"):
+            continue  # hidden: the deck does not present it
+        slide_title, content = _slide(root)
         notes_text = ""
         rels_path = sf.replace("slides/slide", "slides/_rels/slide").replace(".xml", ".xml.rels")
         notes_file = None
@@ -316,18 +441,19 @@ def _parse_pptx(p):
         if notes_file:
             try:
                 nroot = _ET.fromstring(unpacked.read(z, notes_file))
-                ntexts = [t.text for t in nroot.iter(AT + "t") if t.text]
+                ntexts = [t.text for t in nroot.iter(_A + "t") if t.text]
                 notes_text = " ".join(ntexts).strip()
             except KeyError:
                 pass
-        slide_title = texts[0].strip() if texts else None
         heading = slide_title if slide_title else "Slide %d" % idx
         lines.append("## Slide %d: %s" % (idx, heading))
         lines.append("")
-        for t in texts[1:]:
-            t = t.strip()
-            if t:
-                lines.append("- " + t)
+        for item in content:
+            if isinstance(item, str):
+                lines.append("- " + item)
+            elif item and item[0]:
+                _end_block(lines)
+                lines += _markdown_table(item)
         if notes_text:
             lines.append("")
             lines.append("> Speaker notes: " + notes_text)

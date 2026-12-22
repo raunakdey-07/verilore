@@ -7,15 +7,14 @@ and PDF tables were untested. These fixtures are built here, byte by byte, as
 the formats' own exporters write them, and pin what a sync reads now:
 
 * **Word**: a row is read as one line, and is a claim.
-* **PowerPoint**: each cell is its own run, so a row is split, and no claim
-  holds a plan with its price.
+* **PowerPoint**: the same.
 * **PDF**: the row's cells sit on one line of the text layer, and the lines
   ("Plus GBP 5 a month") are not sentences: the table gives no claims at all.
 
-The PowerPoint and PDF tests pin today's gap: they pass now and fail the day
-#36 is fixed (0.12.3), and then they change to assert that the rows are kept.
-They are not expected failures, because the skip gate counts an xfail as a
-skip, and CI allows no skip it has not been told about.
+The PDF test pins today's gap: it passes now and fails the day #36 is fixed for
+PDF, and then it changes to assert that the rows are kept. It is not an expected
+failure, because the skip gate counts an xfail as a skip, and CI allows no skip
+it has not been told about.
 """
 
 from __future__ import annotations
@@ -115,10 +114,9 @@ def test_a_word_table_row_is_one_claim(tmp_path, monkeypatch):
     assert _rows_kept(claims, "£"), claims
 
 
-def test_a_powerpoint_table_row_is_split_today(tmp_path, monkeypatch):
-    """#36: a PowerPoint table's cells are read one by one, so no claim keeps a row."""
+def test_a_powerpoint_table_row_is_one_claim(tmp_path, monkeypatch):
     claims = _claims(tmp_path, monkeypatch, "plans.pptx", _pptx)
-    assert not _rows_kept(claims, "£"), "#36 is fixed: assert the rows are kept"
+    assert _rows_kept(claims, "£"), claims
 
 
 def test_a_pdf_table_gives_no_claims_today(tmp_path, monkeypatch):
