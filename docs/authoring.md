@@ -24,6 +24,8 @@ that corpus.
 paragraphs in every document, one sentence at a time, and records each sentence
 that states something as a claim whose evidence is the sentence itself. A
 question, a lead-in ending in a colon and a one- or two-word line are left out.
+A bullet under 12 characters is left out too, unless it is a rule (`No emojis`) or
+a labelled number (`Price: $20`).
 `prose: rules` in a document's frontmatter keeps only sentences with a word such
 as must/avoid/never/should, and `prose: off` reads no paragraphs at all. Each extracted
 record carries a provenance state — `direct_claim` when the sentence is a
