@@ -502,8 +502,9 @@ def init(
 ) -> None:
     """Check that memory storage is ready, and report the next command.
 
-    Verifies connectivity and that the schema is applied, creates the default
-    corpus if needed, then prints one command to try. Safe to run repeatedly.
+    Verifies connectivity, applies the schema or the migrations an upgrade
+    brought, creates the default corpus if needed, then prints one command to
+    try. Safe to run repeatedly.
 
     ## Why this applies the schema instead of telling you how
 
@@ -607,7 +608,24 @@ def init(
     except Exception as exc:  # noqa: BLE001 - every failure becomes guidance
         _fail(exc, False, debug)
 
-    if not all(tables):
+    async def behind() -> bool:
+        """Whether an upgrade of Verilore brought migrations this database has not had.
+
+        Only a revision this Verilore knows is moved. One it does not know was
+        written by a newer Verilore, and is left alone.
+        """
+        from verilore.cli import doctor as doctor_module
+
+        try:
+            async with session_scope() as db:
+                current = (
+                    await db.execute(text("SELECT version_num FROM alembic_version"))
+                ).scalar_one_or_none()
+        except Exception:  # noqa: BLE001 - no version to read: the tables decide
+            return False
+        return current in doctor_module._revisions() and current != doctor_module._heads()
+
+    if not all(tables) or _run(lambda: asyncio.run(behind())):
         applied = _apply_migrations()
         if not applied.ok:
             from verilore.cli.errors import render
