@@ -267,3 +267,16 @@ def test_feed_response_canonical_json_is_compact_and_feed_item_contract():
         sort_keys=True,
         separators=(",", ":"),
     )
+
+
+def test_a_cursor_that_is_not_one_is_refused_and_says_so():
+    """The route caught Python's own MemoryError, so this was "an internal error"."""
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/memory/feed", params={"corpus": "adapter-corpus", "cursor": "not-a-cursor"}
+        )
+    assert response.status_code == 422
+    assert response.json()["detail"] == {
+        "code": "invalid_cursor",
+        "message": "Invalid change-feed cursor",
+    }
