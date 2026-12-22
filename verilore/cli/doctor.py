@@ -196,8 +196,8 @@ def check_schema_at_head() -> tuple[bool, str, str]:
     return False, f"current {cur} != head {head}", "verilore init"
 
 
-def _heads() -> str | None:
-    """The head revision, computed from the migration files (alembic-free)."""
+def _revisions() -> dict[str, list[str]]:
+    """Each migration this Verilore ships, and those it follows (alembic-free)."""
     repository = Path(__file__).resolve().parents[2]
     versions = repository / "verilore" / "migrations" / "versions"
     if not versions.is_dir():
@@ -224,6 +224,12 @@ def _heads() -> str | None:
             else:
                 downs = [p.strip().strip("\"'") for p in raw.strip("()[]").split(",") if p.strip()]
         down_revisions[rev.group(1)] = downs
+    return down_revisions
+
+
+def _heads() -> str | None:
+    """The head revision, computed from the migration files."""
+    down_revisions = _revisions()
     referenced = {d for downs in down_revisions.values() for d in downs}
     heads = [rev for rev in down_revisions if rev not in referenced]
     return heads[0] if len(heads) == 1 else None
