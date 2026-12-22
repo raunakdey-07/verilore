@@ -256,7 +256,7 @@ verify; the ingest reports `claim_extraction_no_quote` with the line number and 
 content.
 
 **A document whose frontmatter did not parse is read as no claims at all**, and
-reports `frontmatter_unparseable`. That is deliberate. When frontmatter fails to
+reports `frontmatter_unparseable`. TOML frontmatter (`+++`) is not read and reports the same. That is deliberate. When frontmatter fails to
 parse there is no way to tell where the block was supposed to end, so the parser
 hands back the whole file, block included, as the body. Reading structure out of
 that would build claims from the very `claims:` block that was just discarded.
