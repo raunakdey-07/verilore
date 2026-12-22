@@ -105,6 +105,23 @@ class FrontmatterSchema(BaseModel):
     model_config = ConfigDict(extra="allow")
 
 
+#: The frontmatter fields Verilore acts on. An author who writes `Status:` or
+#: `valid-until:` means these, and reading past one served a draft as approved.
+_FIELDS = frozenset(
+    "title status state draft tags claims prose valid_from valid_until supersedes "
+    "superseded_by".split()
+)
+
+
+def _known_fields(metadata: dict[str, Any]) -> dict[str, Any]:
+    """`metadata` with each field Verilore acts on under its own name."""
+    named: dict[str, Any] = {}
+    for key, value in metadata.items():
+        field = re.sub(r"[\s-]+", "_", key.strip().lower()) if isinstance(key, str) else key
+        named[field if field in _FIELDS and field not in metadata else key] = value
+    return named
+
+
 def parse_markdown(
     raw: str, *, path: str = "", collect_warnings: bool = False
 ) -> tuple[dict[str, Any], str] | tuple[dict[str, Any], str, list[FrontmatterWarning]]:
@@ -133,9 +150,15 @@ def parse_markdown(
     """
     warnings: list[FrontmatterWarning] = []
 
+    # Windows editors put a byte order mark before the first `---`, and the whole
+    # block, `status: draft` included, was then read as text.
+    raw = raw.removeprefix("\ufeff")
+
     try:
+        if re.match(r"\s*\+\+\+[ \t]*\n.*?\n\+\+\+[ \t]*(?:\n|$)", raw, re.S):
+            raise ValueError("TOML frontmatter is not read")
         post = frontmatter.loads(raw)
-        raw_metadata = dict(post.metadata) if post.metadata else {}
+        raw_metadata = _known_fields(post.metadata) if post.metadata else {}
         body = post.content.strip()
     except Exception as exc:
         # The exception's own message embeds the offending YAML text. It is never

@@ -1187,9 +1187,9 @@ DEFAULT_STATUS_KEY = "default_status"
 
 
 def declared_states(metadata: dict) -> list[str]:
-    """The states a document's own `status`, `state` and tags declare, in order."""
+    """The states a document's own `status`, `state`, `draft` and tags declare, in order."""
     metadata = metadata or {}
-    declared: list[str] = []
+    declared: list[str] = ["draft"] if metadata.get("draft") is True else []
     for key in ("status", "state"):
         value = metadata.get(key)
         if value is None or (isinstance(value, str) and not value.strip()):
@@ -1267,15 +1267,15 @@ def is_searchable(metadata: dict) -> bool:
 def document_state(metadata: dict) -> tuple[str, list[str]]:
     """The authority state a document declares in its frontmatter, and warnings.
 
-    Only `status`, `state` and `tags` count; `title` and every other key are
-    silent. An unknown `status`/`state` value warns `unknown_status:<value>` and
+    Only `status`, `state`, `tags` and `draft: true` count; `title` and every
+    other key are silent. An unknown `status`/`state` value warns `unknown_status:<value>` and
     counts as no status. Body text never sets state. A document with no status
     is the `default_status` a folder sync gave it (see `unmarked_state`), else
     `default_state()`: approved, or a draft when `VERILORE_DEFAULT_STATE=draft`.
     """
     metadata = metadata or {}
     warnings: list[str] = []
-    candidates: list[str] = []
+    candidates: list[str] = ["draft"] if metadata.get("draft") is True else []
 
     for key in ("status", "state"):
         value = metadata.get(key)
