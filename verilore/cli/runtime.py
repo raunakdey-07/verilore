@@ -56,7 +56,9 @@ def stop() -> None:
         typer.echo("Runtime is not running.")
         return
     try:
-        runtime.call({"op": "shutdown"}, timeout=5.0)
+        reply = runtime.shutdown()
+        if not reply.get("ok"):
+            raise RuntimeError((reply.get("error") or {}).get("message", "it refused"))
     except Exception as exc:  # noqa: BLE001 - reported as text, never a traceback
         typer.echo(f"Could not reach the runtime to stop it cleanly: {exc}")
         typer.echo(f"  stop it with: kill {current.pid}")
