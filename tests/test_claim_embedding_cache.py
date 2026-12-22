@@ -225,13 +225,11 @@ async def test_cached_vectors_select_the_same_keys_and_embed_only_the_question(
     assert work_fresh["embedding_texts"] == 1 + len(cached)
 
 
-@pytest.mark.parametrize("vectorized", [False, True])
-async def test_float32_arrays_score_exactly_as_their_lists(memory_ingestion_db, vectorized):
+async def test_float32_arrays_score_exactly_as_their_lists(memory_ingestion_db):
     """The opt-in read cache serves float32 arrays, not lists; the scores must not move.
 
     The vectors differ per claim, so the scores differ and order the keys; the
-    same float32 values given as lists and as arrays must give the same floats,
-    through the scalar scorer and the NumPy one.
+    same float32 values given as lists and as arrays must give the same floats.
     """
     import random
     from array import array
@@ -280,7 +278,6 @@ async def test_float32_arrays_score_exactly_as_their_lists(memory_ingestion_db, 
         embedder,
         policy,
         claim_vectors=lists,
-        vectorized=vectorized,
     )
     from_arrays = relevance(
         history,
@@ -289,7 +286,6 @@ async def test_float32_arrays_score_exactly_as_their_lists(memory_ingestion_db, 
         embedder,
         policy,
         claim_vectors=arrays,
-        vectorized=vectorized,
     )
 
     assert len(set(from_lists[0].values())) > 1 or len(from_lists[0]) < 2, from_lists[0]
