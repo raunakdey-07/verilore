@@ -123,6 +123,36 @@ def test_the_same_heading_in_two_documents_is_still_a_conflict(tmp_path, corpus,
     }
 
 
+def test_unrelated_lines_at_the_same_place_are_not_a_conflict(tmp_path, corpus, monkeypatch):
+    """The second line under "# Notes" says nothing about another file's second line."""
+    monkeypatch.setenv("VERILORE_INGEST_ROOTS", str(tmp_path))
+    monkeypatch.setenv("VERILORE_LEXICAL", "1")
+    (tmp_path / "ops.md").write_text(
+        "# Notes\n\n- Colours are blue and white\n- Kafka runs in Mumbai\n"
+        "\n## Hosts\n\n| Region | Host |\n|---|---|\n| EU | one.example.com |\n"
+    )
+    (tmp_path / "team.md").write_text(
+        "# Notes\n\n- Standup is at ten on Monday\n- Refunds take 30 days\n"
+        "\n## Hosts\n\n| Region | Host |\n|---|---|\n| India | two.example.com |\n"
+    )
+
+    _sync(tmp_path, corpus[0])
+    response = _read(corpus[1])
+    assert response.conflicts == []
+    assert len(response.current_memories) == 6
+
+
+def test_the_same_row_in_two_documents_is_still_a_conflict(tmp_path, corpus, monkeypatch):
+    monkeypatch.setenv("VERILORE_INGEST_ROOTS", str(tmp_path))
+    monkeypatch.setenv("VERILORE_LEXICAL", "1")
+    table = "# Plans\n\n| Plan | Price |\n|---|---|\n| Team | {} |\n"
+    (tmp_path / "new.md").write_text(table.format("$20"))
+    (tmp_path / "old.md").write_text(table.format("$25"))
+
+    _sync(tmp_path, corpus[0])
+    assert len(_read(corpus[1]).conflicts) == 1
+
+
 def test_an_archive_written_with_the_old_keys_reads_without_false_conflicts(
     tmp_path, corpus, monkeypatch
 ):

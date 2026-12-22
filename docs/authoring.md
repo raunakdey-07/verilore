@@ -237,7 +237,10 @@ is part of what it says.
 **A heading is a subject; a position is not.** Two documents with the same heading
 path share keys, so `- Our voice is warm.` under `# Voice` in `brand/voice.md` and
 `- Our voice is loud.` under `# Voice` in `old/voice.md` are a conflict, and
-neither is served as current until a person settles it. Prose sentences, and lines
+neither is served as current until a person settles it. Lines that share a key and
+less than a third of their words, such as `- Kafka runs in Mumbai.` and
+`- Refunds take 30 days.` under `# Notes`, are about different things and never
+conflict. Prose sentences, and lines
 in a document with no heading at all, name no subject but their own document, so
 they are keyed by that document and never paired with another's:
 `md:file-<path>:prose:<ordinal>` and `md:file-<path>:<ordinal>`.
