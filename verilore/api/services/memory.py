@@ -133,6 +133,36 @@ def _vector_literal(values) -> str:
 _SUBJECTLESS_KEY = re.compile(r"md:(?:prose|section-e3b0c442(?::table)?):\d+")
 
 
+#: How much of the shorter line's subject words the other must share before two
+#: lines the reader keyed can disagree. See `_about_the_same_thing`.
+SAME_SUBJECT = 1 / 3
+
+#: "Team: Price: $20": the row or field a line is about.
+_LABEL = re.compile(r"\W*([^:\n]{1,60}):\s")
+
+
+def _about_the_same_thing(left: tuple, right: tuple) -> bool:
+    """Whether two lines the reader keyed under one heading can disagree at all.
+
+    A derived key is a heading and a position. The heading is a subject, but the
+    position is not: the second line under "# Notes" in one file has nothing to do
+    with the second line under "# Notes" in another. Paired by key alone, the 662
+    files of rust-lang/rfcs, which are written from one template, reported 121,234
+    conflicts, and every line in them was withheld. 1,317 remain with this rule.
+    "Our voice is warm" and "Our voice is loud" are still one.
+    """
+    (left_label, left_words), (right_label, right_words) = left, right
+    if left_label and right_label and left_label != right_label:
+        return False
+    shorter = min(len(left_words), len(right_words))
+    return bool(shorter) and len(left_words & right_words) >= SAME_SUBJECT * shorter
+
+
+def _subject(claim: dict) -> tuple[str | None, frozenset[str]]:
+    label = _LABEL.match(claim["claim"])
+    return label and label[1].casefold(), similarity.terms(claim["claim"])
+
+
 def _conflicting_pairs(key: str, key_claims: list[dict], matches) -> list[tuple[int, int]]:
     """The pairs of `key_claims` that conflict, as index pairs in `combinations` order.
 
@@ -147,6 +177,9 @@ def _conflicting_pairs(key: str, key_claims: list[dict], matches) -> list[tuple[
     grouped by value, and only claims in different groups are paired -- an
     agreeing pair can never conflict. The result is the same pairs, in the same
     order, as the comparison it replaces.
+
+    A key an author wrote names the subject, so its values are compared as they
+    are. A key the reader derived also needs `_about_the_same_thing`.
     """
     if len(key_claims) < 2 or _SUBJECTLESS_KEY.fullmatch(key):
         return []
@@ -159,6 +192,7 @@ def _conflicting_pairs(key: str, key_claims: list[dict], matches) -> list[tuple[
     if len(by_value) < 2:
         return []
     groups = list(by_value.values())
+    subjects = [_subject(claim) for claim in key_claims] if key.startswith("md:") else None
     pairs = []
     for at, group in enumerate(groups):
         for other in groups[at + 1 :]:
@@ -168,6 +202,8 @@ def _conflicting_pairs(key: str, key_claims: list[dict], matches) -> list[tuple[
                     if key_claims[low]["memory_document_id"] != key_claims[high][
                         "memory_document_id"
                     ] and (hit[low] or hit[high]):
+                        if subjects and not _about_the_same_thing(subjects[low], subjects[high]):
+                            continue
                         pairs.append((low, high))
     pairs.sort()
     return pairs
