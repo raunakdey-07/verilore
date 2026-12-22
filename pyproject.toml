@@ -59,9 +59,9 @@ dependencies = [
     # (min cosine 0.99999833) that makes the two interchangeable, and
     # `tests/test_embedder_backend_equivalence.py` asserts it per text.
     "onnxruntime>=1.17.0",
-    # Below 1: 1.0.0 (2026-12-15) removed `enable_truncation` and `enable_padding`,
-    # which the embedder calls, so every new install failed at its first recall.
-    "tokenizers>=0.15.0,<1",
+    # Below 2, because 1.0 removed calls the embedder made and every new install
+    # failed at its first recall. `_load_tokenizer` in embedder.py handles both.
+    "tokenizers>=0.15.0,<2",
     "huggingface-hub>=0.23.0",
     "httpx>=0.27.0",
     "prometheus-fastapi-instrumentator>=7.0.0",

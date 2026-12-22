@@ -151,11 +151,29 @@ def _load_tokenizer(repo: str, *, local_files_only: bool):
     `Tokenizer.from_pretrained` always asks the Hub, even when the file it
     wants is already on disk, so the file is resolved here and the tokenizer
     is read from the path. Same file, same tokenizer, no round trip.
+
+    What comes back cuts a text at `MAX_TOKENS` and pads a batch to its longest
+    text. Tokenizers 1.0 split the class in two, an editable `Tokenizer` and what
+    its `compile()` returns, and only the second encodes. Both versions are
+    supported: `[torch]` still needs the first, because transformers does. They
+    give the same tokens except around 142 rare punctuation marks that a newer
+    Unicode table added; `scripts/ci/tokenizer_versions.py` compares the vectors.
     """
     from tokenizers import Tokenizer
 
     path = _from_cache(repo, "tokenizer.json", local_files_only=local_files_only)
-    return Tokenizer.from_file(path)
+    tokenizer = Tokenizer.from_file(path)
+    if not hasattr(tokenizer, "compile"):
+        tokenizer.enable_truncation(max_length=MAX_TOKENS)
+        tokenizer.enable_padding(pad_id=tokenizer.token_to_id("[PAD]"), pad_token="[PAD]")
+        return tokenizer
+
+    from tokenizers import Padding, Truncation
+
+    pad_id = tokenizer.compile().token_to_id("[PAD]")
+    tokenizer.truncation = Truncation(max_length=MAX_TOKENS)
+    tokenizer.padding = Padding(pad_id=pad_id, pad_token="[PAD]")
+    return tokenizer.compile()
 
 
 def _repo(model_name: str) -> str:
@@ -308,10 +326,6 @@ class _OnnxBackend:
         )
         self._inputs = {i.name for i in self._session.get_inputs()}
         self._tokenizer = _load_tokenizer(repo, local_files_only=local_files_only)
-        self._tokenizer.enable_truncation(max_length=MAX_TOKENS)
-        self._tokenizer.enable_padding(
-            pad_id=self._tokenizer.token_to_id("[PAD]"), pad_token="[PAD]"
-        )
 
     @property
     def dimension(self) -> int:

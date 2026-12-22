@@ -535,11 +535,7 @@ def test_the_model_is_loaded_from_the_local_cache(monkeypatch):
 
 
 class _FakeTokenizer:
-    def enable_truncation(self, **kwargs):
-        return None
-
-    def enable_padding(self, **kwargs):
-        return None
+    pass
 
 
 class _FakeSession:

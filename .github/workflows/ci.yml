@@ -695,6 +695,16 @@ jobs:
           python scripts/check_skips.py --junit /tmp/pytest-backends.xml --forbid-skips
           python scripts/check_skips.py --junit /tmp/pytest-torch.xml --forbid-skips
 
+      # Last, because transformers does not import beside tokenizers 1. This job
+      # has the older one, which `[torch]` needs; every other install gets the newer.
+      - name: Both tokenizers versions give the same vectors
+        timeout-minutes: 4
+        run: |
+          python scripts/ci/tokenizer_versions.py save /tmp/vectors.json
+          python -m pip install --no-deps "tokenizers>=1,<2"
+          python scripts/ci/tokenizer_versions.py compare /tmp/vectors.json
+          python -m pytest -q -rs tests/test_tokenizer_versions.py
+
   five-minute-path:
     name: The five-minute path, from a clean checkout
     runs-on: ubuntu-latest
