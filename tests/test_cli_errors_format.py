@@ -338,3 +338,14 @@ def test_error_docs_name_only_real_classes_and_codes():
         assert (
             found in known_classes
         ), f"docs/errors.md names {found}, which is not in verilore/errors.py"
+
+
+def test_an_unknown_corpus_is_named_as_the_caller_typed_it():
+    """It said "under the name 'given'", whatever the name was."""
+    from verilore.cli.errors import explain
+    from verilore.sdk import MemoryClientError
+
+    error = MemoryClientError("corpus_not_found", "Corpus not found", 404)
+    assert "under that name" in explain(error).why
+    error.corpus = "brnad"
+    assert "under the name 'brnad'" in explain(error).why
