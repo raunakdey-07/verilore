@@ -11,6 +11,10 @@ on:
   # Several figures in the docs are about what a runner does rather than what a
   # workstation does, and the only way to check one is to have a runner do it again.
   workflow_dispatch:
+  # Requirements are ranges, so a week without a push is a week in which a new
+  # release of a dependency can break the suite unseen. mcp 2.4.0 did.
+  schedule:
+    - cron: "17 3 * * 1"
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -1592,3 +1596,28 @@ jobs:
               print("::error::jobs not successful: " + json.dumps(bad))
               sys.exit(1)
           PY
+
+  # A red run on a schedule has no author to notice it.
+  report-schedule:
+    name: Open an issue for a failed weekly run
+    needs: ci-gate
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open it, unless one is open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: The weekly CI run on main failed
+        run: |
+          set -euo pipefail
+          open=$(gh issue list --state open --limit 200 --json title --jq '.[].title')
+          if grep -qxF "$TITLE" <<<"$open"; then echo "already open"; exit 0; fi
+          gh issue create --title "$TITLE" --label bug --body "$RUN
+
+          Nothing was pushed, so look for a dependency released in the last week: the
+          log's \"Record what the runner resolved\" step lists the versions."
