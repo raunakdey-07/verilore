@@ -189,7 +189,7 @@ async def feed(
     from verilore.api.services.authz import require_corpus
     from verilore.api.services.db import current_principal, session_scope
     from verilore.api.services.memory_feed import feed as get_feed
-    from verilore.api.services.memory_public import translate_database_error
+    from verilore.api.services.memory_public import MemoryError, translate_database_error
 
     # The feed is a corpus-named query parameter, so it needs the same check the
     # body-carrying routes get. A signed cursor binds one corpus, but it does not
