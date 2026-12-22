@@ -14,7 +14,8 @@ dimension each invalidate their own rows instead of being served stale.
 from __future__ import annotations
 
 import hashlib
-import struct
+import sys
+from array import array
 from collections.abc import Sequence
 from typing import NamedTuple
 
@@ -125,22 +126,25 @@ async def pending(
     return {row[0]: representation_hash(t) for row, t in zip(rows, texts)}, texts
 
 
-def _decode_vector(raw: bytes, dimension: int) -> list[float] | None:
+def _decode_vector(raw: bytes, dimension: int) -> array | None:
     """A vector from pgvector's binary form (`vector_send`), or None if malformed.
 
     The form is a 2-byte dimension, 2 unused bytes, then the components as
-    big-endian float32. Read with `struct` straight into Python floats: each is
-    the stored float32 exactly. The text form it replaces cost 9x as much to
-    read -- at 25,000 claims, 2.7 s of a recall against 0.7 s -- because every
-    component was printed as a decimal by the server and parsed back by
-    `json.loads`, and that round trip rounded each one by up to 5e-9.
+    big-endian float32. Reading an element gives a Python float, the stored
+    float32 exactly, as the list this used to build did. The array is the bytes
+    copied and swapped, with no object per component: 25,000 vectors take 41 ms
+    against 478 ms.
 
-    A list, not an ndarray: the scorer is a pure-Python accumulation, and fed
+    An array, not an ndarray: the scorer is a pure-Python accumulation, and fed
     NumPy scalars it ran 6x slower than the read saved.
     """
     if raw is None or len(raw) != 4 + 4 * dimension:
         return None
-    return list(struct.unpack_from(f">{dimension}f", raw, 4))
+    vector = array("f")
+    vector.frombytes(raw[4:])
+    if sys.byteorder == "little":
+        vector.byteswap()
+    return vector
 
 
 async def load_cached(
