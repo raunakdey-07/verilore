@@ -522,7 +522,10 @@ class MemoryClient:
                 except MemoryClientError:
                     raise
                 except Exception as exc:  # noqa: BLE001 - re-raised, or translated
-                    raise _as_client_error(exc) from exc
+                    error = _as_client_error(exc)
+                    if getattr(error, "code", None) == "corpus_not_found":
+                        error.corpus = corpus_name  # what the caller typed, for the message
+                    raise error from exc
 
         response, attempts = self._send(
             "post",

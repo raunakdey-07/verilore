@@ -318,7 +318,11 @@ def explain(exc: Exception) -> Advice:
         return Advice(
             code,
             "That corpus does not exist.",
-            f"No memory is stored under the name {getattr(exc, 'corpus', None) or 'given'!r}.",
+            (
+                f"No memory is stored under the name {named!r}."
+                if (named := getattr(exc, "corpus", None))
+                else "No memory is stored under that name."
+            ),
             "List the corpora you have with: verilore corpora",
             404,
         )
