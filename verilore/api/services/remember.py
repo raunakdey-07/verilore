@@ -305,6 +305,16 @@ def memory_path(key: str) -> str:
     return f"{MEMORY_PATH_PREFIX}{slug}-{digest}.md"
 
 
+#: A path `memory_path` or a `file=` caller made, inside a scope or not. The digest
+#: tells it from a file the author keeps in a folder of their own named `memory`.
+_REMEMBERED = re.compile(r"(?:.*/)?memory/[^/]*-[0-9a-f]{12}\.md")
+
+
+def is_remembered(path: str) -> bool:
+    """Whether this document came from `remember` and not from a folder."""
+    return _REMEMBERED.fullmatch(path) is not None
+
+
 def _title(statement: str) -> str:
     """A short human label for the document, derived from the statement itself.
 
