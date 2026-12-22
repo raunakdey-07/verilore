@@ -94,6 +94,26 @@ def test_the_report_says_what_was_not_tested_after_a_clean_or_a_failed_result():
     assert failed.as_dict()["needs_review"] == list(failed.untested)
 
 
+def test_a_large_corpus_prints_the_nearest_rules_and_counts_the_rest():
+    from verilore.check import check_draft, render_check
+
+    rules = [f"Never deploy service {n} on a Friday." for n in range(1000)]
+    rules.append("Never describe the refund window without its conditions.")
+    current = {
+        "corpus": "ops",
+        "current_memories": [
+            {"id": f"r{n}", "claim": rule, "path": "rules.md"} for n, rule in enumerate(rules)
+        ],
+    }
+    result = check_draft("Our refund window is generous.", current)
+    lines = render_check(result).splitlines()
+    assert lines[1] == "Needs a reviewer: check cannot test these 1001 rules exactly."
+    assert lines[2].startswith("- Never describe the refund window")
+    assert lines[-1].startswith("- and 981 more, less like this draft.")
+    assert len(lines) == 23
+    assert len(result.as_dict()["needs_review"]) == 1001
+
+
 def test_the_cli_says_a_draft_is_a_file_or_standard_input(monkeypatch, tmp_path):
     import verilore.cli.main as cli
 
