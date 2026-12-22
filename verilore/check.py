@@ -1859,9 +1859,13 @@ def check_draft(
         checked=len(claims),
         banned_rules=banned_rules,
         unsupported_checked=unsupported,
-        untested=tuple(_untested(claims, headings, channel)),
+        untested=tuple(_nearest_first(draft, _untested(claims, headings, channel))),
         rules_from=rules_from or "",
     )
+
+
+#: How many untested rules a printed report lists. `needs_review` has them all.
+UNTESTED_SHOWN = 20
 
 
 def _untested(
@@ -1906,6 +1910,19 @@ def _untested(
     return found
 
 
+def _nearest_first(draft: str, untested: list[dict[str, str]]) -> list[dict[str, str]]:
+    """The untested rules, those sharing the most words with the draft first.
+
+    Only when there are more than a report prints, so a small kit keeps the order
+    of its documents. A rule can matter and share no word with the draft ("Never
+    claim health benefits"), so none is dropped here: `needs_review` holds all.
+    """
+    if len(untested) <= UNTESTED_SHOWN:
+        return untested
+    said = _subject_words(draft)[0]
+    return sorted(untested, key=lambda line: -len(said & _subject_words(line["claim"])[0]))
+
+
 _CHANNEL_IN = re.compile(
     r"\b(Instagram|LinkedIn|WhatsApp|Facebook|Twitter|TikTok|YouTube|Threads|emails?|"
     r"newsletters?|blogs?|SMS|websites?)\b",
@@ -1927,7 +1944,12 @@ def _needs_review(check: Check) -> list[str]:
         f"Needs a reviewer: check cannot test {'these' if count != 1 else 'this'} "
         f"{count} rule{'s' if count != 1 else ''} exactly."
     ]
-    lines += [f'- {line["claim"]}  [{line["path"]}]' for line in check.untested]
+    lines += [f'- {line["claim"]}  [{line["path"]}]' for line in check.untested[:UNTESTED_SHOWN]]
+    if count > UNTESTED_SHOWN:
+        lines.append(
+            f"- and {count - UNTESTED_SHOWN} more, less like this draft. "
+            "The JSON result lists all of them under needs_review."
+        )
     return lines
 
 
