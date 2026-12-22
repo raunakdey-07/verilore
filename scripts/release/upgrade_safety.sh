@@ -84,7 +84,11 @@ say "installing $BASE_TAG into its own venv ($OLD[cli,migrations])"
 "$PY" -m venv "$BASE_VENV" >/dev/null
 # `[migrations]` is required: `env.py` rewrites the sync driver to psycopg2,
 # which lives in that extra, not in `[cli]` or the base deps.
-"$BASE_PY" -m pip install "$OLD[cli,migrations]"
+#
+# `tokenizers<1` because v0.12.3 does not cap it, and 1.0.0 removed a method that
+# release calls. An archive made by v0.12.3 was made with an older tokenizers, so
+# this is what its users have. Remove it when BASE_TAG is a release with the cap.
+"$BASE_PY" -m pip install "$OLD[cli,migrations]" "tokenizers<1"
 
 # The base head revision, derived from the base tree's own migration files --
 # never hard-coded, so the job survives the next tag. Derived with the same
