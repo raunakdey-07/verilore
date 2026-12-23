@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import importlib.metadata
 import logging
 import os
 
@@ -19,6 +18,7 @@ from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy.exc import SQLAlchemyError
 
+from verilore import __version__
 from verilore.api.routers import context, corpora, ingest, memory, query, search
 from verilore.api.services.authz import (
     DEPLOYMENT_SERVER,
@@ -50,7 +50,7 @@ def create_app() -> FastAPI:
     return FastAPI(
         title="Verilore API",
         description="The Durable AI Memory Substrate",
-        version=importlib.metadata.version("verilore"),
+        version=__version__,
         lifespan=_lifespan,
     )
 

@@ -1297,6 +1297,23 @@ jobs:
           fi
           echo "no port published by default"
 
+      # From v0.11.0 to v0.12.4 the image built and crashed as it started, because
+      # nothing here ever started it.
+      - name: The image starts and answers
+        run: |
+          set -euo pipefail
+          run=(--network host -e VERILORE_LEXICAL=1
+            -e DATABASE_URL=postgresql://mpadmin:secret@localhost:5432/verilore)
+          docker run --rm "${run[@]}" verilore:latest python -m verilore.cli.main init
+          docker run -d --name mp-api "${run[@]}" verilore:latest
+          for _ in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/health/ready && exit 0
+            sleep 2
+          done
+          docker logs mp-api
+          echo "::error::the image did not become ready"
+          exit 1
+
   # The laptop path on Podman (ubuntu-latest ships podman): a bare `verilore init`
   # provisions the database, the three documented commands run, and a second init
   # is a no-op. The five-minute-path job keeps covering the Docker checkout.
