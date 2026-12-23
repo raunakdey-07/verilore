@@ -318,6 +318,8 @@ def _explain_history(changes) -> str:
             else:
                 for claim in change.current:
                     lines.append(f"  {stamp}  recorded  {_sentence(claim.claim)}")
+        elif change.event == "DELETED":
+            lines.append(f"  {stamp}  {change.path} was deleted")
         else:
             # A document edited without changing its memory: worth seeing, but not a
             # supersession, and not dressed up as one.
@@ -345,36 +347,78 @@ def _explain_verification(response: MemoryResponse) -> str:
     return "\n".join(lines)
 
 
-def _chain_tail(changes, response=None):
-    """The claim the chain ends on: one that nothing in the chain replaced.
+def _says_the_same(one, other) -> bool:
+    """Whether a new version of a file carried this line over as it was."""
+    fields = ("claim", "value", "valid_from", "valid_until", "info_state")
+    return all(getattr(one, name, None) == getattr(other, name, None) for name in fields)
+
+
+def _turned(previous, current) -> list:
+    """The lines an edit kept but gave another status, such as approved to draft."""
+    before = {claim.claim: claim.info_state for claim in previous}
+    return [c for c in current if before.get(c.claim, c.info_state) != c.info_state]
+
+
+def _removed(change, claims) -> list[tuple[str, str]]:
+    """The claims this change took out of its document, each with the reason.
+
+    A deleted file and a line that left its file are both removals. An edit that
+    kept the line, under a new version, is not one.
+    """
+    if change.event == "DELETED":
+        return [(claim.claim, f"{change.path} was deleted") for claim in claims]
+    kept = {claim.claim for claim in change.current}
+    replaced = {claim.supersedes_id for claim in change.current}
+    return [
+        (claim.claim, f"{change.path} no longer says it")
+        for claim in claims
+        if claim.claim not in kept and claim.id not in replaced
+    ]
+
+
+def _matched_ids(response) -> set[str]:
+    """Every claim the question matched, both sides of a disagreement included."""
+    groups = ("current_memories", "historical_memories", "uncertain_memories")
+    matched = [claim for name in groups for claim in getattr(response, name, None) or []]
+    for conflict in getattr(response, "conflicts", None) or []:
+        matched.extend(conflict.claims)
+    return {claim.id for claim in matched}
+
+
+def _in_force(changes, response=None) -> list:
+    """The claims the chain ends on: the last one, or every side of a disagreement.
 
     The last version in the timeline is not always the one holding the claim
     that ended the chain, and a version can hold several claims. What the
     reader is told is current has to be a claim the archive still holds live,
     because a superseded claim printed under "current now" states the opposite
-    of what the archive knows.
+    of what the archive knows. A claim whose file was deleted, whose line left the
+    file, or which became a draft is no more current than a replaced one.
     """
+    from verilore.api.services.markdown_claims import UNSEARCHABLE_STATES
+
     relevant_ids = None
     if response is not None:
-        relevant_ids = {
-            claim.id
-            for claim in (
-                list(getattr(response, "current_memories", []) or [])
-                + list(getattr(response, "historical_memories", []) or [])
-                + list(getattr(response, "uncertain_memories", []) or [])
-            )
-        }
+        relevant_ids = _matched_ids(response)
     timeline = []
     for change in changes:
         timeline.extend(change.previous)
         timeline.extend(change.current)
     if relevant_ids:
         timeline = [claim for claim in timeline if claim.id in relevant_ids]
-    if not timeline:
-        return None
-    replaced = {claim.supersedes_id for claim in timeline if claim.supersedes_id}
-    live = [claim for claim in timeline if claim.id not in replaced]
-    return live[-1] if live else None
+    # The archive has already decided which claims are live: its last version of the
+    # document holds them, nothing replaced them, and their dates include today. A
+    # draft or a rejected line is withheld from every read, so it is not in force.
+    live = [
+        claim
+        for claim in timeline
+        if claim.status in ("CURRENT", "CONFLICTING")
+        and claim.info_state not in UNSEARCHABLE_STATES
+    ]
+    if not live or live[-1].status != "CONFLICTING":
+        return live[-1:]
+    sides = {claim.claim: claim for claim in live if claim.status == "CONFLICTING"}
+    return list(sides.values())
 
 
 def render_history(response: MemoryResponse) -> str:
@@ -394,14 +438,7 @@ def render_history(response: MemoryResponse) -> str:
     # printed as the transition for the claim the question actually named.
     relevant_ids = None
     if response is not None:
-        relevant_ids = {
-            claim.id
-            for claim in (
-                list(getattr(response, "current_memories", []) or [])
-                + list(getattr(response, "historical_memories", []) or [])
-                + list(getattr(response, "uncertain_memories", []) or [])
-            )
-        }
+        relevant_ids = _matched_ids(response)
     if not relevant_ids:
         relevant_ids = None
 
@@ -420,6 +457,7 @@ def render_history(response: MemoryResponse) -> str:
         if not previous and not current:
             continue
         stamp = f"{change.observed_at:%Y-%m-%d %H:%M} UTC"
+        removed = _removed(change, previous)
         if not previous:
             for claim in current:
                 lines.append(f"{stamp}  recorded  {_sentence(claim.claim)}")
@@ -431,17 +469,30 @@ def render_history(response: MemoryResponse) -> str:
                 target = by_id.get(getattr(claim, "supersedes_id", None))
                 if target is None and len(previous) == 1 and len(current) == 1:
                     target = previous[0]
+                if target is not None and _says_the_same(target, claim):
+                    # Another line of the file changed. This one replaced nothing.
+                    continue
                 if target is not None:
                     lines.append(f"{stamp}  {_sentence(target.claim)}")
                     lines.append(f"            superseded by  {_sentence(claim.claim)}")
                 else:
                     lines.append(f"{stamp}  recorded  {_sentence(claim.claim)}")
-        else:
+        elif turned := _turned(previous, current):
+            for claim in turned:
+                lines.append(f"{stamp}  now {claim.info_state}  {_sentence(claim.claim)}")
+        elif not removed:
             lines.append(f"{stamp}  {change.event} {change.path} (memory unchanged)")
+        for claim, reason in removed:
+            lines.append(f"{stamp}  removed  {_sentence(claim)}")
+            lines.append(f"            because {reason}")
 
-    tail = _chain_tail(changes, response)
+    ends = _in_force(changes, response)
     lines.append("")
-    lines.append(f"current now: {_sentence(tail.claim) if tail else 'nothing recorded'}")
+    if len(ends) > 1:
+        lines.append("current now: the sources disagree")
+        lines.extend(f"  {_sentence(claim.claim)}  ({claim.path})" for claim in ends)
+    else:
+        lines.append(f"current now: {_sentence(ends[0].claim) if ends else 'nothing in force'}")
     return "\n".join(lines)
 
 
