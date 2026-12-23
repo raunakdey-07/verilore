@@ -1,7 +1,7 @@
 """Record the terminal runs `site/index.html` shows, or check they are still true.
 
-The landing page shows real output: what `verilore` prints for the Trailhead
-kit in `examples/trailhead`. This script runs each command against a new
+The landing page shows real output: what `verilore` prints for the made-up
+handbook in `examples/handbook`. This script runs each command against a new
 corpus and writes the output into the page's `<script id="recorded">` block,
 or, with `--check`, fails when the page shows anything the commands no longer
 print. `tests/test_site.py` runs the check, so the page cannot claim more than
@@ -30,45 +30,46 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "site" / "index.html"
-KIT = "examples/trailhead"
-SCOPE = ["--path-prefix", "brand", "--path-prefix", "campaigns/spring"]
+KIT = "examples/handbook"
 
-#: A draft that breaks three approved lines and leaves one for a reviewer.
-DRAFT = "Meet the curated Trailhead 2: just 10.4 kg, launching 20 March 2027."
+#: A reply to a customer that breaks three approved lines.
+DRAFT = (
+    "Good news: your plan now has unlimited storage. The Team plan costs $25 a month for "
+    "each person, and customers can ask for a refund within 60 days of paying."
+)
 
 #: What the page shows, in order: (key, the command as the page prints it,
-#: its arguments, standard input). `trailhead` is the corpus a reader creates.
+#: its arguments, standard input). `handbook` is the corpus a reader creates.
 RUNS: list[tuple[str, str, list[str], str | None]] = [
     (
         "ingest",
-        f"verilore ingest-repo {KIT} --corpus trailhead",
+        f"verilore ingest-repo {KIT} --corpus handbook",
         ["ingest-repo", KIT],
         None,
     ),
-    ("review", "verilore review --corpus trailhead", ["review"], None),
+    ("review", "verilore review --corpus handbook", ["review"], None),
     (
         "brief",
-        "verilore brief --corpus trailhead --path-prefix brand --path-prefix campaigns/spring "
-        '--task "Instagram post for the spring launch" --max-tokens 500',
-        ["brief", *SCOPE, "--task", "Instagram post for the spring launch", "--max-tokens", "500"],
+        'verilore brief --corpus handbook --task "Reply to a customer who wants a refund" '
+        "--max-tokens 500",
+        ["brief", "--task", "Reply to a customer who wants a refund", "--max-tokens", "500"],
         None,
     ),
     (
         "check",
-        f'echo "{DRAFT}" | verilore check --corpus trailhead '
-        "--path-prefix brand --path-prefix campaigns/spring -",
-        ["check", *SCOPE, "-"],
+        f"echo '{DRAFT}' | verilore check --corpus handbook -",
+        ["check", "-"],
         DRAFT + "\n",
     ),
     (
-        "recall-voice",
-        'verilore recall --corpus trailhead "What does our brand voice sound like?"',
-        ["recall", "What does our brand voice sound like?"],
+        "recall-refund",
+        'verilore recall --corpus handbook "How long do customers have to ask for a refund?"',
+        ["recall", "How long do customers have to ask for a refund?"],
         None,
     ),
     (
         "recall-ceo",
-        'verilore recall --corpus trailhead "Who is our CEO?"',
+        'verilore recall --corpus handbook "Who is our CEO?"',
         ["recall", "Who is our CEO?"],
         None,
     ),
@@ -76,8 +77,8 @@ RUNS: list[tuple[str, str, list[str], str | None]] = [
     # "Not included" counts and any recall that saw the draft would change too.
     (
         "reject",
-        "verilore reject --corpus trailhead --path brand/drafts/voice-refresh.md",
-        ["reject", "--path", "brand/drafts/voice-refresh.md"],
+        "verilore reject --corpus handbook --path policies/drafts/refunds-2027.md",
+        ["reject", "--path", "policies/drafts/refunds-2027.md"],
         None,
     ),
 ]
@@ -128,7 +129,7 @@ def record(margins: dict | None = None) -> dict[str, dict[str, str]]:
     on the same corpus, and its `match_status` and `match_margin` are put there.
     `recall --json` prints the canonical pack, which leaves both out.
     """
-    corpus = f"trailhead-site-{uuid.uuid4().hex[:10]}"
+    corpus = f"handbook-site-{uuid.uuid4().hex[:10]}"
     env = _environment()
     runs: dict[str, dict[str, str]] = {}
     for key, shown, args, stdin in RUNS:
@@ -136,7 +137,7 @@ def record(margins: dict | None = None) -> dict[str, dict[str, str]]:
         done = subprocess.run(
             argv, input=stdin, capture_output=True, text=True, env=env, cwd=ROOT, timeout=600
         )
-        text = (done.stdout + done.stderr).replace(corpus, "trailhead")
+        text = (done.stdout + done.stderr).replace(corpus, "handbook")
         runs[key] = {"cmd": shown, "out": clean(text), "exit": done.returncode}
         if margins is not None and args[0] == "recall":
             # The page's recalls take a question and nothing else.
