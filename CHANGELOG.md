@@ -4,6 +4,113 @@ All notable public releases are listed here. Milestone identifiers are
 preserved inside each release entry and map to the public semantic version
 through [`docs/release-map.md`](docs/release-map.md).
 
+## [v0.12.4] - 2026-12-23
+
+New installs work again, and what Verilore serves and checks is closer to what
+the files say. Since 15 December 2026 a new install of v0.12.3 has failed at its
+first `recall`, because a dependency's 1.0 release removed a call Verilore made.
+Drafts are recognised however their frontmatter was typed, Word and PowerPoint
+text is read whole, and the shortest rules are kept. Far fewer lines are reported
+as disagreeing when they do not. `check` reads ranges, "$5 million", currencies
+and numeric dates. Syncing a folder where nothing changed is almost instant.
+
+### Upgrading from v0.12.3
+
+- **Run `verilore init` after you upgrade.** It applies migration
+  `018_sync_record`, which adds three columns that let a sync skip files that
+  have not changed. Until now `init` never applied a new migration to an existing
+  database, though `verilore doctor` said it would: if you upgraded to v0.12.3
+  that way, this run applies `017` too. Without `018` everything works, and a
+  sync takes as long as before.
+- **Sync your folders once.** The first sync reads every file again, so these
+  fixes reach files that have not changed:
+  - Drafts that v0.12.3 served are withheld: `Status: Draft`, `draft: true`, and
+    frontmatter in a file saved with a byte order mark.
+  - Lines of Word and PowerPoint files that were cut into pieces get their whole
+    text.
+  - Short rules such as "No emojis" are read.
+  - Markdown tables without a pipe at each end of the row are read by row. They
+    were served as one run-on line.
+- **Facts saved with `remember` in a corpus that a folder is synced into may have
+  been retired**, if the sync ran from Python, HTTP or an agent's `sync` tool, or
+  with `--delete-removed`. This version keeps them, and does not bring back the
+  ones already gone. `verilore history` shows them, and they can be remembered
+  again.
+- **A background process started by v0.12.3 is no longer in the way.** A command
+  it refuses is answered without it. `verilore runtime stop` ends it.
+- **`check` finds more, so a draft that passed may not pass now.** It bans "world
+  class" with "world-class", bans the name in "Do not mention Initech", and flags
+  a change stated the wrong way round. It also accepts a value inside an approved
+  range, which it used to flag.
+- **Fewer disagreements are reported.** Two lines at the same place under one
+  heading disagree only when they share enough of their subject. No sync is
+  needed for this. Lines that were held back over a false disagreement are served
+  again.
+- **`langchain-text-splitters` is no longer installed**, and eleven internal
+  modules under `verilore.api` that nothing used are gone. No command, route or
+  MCP tool changed.
+
+### Fixed
+
+- **A new install failed at its first `recall`** with `'tokenizers.Tokenizer'
+  object has no attribute 'enable_truncation'`. Verilore works with tokenizers
+  0.x and 1.x, and gives the same vectors on both.
+- **`verilore init` did not apply the migrations an upgrade brought.**
+- **A draft was served as approved** when its field names had capitals, when it
+  said `draft: true`, or when the file began with a byte order mark. TOML
+  frontmatter, which is not read, is now reported.
+- **Files written from one template reported thousands of false disagreements**,
+  and the lines were held back. On rust-lang/rfcs, 121,234 became 1,317.
+- **A sync from Python, HTTP or an agent retired everything saved with `remember`**
+  in the same corpus.
+- **Word and PowerPoint text was stored in pieces** wherever the formatting
+  changed. Runs are joined, and a slide's tables are read.
+- **Rules under 12 characters were dropped without a word.**
+- **A Markdown table without outer pipes was read as one sentence.**
+- **A rule typed in Word was not seen as a rule** when it said "don’t" with a curly
+  apostrophe, so a short `brief` could drop it.
+- **`check` passed a wrong size, currency or date.** It reads "million", "billion"
+  and "k" after an amount of money, compares currencies, and reads `2027-03-14`
+  and `30/12/2026`. `5/11/2026` has two readings and is not compared.
+- **`check` read a range as its last number.** With "3-5 days" approved, 4 days is
+  supported, and 7 days is a finding that names both ends.
+- **`check` missed a reversed change:** "fell 12%" where memory says "grew 12%".
+- **A banned term passed with a space or another hyphen**, and "Do not mention X"
+  banned nothing.
+- **`brief` went over its size limit** when many sources disagreed, and could
+  hold no approved line at all. Disagreements take at most half of it, and the
+  brief says how many it leaves out.
+- **The first read after an upgrade failed** while an older background process was
+  still running, and `verilore runtime stop` said it had stopped it when it had
+  not.
+- **`verilore approve --claim` refused the short id `review` prints.** It takes
+  one of 8 characters or more that names a single line.
+- **`verilore history` called a fact current after its file was deleted**, after
+  its line was removed, or once it was a draft. It says what was removed and why,
+  ends with "nothing in force" when that is so, and names every side when sources
+  disagree.
+- **An unknown corpus is named as you typed it.**
+- **The change feed answers a bad cursor with the reason**, not an internal error.
+
+### Changed
+
+- **Faster, with the same answers.** A sync where nothing changed takes 0.2 s
+  instead of 6.3 s for 625 files. At 25,000 lines `recall` takes about a third
+  less time, and `brief` and `check` about a tenth less. The timings use a
+  stand-in model of the same size. All 202 baseline packs are identical to
+  v0.12.3's with the real model.
+- **`check` prints the 20 untested rules closest to the draft** and counts the
+  rest. `needs_review` still holds every one.
+- **A smaller install:** 18 packages and 37 MB fewer.
+- **Dependabot opens dependency updates every week**, and the upgrade check
+  installs the old release as it was on its release day.
+- **The site, README and PyPI page lead with documents that change:** policies,
+  prices, decisions and brand rules. The new example is `examples/handbook`.
+- **37 research notes about old versions and one project's gap analysis are
+  removed** from `docs/`.
+- **The governed-context benchmark's runner** records why each answer ended, and
+  never scores an empty or cut-off one. No result has been published from it.
+
 ## [v0.12.3] - 2026-12-10
 
 Settle what `review` shows, check what a draft says more precisely, and do it

@@ -31,6 +31,7 @@ relationship between the two numbering systems.
 | — | An outside evaluation: sibling prices, eight more rules, unmarked files, the runtime | `v0.12.1` |
 | — | Hosted databases, discounts and differences, rule edges, one order for ties, the one-file route | `v0.12.2` |
 | — | Approve and reject, HTTP brief and check, spans, competitor lists, a folder boundary, speed at scale | `v0.12.3` |
+| — | New installs work again; drafts, Office text, short rules, false disagreements, amounts in `check`; quick unchanged syncs | `v0.12.4` |
 
 ### The trust boundary, stated here
 
@@ -74,9 +75,9 @@ the existing `M015` / `M015.1` pattern for the same release line and is recorded
 
 ## Current release
 
-**The current release is `v0.12.3`**, tagged at `ff2c68f` and published on PyPI.
-`pyproject.toml` says `0.12.3` and `CHANGELOG.md` has its `[v0.12.3]` entry.
-`v0.12.2`, the release before it, is tagged at `10afe2b`. Install from PyPI:
+**The release being prepared is `v0.12.4`**: `pyproject.toml` says `0.12.4` and
+`CHANGELOG.md` has its `[v0.12.4]` entry. The owner tags it. The current release
+on PyPI is `v0.12.3`, tagged at `ff2c68f`. Install from PyPI:
 
 ```
 uv tool install --python 3.13 verilore
@@ -89,6 +90,17 @@ installs from its tag
 
 `v0.11.0` and the `v0.12` releases have no milestone identifier: their work was tracked as
 GitHub issues, which the changelog names entry by entry.
+
+### What v0.12.4 changed
+
+**Repairs.** A new install works with tokenizers 1.0, and `verilore init` applies
+the migrations an upgrade brings. Drafts are recognised however their frontmatter
+was typed, Word and PowerPoint text is read whole, short rules are kept, a folder
+sync leaves remembered facts alone, and lines from one template are not reported
+as disagreeing. `check` reads ranges, million, billion and k, currencies and
+numeric dates, and finds a banned term however its words are joined.
+Migration 018 lets a sync skip files that have not changed. Every baseline pack
+is unchanged.
 
 ### What v0.12.3 changed
 

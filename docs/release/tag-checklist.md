@@ -3,15 +3,15 @@
 The list of things that must be true before a tag exists, re-run for every
 tag. The owner alone decides when to cut one.
 
-State when `v0.12.3` was prepared:
+State when `v0.12.4` was prepared:
 
 | | |
 |---|---|
-| latest tag | **`v0.12.2`**, at `10afe2b` |
-| `pyproject.toml` version | `0.12.3`, the release being prepared |
-| schema head | `017_drop_claim_embedding_hnsw` |
-| migrations shipped since the last tag | `017`: drops one index over cached vectors; reversible, holds no data |
-| runtime dependencies added | none |
+| latest tag | **`v0.12.3`**, at `ff2c68f` |
+| `pyproject.toml` version | `0.12.4`, the release being prepared |
+| schema head | `018_sync_record` |
+| migrations shipped since the last tag | `018`: adds three columns that hold no authority; reversible |
+| runtime dependencies added | none; `langchain-text-splitters` removed |
 
 ## Before a tag
 
