@@ -571,6 +571,11 @@ the draft that no approved line in scope states is a finding too (`kind:
 request states count as approved; pass it as `supported_by`. `unsupported=False`
 turns this off.
 
+A value inside an approved range is supported: with "Delivery takes 3-5 days", a
+draft may say 4 days, and 7 days is a finding that names both ends. A numeric date
+is read when it has one reading (`30/12/2026`). `5/11/2026` has two, so it is not
+compared.
+
 ```python
 made_up = mp.memory.check(
     "Spring launch: 30% off everything.",

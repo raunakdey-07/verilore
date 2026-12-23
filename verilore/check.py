@@ -667,7 +667,14 @@ _VALUES = [
         re.compile(
             rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({_MONTH})(?:,?\s+(\d{{4}}))?\b|"
             rf"\b({_MONTH})\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:,?\s+(\d{{4}}))?\b|"
-            r"(?<![\d-])(?P<y>\d{4})-(?P<m>0[1-9]|1[0-2])-(?P<d>0[1-9]|[12]\d|3[01])(?![\d-])",
+            r"(?<![\d-])(?P<y>\d{4})-(?P<m>0[1-9]|1[0-2])-(?P<d>0[1-9]|[12]\d|3[01])(?![\d-])|"
+            # "30/12/2026" and "12/30/2026" have one reading, and "5/5/2026" too.
+            # "5/11/2026" has two, so it is not read.
+            r"(?<![\w./-])(?:"
+            r"(?P<d1>1[3-9]|2\d|3[01])(?P<sep1>[/.-])(?P<m1>0?[1-9]|1[0-2])(?P=sep1)"
+            r"|(?P<m2>0?[1-9]|1[0-2])(?P<sep2>[/.-])(?P<d2>1[3-9]|2\d|3[01])(?P=sep2)"
+            r"|(?P<both>0?[1-9]|1[0-2])(?P<sep3>[/.-])(?P=both)(?P=sep3))"
+            r"(?P<y1>(?:19|20)\d\d)(?![\w/-])",
             re.IGNORECASE,
         ),
     ),
@@ -739,10 +746,13 @@ def _values(sentence: str) -> tuple[tuple[str, str, str], ...]:
             taken.append(span)
             text = match.group(0).strip()
             if kind == "date":
-                day = match.group(1) or match.group(5) or match.group("d")
+                got = match.groupdict()
+                both = got["both"]
+                day = match.group(1) or match.group(5) or got["d"] or got["d1"] or got["d2"] or both
                 month = (match.group(2) or match.group(4) or "").lower()[:3]
-                month = month or _MONTHS[int(match.group("m")) - 1][:3]
-                year = match.group(3) or match.group(6) or match.group("y") or ""
+                number = got["m"] or got["m1"] or got["m2"] or both
+                month = month or _MONTHS[int(number) - 1][:3]
+                year = match.group(3) or match.group(6) or got["y"] or got["y1"] or ""
                 value = f"{int(day)} {month} {year}".strip()
             elif kind == "duration":
                 unit = re.search(r"[a-z]+$", text.lower())
@@ -762,6 +772,199 @@ def _values(sentence: str) -> tuple[tuple[str, str, str], ...]:
                 value = _norm_amount(amount)
             found.append((kind, value, text))
     return tuple(found)
+
+
+#: Between the two ends of a range: "3-5 days", "Rs 500 to Rs 800".
+_RANGE_TO = r"\s?(?:-|\u2010|\u2011|–|—|to|until|till|through)\s?"
+_SIGN = r"(?:rs\.?|inr|₹|\$|usd|€|eur|£|gbp)\s?"
+_MONEY_WORD = r"(?:rupees|dollars|euros|pounds|inr|usd|eur|gbp)\b"
+_DAY = r"\d{1,2}(?:st|nd|rd|th)?"
+
+
+def _range_pattern(low: str, high: str) -> re.Pattern[str]:
+    """ "3-5 days", "from 3 to 5 days" and "between 3 and 5 days"."""
+    return re.compile(
+        rf"(?:\bbetween\s+{low}\s+and\s+{high})"
+        rf"|(?:(?:\bfrom\s+)?(?<![\w.,/-]){low.replace('?P<', '?P<x')}{_RANGE_TO}"
+        rf"{high.replace('?P<', '?P<x')})",
+        re.IGNORECASE,
+    )
+
+
+#: A range of each kind: the low end may leave out what the high end says ("3-5
+#: days", "10 to 25%"), and a price's high end may leave out the sign ("$10-20").
+_RANGES = [
+    (
+        "date",
+        _range_pattern(
+            rf"(?P<low>{_DAY}(?:\s+{_MONTH}(?:,?\s+\d{{4}})?)?)",
+            rf"(?P<high>{_DAY}\s+{_MONTH}(?:,?\s+\d{{4}})?)\b",
+        ),
+    ),
+    (
+        "date",
+        _range_pattern(
+            rf"(?P<low>{_MONTH}\s+{_DAY}(?:,?\s+\d{{4}})?)",
+            rf"(?P<high>(?:{_MONTH}\s+)?{_DAY}(?:,?\s+\d{{4}})?)\b",
+        ),
+    ),
+    (
+        "money",
+        _range_pattern(
+            rf"(?P<low>{_SIGN}(?:{_AMOUNT})(?:\s?(?:{_SCALE}))?)",
+            rf"(?P<high>(?:{_SIGN})?(?:{_AMOUNT})(?:\s?(?:{_SCALE}))?)(?![\w%])",
+        ),
+    ),
+    (
+        "money",
+        _range_pattern(
+            rf"(?P<low>{_AMOUNT})(?:\s?{_MONEY_WORD})?",
+            rf"(?P<high>(?:{_AMOUNT})\s?(?:(?:{_SCALE})\s?)?{_MONEY_WORD})",
+        ),
+    ),
+    (
+        "percent",
+        _range_pattern(
+            rf"(?P<low>{_AMOUNT})\s?(?:%|percent\b|per cent\b)?",
+            rf"(?P<high>(?:{_AMOUNT})\s?(?:%|percent\b|per cent\b))",
+        ),
+    ),
+    (
+        "duration",
+        _range_pattern(
+            rf"(?P<low>{_AMOUNT})\s?(?P<unit>hours?|hrs?|days?|weeks?|months?|years?)?",
+            rf"(?P<high>(?:{_AMOUNT})\s?(?:hours?|hrs?|days?|weeks?|months?|years?)\b)",
+        ),
+    ),
+    (
+        "weight",
+        _range_pattern(
+            rf"(?P<low>{_AMOUNT})\s?(?P<unit>kg|g|grams?|kilograms?|kilos?|lbs?)?",
+            rf"(?P<high>(?:{_AMOUNT})\s?(?:kg|kilograms?|kilos?|g|grams?|lbs?)\b)",
+        ),
+    ),
+]
+#: Words that make "from 10% to 25%" a change, not a range.
+_CHANGED = re.compile(
+    r"\b(?:grew|grown|rose|risen|rais(?:ed?|ing)|increas(?:ed?|es|ing)|fell|fallen|"
+    r"drop(?:ped|ping|s)?|cut|reduc(?:ed?|es|ing)|chang(?:ed?|es|ing)|moved|went|improved|"
+    r"extended|lowered|upgraded|doubled|up|down)\b",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class _Range:
+    """Two values a line gives as the ends of a range."""
+
+    kind: str
+    low: tuple[float, ...]
+    high: tuple[float, ...]
+    #: As written: "3-5 days".
+    text: str
+    #: The currency of a price range.
+    money: str = ""
+
+    def holds(self, value: str, exact: str) -> bool:
+        if self.kind == "money" and self.money != _money_in(exact):
+            return False
+        at = _ordinal(self.kind, value)
+        low, high = self.low, self.high
+        if at is None:
+            return False
+        if self.kind == "date":
+            if not (at[0] and low[0] and high[0]):
+                # Without a year on every side, "20 December to 5 January" wraps.
+                at, low, high = at[1:], low[1:], high[1:]
+                if low > high:
+                    return at >= low or at <= high
+        return low <= at <= high
+
+
+def _ordinal(kind: str, value: str) -> tuple[float, ...] | None:
+    """A value as something to put in order: a date as (year or 0, month, day)."""
+    if kind == "date":
+        day, month, *year = value.split()
+        months = [name[:3] for name in _MONTHS]
+        return (int(year[0]) if year else 0, months.index(month) + 1, int(day))
+    try:
+        return (float(value),)
+    except ValueError:
+        return None
+
+
+@lru_cache(maxsize=65536)
+def _ranges(text: str) -> tuple[_Range, ...]:
+    """The ranges a text states: "3-5 days", "between 10% and 25%", "5 to 10 November"."""
+    if not any(char.isdigit() for char in text):
+        return ()
+    found: list[_Range] = []
+    for kind, pattern in _RANGES:
+        for match in pattern.finditer(text):
+            if match.group(0).lower().startswith("between"):
+                low, high = match.group("low"), match.group("high")
+                unit = match.groupdict().get("unit")
+            else:
+                low, high = match.group("xlow"), match.group("xhigh")
+                unit = match.groupdict().get("xunit")
+                if re.search(r"\sto\s", match.group(0), re.I) and _CHANGED.search(
+                    text[max(0, match.start() - 40) : match.start()]
+                ):
+                    continue
+            whole = _range_of(kind, low, high, unit, match.group(0).strip())
+            if whole and not any(whole.text in other.text for other in found):
+                found.append(whole)
+    return tuple(found)
+
+
+def _range_of(kind: str, low: str, high: str, unit: str | None, text: str) -> _Range | None:
+    """The range between two ends as written, each read as `_values` reads it."""
+    if kind == "date":
+        if not re.search(r"[a-z]{3}", low, re.I):
+            # "5 to 10 November": the month and year are the high end's.
+            low = f"{low} {re.sub(r'^' + _DAY, '', high).strip()}"
+        elif not re.search(r"[a-z]{3}", high, re.I):
+            high = f"{re.match(_MONTH, low, re.I).group(0)} {high}"
+    elif kind == "money":
+        sign = re.match(_SIGN, low, re.I)
+        if sign and not re.match(_SIGN, high, re.I):
+            high = sign.group(0) + high
+        elif not sign:
+            low = re.sub(rf"^(?:{_AMOUNT})", lambda _m: low, high, count=1)
+        scale = re.search(rf"(?:{_SCALE})$", high, re.I)
+        if scale and not re.search(rf"(?:{_SCALE})$", low, re.I):
+            # "Rs 1-2 lakh" is one lakh to two.
+            low = f"{low} {scale.group(0)}" if len(scale.group(0)) > 1 else low + scale.group(0)
+    else:
+        low = (
+            re.sub(rf"^(?:{_AMOUNT})", lambda _m: low, high, count=1)
+            if not unit
+            else (f"{low} {unit}")
+        )
+    ends = [_values(end) for end in (low, high)]
+    if any(len(end) != 1 for end in ends) or ends[0][0][0] != ends[1][0][0]:
+        return None
+    full, first, exact = ends[0][0]
+    _same, last, other = ends[1][0]
+    a, b = _ordinal(full, first), _ordinal(full, last)
+    if a is None or b is None or (full == "money" and _money_in(exact) != _money_in(other)):
+        return None
+    if full == "date" and b[0] and not a[0]:
+        a = (b[0] - (a[1:] > b[1:]), *a[1:])
+    elif full != "date" and a >= b:
+        return None
+    return _Range(full, a, b, text, _money_in(other) if full == "money" else "")
+
+
+def _range_ends(text: str, kind: str) -> dict[str, _Range]:
+    """The values of a kind in `text` that are the ends of a range, and their range."""
+    return {
+        exact: span
+        for span in _ranges(text)
+        if span.kind == kind
+        for found, _value, exact in _values(span.text)
+        if found == kind
+    }
 
 
 #: What comes right after a number that says how much something differs or
@@ -833,6 +1036,9 @@ def _subject(text: str, kinds: Iterable[str] = ()) -> frozenset[str]:
 def _subject_words(text: str) -> tuple[frozenset[str], frozenset[str]]:
     """`_subject`'s stemmed words and bare numbers, before `kinds` is applied."""
     stripped = text
+    for span in _ranges(text):
+        # Else "3-5 days" leaves a "3" that looks like a model number.
+        stripped = stripped.replace(span.text, " ")
     for _kind, pattern in _VALUES:
         stripped = pattern.sub(" ", stripped)
     words = frozenset(
@@ -853,6 +1059,22 @@ _UNIT_BREAK = re.compile(
 )
 
 
+def _units(text: str) -> list[str]:
+    """The statements of a text. "Between 10% and 25%" is one value, not two."""
+    spans = [
+        (at, at + len(span.text)) for span in _ranges(text) if (at := text.find(span.text)) >= 0
+    ]
+    parts: list[str] = []
+    start = 0
+    for match in _UNIT_BREAK.finditer(text):
+        if any(low < match.start() and match.end() < high for low, high in spans):
+            continue
+        parts.append(text[start : match.start()])
+        start = match.end()
+    parts.append(text[start:])
+    return [part.strip() for part in parts if part.strip()]
+
+
 #: Where one side of a comparison ends: "Monzo Perks (£9) is £10 cheaper than
 #: Monzo Max (£19)" states Perks's price, a difference, and Max's price, and
 #: each belongs to the words on its own side.
@@ -860,7 +1082,7 @@ _COMPARISON_BREAK = re.compile(r"\s+(?:than|vs\.?|versus|compared\s+(?:with|to))
 
 
 def _statements(draft: str) -> list[str]:
-    units = [u.strip() for u in _UNIT_BREAK.split(draft) if u and u.strip()]
+    units = _units(draft)
     return [
         part.strip() for unit in units for part in _COMPARISON_BREAK.split(unit) if part.strip()
     ]
@@ -875,7 +1097,7 @@ def _windows(draft: str) -> list[tuple[str, str]]:
     own: "Shipping is Rs 99. Gift box delivery in 24 hours" says nothing about
     what the gift box costs.
     """
-    units = [u.strip() for u in _UNIT_BREAK.split(draft) if u and u.strip()]
+    units = _units(draft)
     return [("", u) for u in units] + [(a, b) for a, b in zip(units, units[1:])]
 
 
@@ -961,7 +1183,7 @@ def _fact_parts(text: str, section: str) -> tuple[_Parts, ...]:
         for kind, value, exact in remembered
     )
     found: list[_Parts] = [(values, subject)]
-    clauses = [u.strip() for u in _UNIT_BREAK.split(text) if u and u.strip()]
+    clauses = _units(text)
     if len(clauses) < 2:
         return tuple(found)
     for clause in clauses:
@@ -1063,6 +1285,26 @@ def _agrees(
     return not (my_period and period and my_period != period)
 
 
+def _within(statement: str, kind: str, value: str, exact: str, approved: _Range) -> bool:
+    """Whether a value of the draft, or the whole range it ends, is in an approved range."""
+    said = _range_ends(statement, kind).get(exact)
+    if said is None:
+        return approved.holds(value, exact)
+    return all(approved.holds(end, said.text) for end in _range_values(said))
+
+
+def _range_values(span: _Range) -> list[str]:
+    """Both ends of a range, each as `_values` writes a value."""
+    ends = []
+    for at in (span.low, span.high):
+        if span.kind == "date":
+            year, month, day = (int(part) for part in at)
+            ends.append(f"{day} {_MONTHS[month - 1][:3]} {year or ''}".strip())
+        else:
+            ends.append(str(at[0]))
+    return ends
+
+
 def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
     """Values in the draft that differ from what approved memory says about their subject.
 
@@ -1116,7 +1358,12 @@ def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
                 score = max(_about(fact, words, weights.get(kind, {})) for words in windows)
                 if not score:
                     continue
-                if any(_agrees(kind, v, *said) for v in mine for said in stated):
+                ends = _range_ends(fact.claim["claim"], kind)
+                if any(
+                    _agrees(kind, v, *said) for v in mine if v[2] not in ends for said in stated
+                ) or any(
+                    _within(statement, kind, value, exact, ends[v[2]]) for v in mine if v[2] in ends
+                ):
                     agreed = True
                     break
                 matched.append((score, fact))
@@ -1127,13 +1374,24 @@ def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
             same = [v for v in best.values if v[0] == kind]
             # Only the period differs ("£9 a year" for "£9 a month"): say both.
             only_period = any(v[1] == value for v in same)
+            ends = _range_ends(best.claim["claim"], kind)
+            only_period = only_period and not ends
             quote = exact + period_text if only_period else exact
+            said_range = _range_ends(statement, kind).get(exact)
+            if said_range and ends:
+                quote = said_range.text
             if any(f.quote == quote for f in findings):
                 continue
             label = kind.split(":")[0]
             expected = " or ".join(
-                t + (_period(best.claim["claim"], t)[1] if only_period else "")
-                for _k, _v, t, _p in same
+                dict.fromkeys(
+                    (
+                        ends[t].text
+                        if t in ends
+                        else t + (_period(best.claim["claim"], t)[1] if only_period else "")
+                    )
+                    for _k, _v, t, _p in same
+                )
             )
             # The same line in two documents (a kit synced as Word and as PDF)
             # is one finding that names both; `check_draft` merges them.
@@ -1193,6 +1451,8 @@ def _difference_findings(
             named: dict[str, tuple[_Fact, tuple[str, str, str, str]]] = {}
             for fact in facts:
                 mine = [v for v in fact.values if v[0] == kind]
+                if _range_ends(fact.claim["claim"], kind):
+                    continue
                 if len(mine) == 1 and (
                     _about(fact, words, weights.get(kind, {}))
                     or fact.subject & words & only_one.get(kind, frozenset())
@@ -1230,6 +1490,86 @@ def _difference_findings(
                 )
             )
     return findings, frozenset(agreed)
+
+
+_UP = r"grew|grown|grows|rose|risen|rises|increased|increases|climbed|climbs|gained|gains|up"
+_DOWN = (
+    r"fell|fallen|falls|dropped|drops|decreased|decreases|declined|declines|shrank|shrunk|"
+    r"shrinks|down"
+)
+_RISE = r"increase|rise|growth|gain"
+_FALL = r"decrease|fall|drop|decline|reduction"
+
+
+@lru_cache(maxsize=65536)
+def _directions(statement: str) -> tuple[tuple[str, str, bool, str, frozenset[str]], ...]:
+    """`(kind, value, whether it went up, exact phrase, subject)` for each change it states.
+
+    "Revenue grew 12%" and "a 12% drop in returns". A sentence with a negation
+    states no direction, and "up to 25%" is a limit.
+    """
+    if _NEGATION.search(statement):
+        return ()
+    found = []
+    for kind, value, exact in _values(statement):
+        at = statement.find(exact)
+        before = re.search(
+            rf"\b(?:(?P<up>{_UP})|(?P<down>{_DOWN}))\s+(?:by\s+|about\s+|around\s+|nearly\s+)*$",
+            statement[:at],
+            re.IGNORECASE,
+        )
+        after = re.match(
+            rf"\s+(?:(?P<up>{_RISE})|(?P<down>{_FALL}))\b", statement[at + len(exact) :], re.I
+        )
+        if bool(before) == bool(after):
+            continue
+        match = before or after
+        phrase = f"{match.group(0)}{exact}" if before else f"{exact}{match.group(0)}"
+        words = _subject(statement.replace(phrase, " "))
+        found.append((kind, value, bool(match.group("up")), phrase, words))
+    return tuple(found)
+
+
+def _direction_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
+    """A change stated the wrong way round: "fell 12%" where memory says "grew 12%".
+
+    The values agree, so no other check sees it. Read only when both sentences
+    give the same value a direction and are about the same thing.
+    """
+    approved = [
+        (claim, *change)
+        for claim in claims
+        for unit in _units(claim["claim"])
+        for change in _directions(unit)
+    ]
+    if not approved:
+        return []
+    findings: list[Finding] = []
+    for statement in _statements(draft):
+        for kind, value, up, phrase, words in _directions(statement):
+            same = [
+                (claim, their_up, their_phrase)
+                for claim, their_kind, their_value, their_up, their_phrase, theirs in approved
+                if (kind, value) == (their_kind, their_value)
+                and words & theirs
+                and len(words & theirs) * 2 >= len(theirs)
+            ]
+            if not same or any(their_up == up for _claim, their_up, _phrase in same):
+                continue
+            claim, _up, expected = same[0]
+            findings.append(
+                Finding(
+                    "number",
+                    claim["id"],
+                    claim["claim"],
+                    claim["path"],
+                    phrase,
+                    f"The draft says {phrase} where approved memory says {expected}.",
+                    expected=expected,
+                    near=statement,
+                )
+            )
+    return findings
 
 
 def _words_of_one(facts: list[_Fact]) -> dict[str, frozenset[str]]:
@@ -1520,8 +1860,9 @@ def _unsupported_findings(
         having = [part for part in statements if exact in part]
         statement = having[min(nth, len(having) - 1)] if having else draft
         about = []
-        if exact not in _deltas(statement):
-            words = _subject(statement)
+        words = _subject(statement)
+        delta = exact in _deltas(statement)
+        if not delta:
             about = [
                 line
                 for line in lines
@@ -1529,12 +1870,50 @@ def _unsupported_findings(
                 and _about(line, words, weights.get(kind, {}))
             ]
         stated = [(v[0], v[1]) for line in about for v in line.values] + given if about else known
-        if _supported(kind, value, stated):
+        said = _range_ends(statement, kind).get(exact)
+        if said is None and _supported(kind, value, stated):
             continue
+        # A line that states the value on its own, not as one end of a range.
+        if any(
+            v[0] == kind and _supported(kind, value, [v[:2]])
+            for line in about or lines
+            for v in line.values
+            if v[2] not in _range_ends(line.claim["claim"], kind)
+        ):
+            continue
+        # "Discounts are between 10% and 25%" supports 15%: in a sentence about the
+        # line, or one that shares a word with it, or for a discount ("15% off").
+        spans = [
+            span
+            for line in about or lines
+            if about
+            or words & line.subject
+            or (delta and line.subject & {_stem(word) for word in _DISCOUNT_WORDS})
+            for span in _ranges(line.claim["claim"])
+        ] + [span for text in also for span in _ranges(text)]
+        if said is not None and not about:
+            # As for a single value: any approved line stating it is enough.
+            spans += [
+                span
+                for claim in claims
+                for span in _ranges(claim["claim"])
+                if (span.low, span.high) == (said.low, said.high)
+            ]
+        spans = [span for span in spans if span.kind == kind]
+        if any(_within(statement, kind, value, exact, span) for span in spans):
+            continue
+        if said is not None:
+            exact = said.text
         seen.add(exact.lower())
-        theirs = [(line, v) for line in about for v in line.values if v[0] == kind]
+        theirs = []
+        for line in about:
+            ends = _range_ends(line.claim["claim"], kind)
+            written = dict.fromkeys(
+                ends[v[2]].text if v[2] in ends else v[2] for v in line.values if v[0] == kind
+            )
+            theirs += [(line, text) for text in written]
         if len(theirs) == 1:
-            line, (_kind, _value, written, _period) = theirs[0]
+            line, written = theirs[0]
             findings.append(
                 Finding(
                     "number",
@@ -1929,6 +2308,8 @@ def check_draft(
                 )
             )
     for finding in _number_findings(draft, claims):
+        add(finding)
+    for finding in _direction_findings(draft, claims):
         add(finding)
     differences, agreed = _difference_findings(draft, claims)
     for finding in differences:
