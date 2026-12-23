@@ -215,7 +215,9 @@ Status: Accepted
 
 A table row is one claim per row, read against its header: `| Instagram | 150
 characters | 3 |` under `| Channel | Length | Hashtags |` is "Instagram: Length:
-150 characters; Hashtags: 3".
+150 characters; Hashtags: 3". The pipes at the two ends of a row can be left out,
+as Markdown allows, when the header and the dashes under it have the same number
+of cells.
 
 A channel table is also what `check` counts a draft against. Write a limit so it
 reads as one: a `Length` column (`150 characters`, `120 words`), and `3 at most`

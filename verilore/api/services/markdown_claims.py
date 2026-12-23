@@ -405,7 +405,7 @@ def _scan(body: str):
     it. A bullet that wraps across a table is two things, and the second one is
     not a continuation of the first.
     """
-    from verilore.api.services.parser import is_table_separator
+    from verilore.api.services.parser import is_table_row, opens_table
 
     lines = body.splitlines()
     in_fence = False
@@ -436,10 +436,10 @@ def _scan(body: str):
         # The separator is what makes it a table, so a line that opens with a
         # pipe and nothing else is a paragraph that happens to hold one.
         following = lines[index + 1] if index + 1 < len(lines) else ""
-        if _TABLE.match(line) and _TABLE.match(following) and is_table_separator(following):
+        if opens_table(line, following):
             block = [line, following]
             index += 2
-            while index < len(lines) and _TABLE.match(lines[index]):
+            while index < len(lines) and is_table_row(lines[index]):
                 block.append(lines[index])
                 index += 1
             yield number, "\n".join(block), "table"

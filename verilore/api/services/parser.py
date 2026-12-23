@@ -347,6 +347,37 @@ def is_table_separator(line: str) -> bool:
     return bool(cells) and all(_SEPARATOR_CELL.match(cell) for cell in cells)
 
 
+#: A pipe that divides cells, not one written as text (`\\|`).
+_PIPE = re.compile(r"(?<!\\)\|")
+#: One cell of the separator row under a header with no outer pipes.
+_DASHES = re.compile(r"^:?-+:?$")
+#: A line that opens a block of its own, so it is no row: a heading, a quote, a
+#: fence, a list item or indented code.
+_OTHER_BLOCK = re.compile(r"^(?: {4}|\t| {0,3}(?:#{1,6}\s|>|```|~~~|[-*+]\s|\d{1,9}[.)]\s))")
+
+
+def is_table_row(line: str) -> bool:
+    """Whether this line, under a table's separator, is one more row of it."""
+    if _TABLE_ROW.match(line):
+        return True
+    return bool(_PIPE.search(line)) and not _OTHER_BLOCK.match(line)
+
+
+def opens_table(line: str, following: str) -> bool:
+    """Whether `line` is a table's header, with its separator in `following`.
+
+    Markdown needs no pipe at either end of a row: `Plan | Price` over
+    `--- | ---` is a table. Both lines must then hold a pipe and the same number
+    of cells, so a sentence that contains one stays a sentence.
+    """
+    if _TABLE_ROW.match(line) and _TABLE_ROW.match(following):
+        return is_table_separator(following)
+    if not (is_table_row(line) and _PIPE.search(following)):
+        return False
+    cells = table_cells(following)
+    return len(cells) == len(table_cells(line)) and all(_DASHES.match(cell) for cell in cells)
+
+
 def render_table_row(header: list[str], row: list[str]) -> str:
     """The declarative form of one table row.
 
@@ -476,10 +507,10 @@ def _split_tables(content: str) -> list[tuple[str, Any]]:
     while index < len(lines):
         line = lines[index]
         following = lines[index + 1] if index + 1 < len(lines) else ""
-        if _TABLE_ROW.match(line) and _TABLE_ROW.match(following) and is_table_separator(following):
+        if opens_table(line, following):
             block = [line, following]
             index += 2
-            while index < len(lines) and _TABLE_ROW.match(lines[index]):
+            while index < len(lines) and is_table_row(lines[index]):
                 block.append(lines[index])
                 index += 1
             if buffer:
