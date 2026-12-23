@@ -28,7 +28,7 @@ relationship between the two numbering systems.
 | M017 | Prose ingestion, authority states, task-aware retrieval, tenant hardening, benchmark | `v0.10.0` |
 | — | First PyPI release; one-command setup; every platform tested; claim-key, withholding and extraction fixes | `v0.11.0` |
 | — | Brief, check and review; Word, PowerPoint and PDF; lines that end; drafts from agents | `v0.12.0` |
-| — | Team 052's evaluation: sibling prices, eight more rules, unmarked files, the runtime | `v0.12.1` |
+| — | An outside evaluation: sibling prices, eight more rules, unmarked files, the runtime | `v0.12.1` |
 | — | Hosted databases, discounts and differences, rule edges, one order for ties, the one-file route | `v0.12.2` |
 | — | Approve and reject, HTTP brief and check, spans, competitor lists, a folder boundary, speed at scale | `v0.12.3` |
 
@@ -119,7 +119,7 @@ listening.
 
 ### What v0.12.1 changed
 
-**What Team 052's evaluation found.** `check` compared "Monzo Perks costs £9 a
+**What an outside evaluation found.** `check` compared "Monzo Perks costs £9 a
 month" with the Extra plan's £3 and called a correct price wrong; it now weighs
 the word that tells two plans apart, and accepts a value any approved line about
 the statement gives. It reads "Retire … such as", "Stop using", "write X, not
