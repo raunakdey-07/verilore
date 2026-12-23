@@ -8,8 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements-runtime.txt requirements-docker.txt ./
-RUN pip install --no-cache-dir --no-compile -r requirements-docker.txt
+COPY requirements-runtime.txt ./
+RUN pip install --no-cache-dir --no-compile -r requirements-runtime.txt
 
 COPY verilore ./verilore
 COPY content ./content

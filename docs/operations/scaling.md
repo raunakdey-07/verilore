@@ -155,9 +155,8 @@ per process, on the first request, and needs that much headroom on a cold start.
 
 ## Container and dependencies
 
-The API image is about 1.29 GB, based on `python:3.11-slim`, with CPU-only Torch
-`2.14.0+cpu` from `requirements-docker.txt`, running as `10001:10001` and
-exposing only port 8000. It contains the API runtime, migrations, and mounted
+The API image installs `requirements-runtime.txt` and no Torch, which it never
+used. It runs as `10001:10001` and exposes only port 8000. It contains the API runtime, migrations, and mounted
 content, and not the CLI, MCP server, tests, evaluation data, research service
 modules, reviewer files, or local virtual environments. Model downloads use a
 writable temporary `HF_HOME` inside the image.
