@@ -380,7 +380,7 @@ Not included: 3 draft, 1 superseded.</pre></div>
  },
  "review": {
   "cmd": "verilore review --corpus handbook",
-  "out": "Review for \"handbook\": 3 to look at.\n\nDrafts waiting for approval (3): not served.\n  - Customers can ask for a refund within 45 days of paying.  [notes/planning-2026.md, e66e3669344e]\n  - The Team plan costs $25 a month for each person.  [notes/planning-2026.md, 3e80ddfec8ef]\n  - Customers can ask for a refund within 14 days of paying.  [policies/drafts/refunds-2027.md, e2d0adbe1129]",
+  "out": "Review for \"handbook\": 3 to look at.\n\nDrafts waiting for approval (3): not served.\n  - Customers can ask for a refund within 45 days of paying.  [notes/planning-2026.md, 980f657a475e]\n  - The Team plan costs $25 a month for each person.  [notes/planning-2026.md, 9e3c36b82dfd]\n  - Customers can ask for a refund within 14 days of paying.  [policies/drafts/refunds-2027.md, b973ce9bdb2a]",
   "exit": 0
  },
  "brief": {
@@ -390,12 +390,12 @@ Not included: 3 draft, 1 superseded.</pre></div>
  },
  "check": {
   "cmd": "echo 'Good news: your plan now has unlimited storage. The Team plan costs $25 a month for each person, and customers can ask for a refund within 60 days of paying.' | verilore check --corpus handbook -",
-  "out": "3 problem(s) against 7 approved lines:\n- The draft uses \"unlimited storage\", which an approved rule bans.\n    rule: Never say \"unlimited storage\".  [product/plans.md, 0e1b6eb60f35]\n- The draft says $25 where approved memory says $20 (money).\n    rule: The Team plan costs $20 a month for each person.  [product/plans.md, 55181820d38a]\n- The draft says 60 days where approved memory says 30 days (duration).\n    rule: Customers can ask for a refund within 30 days of paying.  [policies/refunds.md, a6ee078674ea]\nNeeds a reviewer: check cannot test this 1 rule exactly.\n- Never promise a refund before the payments team has checked the order.  [policies/refunds.md]",
+  "out": "3 problem(s) against 7 approved lines:\n- The draft uses \"unlimited storage\", which an approved rule bans.\n    rule: Never say \"unlimited storage\".  [product/plans.md, d465c62f0a6b]\n- The draft says $25 where approved memory says $20 (money).\n    rule: The Team plan costs $20 a month for each person.  [product/plans.md, 56227f97f365]\n- The draft says 60 days where approved memory says 30 days (duration).\n    rule: Customers can ask for a refund within 30 days of paying.  [policies/refunds.md, 215d37f33dff]\nNeeds a reviewer: check cannot test this 1 rule exactly.\n- Never promise a refund before the payments team has checked the order.  [policies/refunds.md]",
   "exit": 1
  },
  "recall-refund": {
   "cmd": "verilore recall --corpus handbook \"How long do customers have to ask for a refund?\"",
-  "out": "Customers can ask for a refund within 30 days of paying.\n   source: policies/refunds.md @ 0decb75a0800 (claim a6ee078674ea)\n   time:   true as of 2026-12-23 03:45 UTC\n\nclear answer (margin 0.750)\n\nAsk for the basis with: verilore explain \"<question>\"",
+  "out": "Customers can ask for a refund within 30 days of paying.\n   source: policies/refunds.md @ 36fd6338c971 (claim 215d37f33dff)\n   time:   true as of 2026-12-23 05:42 UTC\n\nclear answer (margin 0.585)\n\nAsk for the basis with: verilore explain \"<question>\"",
   "exit": 0
  },
  "recall-ceo": {
@@ -405,7 +405,7 @@ Not included: 3 draft, 1 superseded.</pre></div>
  },
  "reject": {
   "cmd": "verilore reject --corpus handbook --path policies/drafts/refunds-2027.md",
-  "out": "rejected: Customers can ask for a refund within 14 days of paying.  [policies/drafts/refunds-2027.md, e2d0adbe1129]",
+  "out": "rejected: Customers can ask for a refund within 14 days of paying.  [policies/drafts/refunds-2027.md, b973ce9bdb2a]",
   "exit": 0
  }
 }
