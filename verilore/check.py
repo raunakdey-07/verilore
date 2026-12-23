@@ -163,7 +163,7 @@ def _get(item: Any, name: str, default: Any = None) -> Any:
 _QUOTED = re.compile(r"[\"“”'‘’`]([^\"“”'‘’`]{1,60})[\"“”'‘’`]")
 #: An instruction not to use something. The rest of the sentence names it.
 _PROHIBITION = re.compile(
-    r"(?<![\w'])(?:never|do not|don't|must not|should not|avoid|no|retire|"
+    r"(?<![\w'])(?:never|do not|don['’]t|must not|should not|avoid|no|retire|"
     r"stop\s+(?:using|saying|writing))\s+"
     r"(?:(?:use|say|write|include|mention|call\s+\w+)\s+)?",
     re.IGNORECASE,
@@ -327,13 +327,26 @@ def _wrong_forms(rule: str) -> list[tuple[str, str]]:
                 found.append(("currency", mark))
             continue
         alike = right.strip("\"“”'‘’` ")
-        if quoted:
+        if _joined(bare) == _joined(alike) and bare.lower() != alike.lower():
+            # "Write sign-up, not sign up": only the hyphen tells them apart.
+            found.append(("spelling", bare))
+        elif quoted:
             found.append(("exact" if bare.lower() == alike.lower() else "text", bare))
         elif bare.lower() == alike.lower():
             found.append(("exact", bare))
         elif _spelled_alike(alike, bare):
             found.append(("text", bare))
     return found
+
+
+#: What joins the words of one term: a space, a hyphen, or the non-breaking
+#: hyphen Word puts in "world‑class".
+_JOINER = re.compile(r"(?<=\w)(?:\s+|[-\u2010\u2011])(?=\w)")
+
+
+def _joined(text: str) -> str:
+    """A term with one joiner between its words: "World-class" is "world class"."""
+    return _JOINER.sub(" ", text.lower())
 
 
 def _skeleton(text: str) -> str:
@@ -434,10 +447,16 @@ def banned_text(rule: str) -> list[tuple[str, str]]:
         return [("class", "exclamation-run")]
     found: list[tuple[str, str]] = []
     # "Do not use 'click'; use 'select'": what to write instead is not banned.
-    rest = _INSTEAD.split(rest, maxsplit=1)[0]
+    rest, *instead = _INSTEAD.split(rest, maxsplit=1)
     quoted = _QUOTED.findall(rest)
     if quoted:
-        found += [("text", text.strip()) for text in quoted if text.strip()]
+        # "Never say "sign up"; use "sign-up"": only the hyphen tells them apart.
+        right = {_joined(text.strip()) for text in _QUOTED.findall(" ".join(instead))}
+        found += [
+            ("spelling" if _joined(text.strip()) in right else "text", text.strip())
+            for text in quoted
+            if text.strip()
+        ]
         return found
     head = rest.rstrip(" .;:!").lower()
     for words, kind in _CLASS_WORDS.items():
@@ -473,7 +492,41 @@ def banned_text(rule: str) -> list[tuple[str, str]]:
             words = item.split()
             if words and len(words) <= 3 and words[0].lower() not in _NOT_AN_EXAMPLE:
                 found.append(("text", item))
-    return found
+        return found
+    return [("name", name) for name in _names_not_to_mention(rule[: prohibition.end()] + rest)]
+
+
+#: "Do not mention Initech", "Never name Globex or Initech in ads".
+_NOT_TO_MENTION = re.compile(
+    r"(?<![\w'])(?:[Nn]ever|[Dd]o not|[Dd]on['’]t|must not|should not|[Aa]void)\s+(?:ever\s+)?"
+    r"(?:mention(?:ing)?|nam(?:e|ing)|cit(?:e|ing)|referenc(?:e|ing)|refer(?:ring)?\s+to)\s+"
+    r"(?P<names>.+)$"
+)
+_NAME = r"[A-Z0-9][\w&.'’-]*(?:\s+(?:[A-Z0-9&][\w&.'’-]*)){0,2}"
+#: The names, and then nothing but where the rule holds. A condition ("unless
+#: Legal agrees", "before launch") leaves the rule to a reviewer.
+_ONLY_NAMES = re.compile(
+    rf"^(?P<list>{_NAME}(?:(?:,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+){_NAME})*)"
+    r"(?:\s+(?:publicly|externally|by\s+name|anywhere|ever|at\s+all|"
+    r"(?:in|on|across)\s+(?:(?!\b(?:unless|except|until|before|after|when|while|if|without)\b)"
+    r"[^.,;:])+))?\s*[.!]?$"
+)
+
+
+def _names_not_to_mention(rule: str) -> list[str]:
+    """The names a rule says not to mention, when it names nothing else.
+
+    "Do not mention Initech." names a company. "Never mention Diwali discounts"
+    and "Never mention the CEO" name a topic, and ban no text. A rule written in
+    capitals throughout does not show which words are names.
+    """
+    match = _NOT_TO_MENTION.search(rule)
+    if not match:
+        return []
+    names = _ONLY_NAMES.match(match.group("names").strip())
+    if not names:
+        return []
+    return [name.strip(" .,") for name in _LIST_SPLIT.split(names.group("list")) if name.strip()]
 
 
 def _names_to_avoid(rule: str, rest: str, examples: re.Match) -> bool:
@@ -513,8 +566,12 @@ def rule_channel(rule: str) -> str | None:
 
 
 @lru_cache(maxsize=8192)
-def _text_pattern(text: str, exact: bool) -> re.Pattern[str]:
+def _text_pattern(text: str, exact: bool, joined: bool = True) -> re.Pattern[str]:
     """The compiled whole-word pattern `_find_text` looks for.
+
+    A term of two or more words is found however its words are joined: "world
+    class" and "world‑class" are "world-class". Not with `joined` false, when the
+    hyphen is what the rule is about.
 
     Compiled once per phrase. Built and searched per call, a corpus with more
     banned phrases than `re`'s own 512-entry cache recompiled every one of them
@@ -526,17 +583,22 @@ def _text_pattern(text: str, exact: bool) -> re.Pattern[str]:
     else:
         body = re.escape(text)
         plural = r"(?:s|es)?" if len(text) > 3 and text[-1:].isalpha() else ""
+    if joined:
+        # `re.escape` writes a space and a hyphen with a backslash before them.
+        body = re.sub(
+            r"(?<=\w)\\?[\s\-\u2010\u2011](?=\w)", lambda _m: r"(?:\s+|[-\u2010\u2011])", body
+        )
     pattern = r"(?<![\w])" + body + plural + r"(?![\w])"
     return re.compile(pattern, 0 if exact else re.IGNORECASE)
 
 
-def _find_text(draft: str, text: str, exact: bool = False) -> str | None:
+def _find_text(draft: str, text: str, exact: bool = False, joined: bool = True) -> str | None:
     """The first occurrence of `text` in the draft as a whole word, quoted exactly.
 
     A word's plural counts: a rule against "premium" is broken by "premiums".
     With `exact`, case counts too: "MailChimp" is banned, "Mailchimp" is not.
     """
-    match = _text_pattern(text, exact).search(draft)
+    match = _text_pattern(text, exact, joined).search(draft)
     return match.group(0) if match else None
 
 
@@ -545,6 +607,13 @@ def _find_banned(draft: str, kind: str, target: str) -> str | None:
         return _find_text(draft, target)
     if kind == "exact":
         return _find_text(draft, target, exact=True)
+    if kind == "spelling":
+        return _find_text(draft, target, joined=False)
+    if kind == "name":
+        # As a name is written, or in capitals: "Orange" is not the fruit.
+        return _find_text(draft, target, exact=True) or _find_text(
+            draft, target.upper(), exact=True
+        )
     if kind == "currency":
         for match in re.finditer(_CURRENCY.pattern + r"[\d,]*(?:\.\d+)?", draft, re.IGNORECASE):
             if match.group(1).lower().rstrip(".") == target:
@@ -644,7 +713,9 @@ _STOP = frozenset(
     to was we with will your you all any every now just only new more most""".split()
 )
 _WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
-_NEGATION = re.compile(r"(?<![\w'])(?:not|no|never|don't|cannot|can't|under|over)(?![\w'])", re.I)
+_NEGATION = re.compile(
+    r"(?<![\w'])(?:not|no|never|don['’]t|cannot|can['’]t|under|over)(?![\w'])", re.I
+)
 
 
 def _norm_amount(text: str) -> str:
@@ -1212,7 +1283,7 @@ _CAP_ON_ITS_OWN = re.compile(
     r"^(?:at most|no more than|up to|maximum of|at least|no less than|minimum of)$", re.I
 )
 _RULE_NEGATION = re.compile(
-    r"(?<![\w'])(?:not|never|don't|cannot|can't|mustn't|no(?!\s+(?:more|less|fewer)\b))"
+    r"(?<![\w'])(?:not|never|don['’]t|cannot|can['’]t|mustn['’]t|no(?!\s+(?:more|less|fewer)\b))"
     r"(?![\w'])",
     re.IGNORECASE,
 )

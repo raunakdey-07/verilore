@@ -553,6 +553,10 @@ and a price, percentage or duration past a limit a rule sets: under "Do not
 promise delivery in under 48 hours", a draft that says "delivered in 24 hours"
 is a finding of kind `bound` that says the rule allows 48 hours or more.
 
+A banned term is found however its words are joined: `"world-class"` also bans
+"world class". `Do not mention Initech` bans the name, and "Never mention
+discounts", which names a topic, is listed for a reviewer.
+
 ```python
 draft = "Ride into spring with free shipping on every order!"
 result = mp.memory.check(draft, path_prefix=["brand", "campaigns/spring"], channel="Instagram")
