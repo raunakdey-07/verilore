@@ -4,7 +4,7 @@ Live at https://verilore.vercel.app/.
 
 One static page, `index.html`, with `favicon.svg` and the two logos
 (`logo-light.svg`, `logo-dark.svg`) that the repository README and the PyPI page
-show. No build step, no framework, no dependencies; fonts load from Google
+show, and `og.png`, the picture a shared link shows. No build step, no framework, no dependencies; fonts load from Google
 Fonts. Edit the page and open it in a browser to see the change.
 
 ## Deploying on Vercel
@@ -26,8 +26,7 @@ anything it describes:
 - **Install commands** match the README: `uv tool install --python 3.13 verilore`,
   `pipx install verilore`, then `verilore init`.
 - **The demo is recorded**, not a live server. Its answers are what Verilore
-  returns for the Trailhead documents in
-  `tests/test_integration_brand_kit_scenario.py`; a question they do not answer
-  gets "nothing on that", as Verilore would say.
+  returns for `examples/handbook`, written by `scripts/site_record.py` and re-run by
+  `tests/test_site.py`.
 - **`verilore --help`** lists real commands with plain descriptions.
 - **The footer version** is the current release.

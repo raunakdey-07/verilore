@@ -7,18 +7,31 @@ Quick Start) and `DATABASE_URL` set in your environment.
 
 ---
 
-## Trailhead: the landing page's kit
+## Handbook: the landing page's folder
+
+`examples/handbook` is a made-up company's handbook: a refund policy, a proposal to
+change it, the policy it replaced, prices, and notes with no status. Every run on
+[the landing page](https://verilore.vercel.app/) is one of these commands on it,
+recorded by `scripts/site_record.py`:
+
+```bash
+verilore ingest-repo examples/handbook --corpus handbook
+verilore review --corpus handbook
+verilore brief --corpus handbook --task "Reply to a customer who wants a refund" --max-tokens 500
+verilore recall --corpus handbook "How long do customers have to ask for a refund?"
+```
+
+## Trailhead: brand rules and campaign copy
 
 `examples/trailhead` is a made-up bike brand: an approved guide, specs and two
 campaign briefs, a rejected headline, a draft and old notes with no status.
-Every run on [the landing page](https://verilore.vercel.app/) is one of these
-commands on it, recorded by `scripts/site_record.py`:
+`--path-prefix` keeps one campaign's offer out of another's copy, and `check`
+counts a post against its channel's limits.
 
 ```bash
 verilore ingest-repo examples/trailhead --corpus trailhead
-verilore review --corpus trailhead
 verilore brief --corpus trailhead --path-prefix brand --path-prefix campaigns/spring --task "Instagram post for the spring launch" --max-tokens 500
-verilore recall --corpus trailhead "What does our brand voice sound like?"
+echo "Meet the curated Trailhead 2: just 10.4 kg." | verilore check --corpus trailhead --channel Instagram -
 ```
 
 ## Example A — Documentation memory

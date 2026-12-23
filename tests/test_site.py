@@ -65,12 +65,21 @@ def test_the_version_is_the_packages():
         '<meta property="og:type" content="website">',
         '<meta property="og:url" content="https://verilore.vercel.app/">',
         '<meta property="og:site_name" content="Verilore">',
-        '<meta name="twitter:card"',
+        '<meta property="og:image" content="https://verilore.vercel.app/og.png">',
+        '<meta name="twitter:card" content="summary_large_image">',
         '<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
     ],
 )
 def test_the_tags_search_engines_and_share_cards_read_are_kept(tag):
     assert tag in _page()
+
+
+def test_the_share_image_is_the_size_the_page_says():
+    data = (ROOT / "site" / "og.png").read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = (int.from_bytes(data[at : at + 4], "big") for at in (16, 20))
+    assert f'<meta property="og:image:width" content="{width}">' in _page()
+    assert f'<meta property="og:image:height" content="{height}">' in _page()
 
 
 def test_the_description_says_what_the_hero_says():
@@ -86,7 +95,7 @@ def test_the_underlined_words_are_what_check_found():
     assert found, "the page names no MARKS for the check run"
     marks = json.loads("[" + found.group(1).replace("'", '"') + "]")
     run = _recorded()["check"]
-    draft = re.search(r'echo "(.*?)" \|', run["cmd"]).group(1)
+    draft = re.search(r"echo '(.*?)' \|", run["cmd"]).group(1)
     findings = [line for line in run["out"].splitlines() if line.startswith("- The draft ")]
     assert len(marks) == len(findings), (marks, findings)
     places = [draft.find(mark) for mark in marks]
@@ -170,18 +179,19 @@ def test_the_benchmark_sentence_states_the_measured_numbers():
 
 
 def test_the_search_comparison_is_the_kits_own_lines():
-    """`grep "Our voice"` on the kit finds these three lines; only the approved one is served."""
-    kit = ROOT / "examples" / "trailhead"
+    """`grep "ask for a refund"` finds these four lines; only the approved one is served."""
+    kit = ROOT / "examples" / "handbook"
     found = {}
     for path in kit.rglob("*.md"):
         for line in path.read_text().splitlines():
-            if line.startswith("- Our voice"):
+            if "ask for a refund" in line:
                 found[line[2:]] = path.relative_to(kit).as_posix()
     page = _page()
+    assert len(found) == 4
     for line, path in found.items():
         assert line in page and path in page, (line, path)
-    assert re.search(r'<span class="held">Our voice is bold, cheeky and loud\.</span>', page)
-    assert re.search(r'<span class="held">Our voice is warm, plain and confident\.</span>', page)
+        held = f'<span class="held">{line}</span>' in page
+        assert held == (path != "policies/refunds.md"), (line, path)
 
 
 def test_the_closed_demo_is_out_of_the_keyboards_reach():

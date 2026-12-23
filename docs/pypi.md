@@ -2,13 +2,13 @@
 
 [Website](https://verilore.vercel.app/) · [GitHub](https://github.com/raunakdey-07/verilore) · [Changelog](https://github.com/raunakdey-07/verilore/blob/main/CHANGELOG.md)
 
-Give a model only what your team approved, and check what it wrote. Point
-Verilore at a folder of brand rules, campaign briefs and product facts, in
-Markdown, Word, PowerPoint or PDF: it keeps every version, hands a model only the
-current, approved lines a task needs, checks a draft for banned words and wrong
-prices and dates, and names the document behind each line. Every answer carries
-its source, the time it was true and the exact characters that support it, and a
-receipt verifies offline.
+Give a model the version in force, and check what it wrote. Point Verilore at a
+folder of documents that change (policies, specs, prices, decisions or brand rules,
+in Markdown, Word, PowerPoint or PDF): it keeps every version, hands a model only
+the current, approved lines a task needs, checks what the model wrote for wrong
+values and banned words, and names the document behind each line. Every answer
+carries its source, the time it was true and the exact characters that support it,
+and a receipt verifies offline.
 
 ## Install
 
@@ -32,10 +32,10 @@ says how to get uv and Podman on each.
 
 ```bash
 verilore init
-verilore ingest-repo ./brand-kit --corpus brand
-verilore brief --corpus brand --task "Instagram caption for the winter offer" --max-tokens 500
-verilore check draft.txt --corpus brand --channel Instagram
-verilore recall "What does the Assam Gold tin cost?" --corpus brand
+verilore ingest-repo ./handbook --corpus handbook
+verilore recall "How long do customers have to ask for a refund?" --corpus handbook
+verilore brief --corpus handbook --task "Reply to a customer who wants a refund" --max-tokens 500
+verilore check reply.txt --corpus handbook
 ```
 
 `init` sets up the database and records it for every later command, so nothing

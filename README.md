@@ -12,16 +12,18 @@ Verilore was called Mind Palace until v0.10.0.
 [Website](https://verilore.vercel.app/) · [Current release: v0.12.3](docs/release-map.md) · [Changelog](CHANGELOG.md)
 
 
-**Give a model only what your team approved, and check what it wrote.**
+**Give a model the version in force, and check what it wrote.**
 
-Point Verilore at the folder your team already keeps: a brand guide, campaign
-briefs, product facts, in Markdown, Word, PowerPoint or PDF. It keeps every
-version, hands a model only the current, approved lines a task needs, and names
-the document behind each one. Drafts, rejected ideas and ended campaigns stay out.
+Documents change, and a model can't tell the current one from last year's, a
+proposal or somebody's notes. Point Verilore at the folder you already keep:
+policies, specs, prices, decisions or brand rules, in Markdown, Word, PowerPoint
+or PDF. It keeps every version, hands a model only the current, approved lines a
+task needs, and names the document behind each one. Drafts, replaced versions and
+anything past its end date stay out.
 
 ```text
-brief      the approved lines a writing task needs, sized for a prompt
-check      a draft against them: banned words, wrong or made-up prices and dates
+brief      the approved lines a task needs, sized for a prompt
+check      what a model wrote, against them: wrong or made-up values, banned words
 review     what a person should settle: drafts, and lines that disagree
 approve    settle it, without editing a file (and reject)
 recall     one answer, its source, and the time it was true
@@ -31,29 +33,49 @@ verify     a receipt, offline: no database, no model, no network
 
 Free and open source, and it runs on your own machine.
 
-### For a content team
+### One folder, four refund policies
 
-After the install below, the loop a reviewer runs by hand today:
+[`examples/handbook`](examples/README.md) holds a refund policy, a proposal to
+change it, the policy it replaced, and notes from a call. A search for "ask for a
+refund" finds four answers: 30, 14, 60 and 45 days. Verilore serves one:
 
 ```bash
-verilore ingest-repo ./brand-kit --corpus brand
-verilore brief --corpus brand --task "Instagram caption for the winter offer" --max-tokens 500
-verilore check draft.txt --corpus brand --channel Instagram
-verilore review --corpus brand --html review.html
+verilore ingest-repo ./examples/handbook --corpus handbook
+verilore recall "How long do customers have to ask for a refund?" --corpus handbook
+verilore brief --corpus handbook --task "Reply to a customer who wants a refund" --max-tokens 500
+verilore check reply.txt --corpus handbook
+verilore review --corpus handbook
 ```
 
-`brief` is what goes into the model's prompt. `check` exits 1, names the rule a
-draft breaks and the exact words (with their position, for a UI to underline);
-`--valid-at 2027-03-14` checks launch copy against the rules in force on launch
-day. `review --html` writes one page a brand owner can open, and `verilore
-approve` / `reject` settle it. The same calls are `POST /api/memory/brief`,
-`/check`, `/check/batch`, `/approve` and `/reject` for an app, `vl.memory.*` in
-Python ([developer guide](docs/integration/guide.md)), and the MCP tools
-`memory_brief` and `memory_check` for an assistant ([MCP](docs/mcp.md)).
+`recall` answers 30 days and names `policies/refunds.md`. `brief` is what goes into
+a model's prompt. `check` exits 1 when a reply says 60 days, and names the rule and
+the exact words, with their position for a UI to underline. `review` lists what
+waits for a person: the proposal and the notes.
 
-On a kit written the way brands write one, a 500-token brief carries 44 of the
-47 rules eight writing tasks need, and none of the 13 lines that must not reach
-a model; the same kit cut to 500 tokens carries 22 rules and 32 such lines
+How does it know? From the documents: a `status:` line at the top (`approved`,
+`draft`, `superseded`), or a person's `verilore approve` and `reject`. Beside
+documents that declare one, a file with no status waits for a person.
+
+### Where it fits
+
+| Your documents | What it prevents |
+|---|---|
+| **Policies and handbooks** | an assistant quoting last year's refund window, or a proposal nobody approved |
+| **Prices, plans and product facts** | a reply or a page with an old price, or one nobody set |
+| **Decisions and runbooks, for a coding agent** | an agent following a choice you replaced; its own notes wait for your approval ([MCP](docs/mcp.md)) |
+| **Brand rules and campaign copy** | a banned word, a post over its channel's limit, an offer that has ended ([`examples/trailhead`](examples/README.md)) |
+
+Two approved documents can still disagree. `verilore review` lists the pairs it
+finds, `review --html` writes them as one page to share, and a person settles them.
+
+The same calls are `POST /api/memory/brief`, `/check`, `/check/batch`, `/approve`
+and `/reject` for an app, `vl.memory.*` in Python
+([developer guide](docs/integration/guide.md)), and the MCP tools `memory_brief`
+and `memory_check` for an assistant.
+
+On a kit of brand rules, a 500-token brief carries 44 of the 47 rules eight writing
+tasks need, and none of the 13 lines that must not reach a model; the same kit cut
+to 500 tokens carries 22 rules and 32 such lines
 ([measured without a model](benchmarks/governed_context/hard/measures.md)).
 
 ### For a developer
@@ -70,15 +92,15 @@ memory = client.recall("What is the support SLA?").current_memories[0]
 print(f"{memory.claim}  [{memory.status}]")
 ```
 
-Export a receipt and verify it on a machine that has never heard of Verilore. Run `verilore` with no arguments and it prints
-the first three commands, in the order a newcomer needs them.
+Export a receipt and verify it on a machine that has never heard of Verilore. Run
+`verilore` with no arguments and it prints the first three commands, in the order a
+newcomer needs them.
 
 ---
 
 ## Quickstart
 
-For wiring Verilore into a coding agent so it tracks your project's decisions and
-runbooks. CI runs these commands against a built wheel (`scripts/cleanroom_quickstart.py`),
+The same commands work on any folder; these use a project's decisions. CI runs these commands against a built wheel (`scripts/cleanroom_quickstart.py`),
 and its `Laptop path on Podman` job runs the first three on a machine with no
 database and nothing exported.
 
@@ -172,6 +194,8 @@ uv venv --python 3.13 && . .venv/bin/activate && uv pip install -e '.[cli,mcp]'
 
 - **It does not decide what is true.** It records what was written, attributed,
   and quotes it back unchanged; nothing is inferred, summarised or merged.
+- **It reads a status, not a sentence.** A document that says "superseded by ..."
+  only in its text is served until its `status:` says so or a person rejects it.
 - **`check` is exact, not a reader.** Banned words, wrong or made-up values,
   limits and channel rules. Tone, voice and what a sentence implies stay with a
   reviewer, and its report lists those rules under "Needs a reviewer".
