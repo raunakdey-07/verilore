@@ -65,7 +65,8 @@ _STOP = frozenset("""a about after again all also always an and any are as at av
 _WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _NEGATION = re.compile(
-    r"(?<![\w'])(?:not|no|never|nor|don't|doesn't|cannot|can't|won't|avoid|without)(?![\w'])",
+    r"(?<![\w'])(?:not|no|never|nor|don['’]t|doesn['’]t|cannot|can['’]t|won['’]t|"
+    r"avoid|without)(?![\w'])",
     re.IGNORECASE,
 )
 #: Verbs a brand or style rule opens with. "Use Indian English spelling" and

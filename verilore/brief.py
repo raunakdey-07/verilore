@@ -176,7 +176,7 @@ def _under(path: str, prefixes: tuple[str, ...]) -> bool:
 #: Words that make a sentence a rule rather than a fact or a remark. Matched
 #: whole, so "do not" is one phrase and "notable" is nothing.
 _RULE_WORDS = re.compile(
-    r"(?<![\w'])(?:never|must(?: not)?|always|do not|don't|cannot|can't|may not|"
+    r"(?<![\w'])(?:never|must(?: not)?|always|do not|don['’]t|cannot|can['’]t|may not|"
     r"not allowed|prohibited|forbidden|required|avoid)(?![\w'])",
     re.IGNORECASE,
 )
@@ -203,7 +203,7 @@ def is_rule(text: str, heading: str | None = None) -> bool:
     if _RULE_WORDS.search(text or ""):
         return True
     for part in (heading or "").split(" > "):
-        low = " ".join(part.strip().lower().split())
+        low = " ".join(part.strip().lower().replace("’", "'").split())
         if any(low == word or low.startswith(word + " ") for word in _RULE_HEADINGS):
             return True
     return False
