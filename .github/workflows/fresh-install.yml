@@ -1,0 +1,95 @@
+name: Fresh install
+
+# Every day, install Verilore the way a new user does, with the newest version
+# of every dependency, and run the first commands. CI cannot see a dependency
+# break Verilore on a day nobody pushes; this can. When one does, the job goes
+# red, an issue says what broke, and if a cap on that dependency fixes it, a
+# pull request with the tested cap is opened. Nothing is merged by itself.
+#
+# Needs one repository setting: Settings -> Actions -> General -> Workflow
+# permissions -> "Allow GitHub Actions to create and approve pull requests".
+# CI waits on that pull request until someone presses "Approve workflows to run".
+#
+# GitHub switches a schedule off after 60 days without activity in the
+# repository. The Actions tab has the button that turns it back on.
+
+on:
+  schedule:
+    - cron: "47 2 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/fresh-install.yml
+      - scripts/ci/fresh_install.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fresh-install-${{ github.ref }}
+
+jobs:
+  # Runs packages that may be hours old, so its token can only read.
+  check:
+    name: Install and run like a new user
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: pgvector/pgvector:pg15
+        env:
+          POSTGRES_DB: verilore
+          POSTGRES_USER: verilore
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U verilore -d verilore"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql://verilore:secret@localhost:5432/verilore
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install uv
+        run: python -m pip install --quiet uv
+      - name: Install, run, and find what broke
+        run: python scripts/ci/fresh_install.py --out report.json
+      - name: Keep what was found
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fresh-install-report
+          path: report.json
+          if-no-files-found: error
+
+  # Installs nothing. A pull request's own run stops at the job above.
+  report:
+    name: Open the issue and the pull request
+    needs: check
+    if: always() && needs.check.result != 'cancelled' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-install-report
+          path: ${{ runner.temp }}
+      - name: Report it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 scripts/ci/fresh_install.py --publish "$RUNNER_TEMP/report.json"
