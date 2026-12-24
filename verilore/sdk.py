@@ -521,7 +521,9 @@ class MemoryClient:
                 from verilore.api.services.memory_public import execute
 
                 try:
-                    return asyncio.run(execute(operation, request))
+                    answer = asyncio.run(execute(operation, request))
+                    self._client.answered_here = True
+                    return answer
                 except MemoryClientError:
                     raise
                 except Exception as exc:  # noqa: BLE001 - re-raised, or translated
@@ -1514,6 +1516,9 @@ class Verilore:
         # a second copy of the model. It exists for the caller who pays per call --
         # a script, or the CLI -- so it is opt-in here rather than assumed.
         self.use_runtime = bool(runtime)
+        #: Whether this process has answered a read itself, so the next one would gain
+        #: from a runtime (`verilore.cli`).
+        self.answered_here = False
         self.memory = MemoryClient(self)
         self._create_if_missing = create_if_missing
         # Resolved for every local client, named or not. A local client runs in
