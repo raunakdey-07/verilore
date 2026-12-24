@@ -295,7 +295,7 @@ def extract_sections_with_paths(text: str) -> list[tuple[str, str]]:
 #: extractor reads out of it has no quotable evidence: the archive needs the
 #: whole statement in one piece, and a statement that straddles a boundary has
 #: none.
-_LIST_ITEM = re.compile(r"^(?:[-*+]\s+|\d{1,3}[.)]\s+)")
+_LIST_ITEM = re.compile(r"^[ \t]*(?:[-*+]\s+|\d{1,3}[.)]\s+)")
 
 #: A `Key: Value` line. The extractor reads it as a statement of its own, and
 #: the chunker treats it as a boundary for the same reason.
@@ -473,6 +473,9 @@ def chunk_with_heading_paths(
     claim's own wording is in the chunk, which the archive requires before it
     will archive a claim at all.
 
+    A nested list item, and an item with struck-out words, get the same treatment:
+    the line stays as written, and how it is read goes in below it.
+
     A table too long for one chunk is split by row, and every chunk carries the
     header, because a row that lost the header above it does not say which
     column it belongs to.
@@ -480,15 +483,25 @@ def chunk_with_heading_paths(
 
     chunks: list[dict[str, Any]] = []
 
+    from verilore.api.services.markdown_claims import list_readings
+
     for heading_path, content in sections:
         if not content.strip() and not heading_path:
             continue
 
+        # Read before the section is cut up: a table between two items ends a list, and a
+        # nested item can land in another chunk than the item it is read with.
+        readings = list_readings(content)
         for kind, payload in _split_tables(content):
             if kind == "table":
                 chunks.extend(_table_chunks(heading_path, payload, max_chars))
-            else:
-                chunks.extend(_chunk_text(heading_path, payload, max_chars))
+                continue
+            for chunk in _chunk_text(heading_path, payload, max_chars):
+                beside = dict.fromkeys(read for raw, read in readings if raw in chunk["text"])
+                if beside:
+                    chunk["text"] = "\n".join([chunk["text"], "", *beside])
+                    chunk["token_count"] = estimate_tokens(chunk["text"])
+                chunks.append(chunk)
 
     return chunks
 
