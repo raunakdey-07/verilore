@@ -19,10 +19,63 @@ import yaml
 
 from verilore.cli.memory import app as memory_app
 
-#: The five product commands, in the order a newcomer meets them.
-help = "Verilore: memory that remembers what changed, what was true when, and why to believe it."
+help = "Verilore: give a model the version in force, and check what it wrote."
 
-app = typer.Typer(name="verilore", help=help)
+#: Every command under the job it is for, in the order `verilore --help` prints them.
+#: A command left out of here is not shown: `tests/test_help_is_grouped.py`.
+COMMANDS = {
+    "Everyday": (
+        "init",
+        "ingest-repo",
+        "review",
+        "approve",
+        "reject",
+        "brief",
+        "check",
+        "recall",
+        "remember",
+    ),
+    "History and proof": ("history", "explain", "receipt", "verify", "revalidate", "memory"),
+    "Administration": (
+        "doctor",
+        "corpora",
+        "corpus",
+        "ingest",
+        "search",
+        "reindex",
+        "runtime",
+        "serve",
+        "credential",
+        "secret",
+        "posture",
+        "feedback",
+        "feedback-summary",
+        "eval",
+    ),
+}
+_PANEL = {name: panel for panel, names in COMMANDS.items() for name in names}
+
+#: Commands that ask a model on a running server to write, or list its documents. That
+#: is not what Verilore is for; 0.13 removes them. What to use instead of each.
+REMOVED_NEXT = {
+    "ask": 'verilore recall "<question>"',
+    "summarize": "verilore brief --path-prefix <file>",
+    "interview": "your own model, with the text of verilore brief",
+    "related": 'verilore search "<words>"',
+    "timeline": 'verilore history "<subject>"',
+}
+
+
+class _Grouped(typer.core.TyperGroup):
+    """Lists the commands as `COMMANDS` orders them, not as the file defines them."""
+
+    def list_commands(self, ctx):
+        order = list(_PANEL)
+        known = super().list_commands(ctx)
+        return sorted(known, key=lambda n: order.index(n) if n in _PANEL else len(order))
+
+
+app = typer.Typer(name="verilore", help=help, cls=_Grouped)
 app.add_typer(memory_app)
 
 # The local runtime. `verilore runtime status` for when a command feels slow, and
@@ -39,22 +92,24 @@ app.add_typer(runtime_app)
 #: that they typed something wrong rather than what to do next. The first run of
 #: a CLI is the one where that matters most, and it is the run with the least
 #: context: the person has a database, a model and a document directory to set
-#: up, and no idea which of the twenty commands is the first one. So the empty
+#: up, and no idea which of the thirty commands is the first one. So the empty
 #: invocation is where the first three commands go.
 WELCOME = """\
-Verilore: memory that remembers what changed, what was true when, and why to believe it.
+Verilore: give a model the version in force, and check what it wrote.
 
 Start here:
 
   1. verilore init
      Check that storage is ready -- it starts a local PostgreSQL if one is
-     installed and stopped -- and create your first corpus.
-  2. verilore remember "The production datastore is PostgreSQL."
-     Record a fact. It becomes memory with evidence, not a search index entry.
-  3. verilore recall "What is the production datastore?"
-     Ask a question. You get the answer, its source, and the time it was true.
+     installed and stopped.
+  2. verilore ingest-repo ./docs
+     Read a folder: Markdown, Word, PowerPoint and PDF. Every version is kept.
+  3. verilore brief --task "Reply to a customer who wants a refund"
+     The approved lines that task needs, for a model's prompt. Then
+     `verilore check reply.md` compares what it wrote with them.
 
-Already have Markdown?  verilore ingest-repo ./docs
+One question:           verilore recall "How long do refunds take?"
+No folder yet:          verilore remember "Refunds are open for 30 days."
 Every command:          verilore --help
 """
 
@@ -2342,7 +2397,12 @@ def search(
         raise typer.Exit(code=1)
 
 
-@app.command()
+def _leaving(name: str) -> None:
+    """Say, on stderr, that the next minor version does not have this command."""
+    typer.echo(f"`verilore {name}` goes away in 0.13. Use instead: {REMOVED_NEXT[name]}", err=True)
+
+
+@app.command(hidden=True)
 def ask(
     question: str = typer.Argument(..., help="Question to ask"),
     corpus: Optional[str] = typer.Option(
@@ -2355,6 +2415,7 @@ def ask(
     tags: Optional[str] = typer.Option(None, "--tags", help="Comma-separated tags to filter by"),
 ) -> None:
     """Optional LLM-backed answer generation; use `memory` for authoritative corpus memory."""
+    _leaving("ask")
     import httpx
 
     url = "http://localhost:8000/api/query/ask"
@@ -2384,7 +2445,7 @@ def ask(
         raise typer.Exit(code=1)
 
 
-@app.command()
+@app.command(hidden=True)
 def summarize(
     document_id: str = typer.Argument(..., help="Document ID to summarize"),
     corpus: Optional[str] = typer.Option(
@@ -2393,6 +2454,7 @@ def summarize(
     max_length: int = typer.Option(500, "--max-length", help="Max summary length"),
 ) -> None:
     """Summarize a specific document."""
+    _leaving("summarize")
     import httpx
 
     url = "http://localhost:8000/api/query/summarize"
@@ -2412,7 +2474,7 @@ def summarize(
         raise typer.Exit(code=1)
 
 
-@app.command()
+@app.command(hidden=True)
 def interview(
     document_id: str = typer.Argument(..., help="Document ID to generate questions from"),
     corpus: Optional[str] = typer.Option(
@@ -2424,6 +2486,7 @@ def interview(
     ),
 ) -> None:
     """Generate interview questions from a document."""
+    _leaving("interview")
     import httpx
 
     url = "http://localhost:8000/api/query/interview"
@@ -2450,7 +2513,7 @@ def interview(
         raise typer.Exit(code=1)
 
 
-@app.command()
+@app.command(hidden=True)
 def related(
     document_id: str = typer.Argument(..., help="Document ID to find related docs for"),
     corpus: Optional[str] = typer.Option(
@@ -2459,6 +2522,7 @@ def related(
     k: int = typer.Option(5, "--k", "-k", help="Number of related documents"),
 ) -> None:
     """Find documents related to a given document."""
+    _leaving("related")
     import httpx
 
     url = "http://localhost:8000/api/query/related"
@@ -2476,7 +2540,7 @@ def related(
         raise typer.Exit(code=1)
 
 
-@app.command()
+@app.command(hidden=True)
 def timeline(
     corpus: Optional[str] = typer.Option(
         None, "--corpus", help="Corpus name (required when multiple corpora exist)"
@@ -2489,6 +2553,7 @@ def timeline(
     limit: int = typer.Option(50, "--limit", "-l", help="Number of documents"),
 ) -> None:
     """Show chronological document timeline."""
+    _leaving("timeline")
     import httpx
 
     url = "http://localhost:8000/api/query/timeline"
@@ -3478,6 +3543,14 @@ def _serve_corpus_list() -> list[str]:
         return asyncio.run(read())
     except Exception:  # noqa: BLE001 - the list is informational only
         return []
+
+
+for _command in app.registered_commands:
+    _command.rich_help_panel = _PANEL.get(
+        _command.name or _command.callback.__name__.replace("_", "-")
+    )
+for _group in app.registered_groups:
+    _group.rich_help_panel = _PANEL.get(_group.typer_instance.info.name)
 
 
 if __name__ == "__main__":
