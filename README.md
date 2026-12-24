@@ -53,8 +53,9 @@ the exact words, with their position for a UI to underline. `review` lists what
 waits for a person: the proposal and the notes.
 
 How does it know? From the documents: a `status:` line at the top (`approved`,
-`draft`, `superseded`), or a person's `verilore approve` and `reject`. Beside
-documents that declare one, a file with no status waits for a person.
+`draft`, `superseded`), a newer file that says it `supersedes:` an older one or
+`amends:` some of its lines, or a person's `verilore approve` and `reject`. Beside
+documents that declare a status, a file with none waits for a person.
 
 ### Where it fits
 

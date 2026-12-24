@@ -183,14 +183,15 @@ def render_recall(
                 claims = getattr(conflict, "claims", []) or []
                 lines.append(f"  {getattr(conflict, 'key', 'unknown')}:")
                 for claim in claims:
-                    lines.append(
-                        f"    - {_short(claim.claim)}  ({getattr(claim, 'path', 'unknown')})"
-                    )
+                    where = getattr(claim, "path", "unknown")
+                    short = str(getattr(claim, "id", ""))[:12]
+                    lines.append(f"    - {_short(claim.claim)}  ({where}, {short})")
             lines.append(
-                "\nNo answer is given while sources disagree. Resolve it by "
-                "re-ingesting the newer document as a new version of the same "
-                "path, or by using `verilore remember` with the same --key. "
-                "See docs/authoring.md."
+                "\nNo answer is given while sources disagree. To settle it:\n"
+                "  one replaced the other:  write `supersedes: <the old file>` in the newer one,\n"
+                "                           or `amends:` if only some lines changed, and sync\n"
+                "  one is wrong:            verilore reject --claim <id>\n"
+                "  each is right somewhere: ask with --path-prefix <folder>"
             )
             return "\n".join(lines)
         lines.append("No memory matched that question.")

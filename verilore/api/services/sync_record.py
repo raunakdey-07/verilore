@@ -47,6 +47,13 @@ def settings(unmarked: str | None) -> str:
     )
 
 
+def beside(setting: str, replaced: dict, references: Any) -> str:
+    """`setting`, with what the folder's other files add to one file's answer."""
+    if not replaced and not any(references or ()):
+        return setting
+    return setting + json.dumps([replaced, references], sort_keys=True)
+
+
 def digest(content: str, setting: str) -> str:
     return hashlib.sha256(f"{setting}\n{content}".encode("utf-8", "surrogatepass")).hexdigest()
 

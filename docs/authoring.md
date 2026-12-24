@@ -296,8 +296,9 @@ document lands with the claims it does state, and the ingest reports
 `supersession_unresolved` naming the reference. This is the normal state of a
 repository partway through a migration, so refusing the whole document over it
 would throw away the readable part over an edge that cannot be drawn yet. An
-*ambiguous* reference — two documents the name could mean — is refused instead,
-because retiring either on a coin flip would put a live fact into history.
+*ambiguous* reference — two documents the name could mean — is reported the same way
+and replaces neither, because retiring one on a coin flip would put a live fact into
+history.
 
 ## When a line stops being true
 
@@ -485,57 +486,70 @@ history, which is worse than one that does not land.
 
 ### Letting the document say it itself
 
-A numbered decision record already knows what it replaced. Say so, and
-`ingest-repo` links the two documents without anybody looking up an id:
+A document that replaces another one can say so, and `ingest-repo` does the rest. There
+are two statements:
+
+| write in the newer document | what stops being served |
+|---|---|
+| `supersedes: 0001-use-postgres15.md` | the whole of the older document |
+| `amends: protocol.md` | only the lines the newer one restates |
 
 ```markdown
 ---
-title: "ADR 0002: Use PostgreSQL 16 for the primary datastore"
-supersedes: 0001-use-postgres15.md
+status: approved
+amends: protocol.md
 ---
 
-# ADR 0002: Use PostgreSQL 16 for the primary datastore
+# Amendment 2
 
-## Decision
-
-- The primary datastore is PostgreSQL 16 with three replicas.
+- Samples are stored for 60 hours.
 ```
 
-`supersedes:` in frontmatter, or a `Supersedes:` line in the body, and a
-`superseded-by:` line for the forward direction. The reference is read **exactly as
-written**: it is a document path, or a claim key, and nothing is inferred from it.
-`Supersedes: 0002` does not mean "whatever file has 0002 in the name" — resolving
-that would retire whichever decision happened to sort first.
+If `protocol.md` says "Samples are stored for 48 hours" and "The dose is 5 mg", the 48
+is replaced and the dose still holds. The sync names each line it replaced:
 
-The path may be abbreviated to the part that identifies it, so
-`0001-use-postgres15.md` and `examples/adr/0001-use-postgres15.md` both name one
-document. Two documents matching the reference is an error, not a coin flip.
+```
+  amendment-2.md amends protocol.md: 1 line replaced, the rest still holds.
+    no longer: Samples are stored for 48 hours.
+```
 
-`Superseded-by: none` is how most ADR templates say "not yet replaced", and `none`,
-`n/a`, `tbd` and `-` are read that way rather than as filenames.
+**When a line is replaced.** An amendment's line replaces the one line of the older
+document it restates: the same subject with another number, the same `Field:` with
+another value, or at least half of the same words. A line that could mean two of them
+replaces neither, and `verilore review` lists the pair. A line that restates nothing is
+added. So write the new rule in the old one's words, and read what the sync prints.
 
-The directive has to start the line, after any indentation and an optional `-`,
-`*` or `+` list marker, and may be bold. A mention in running prose is not a
-declaration — including one inside backticks, which is how this paragraph would
-otherwise read as four supersessions of files that do not exist. In frontmatter
-there is no anchoring to get wrong; the key is the key.
+**When it takes effect.** At once, or on the newer document's `valid_from:` if it has
+one. Until that day the old text answers, and a question about an earlier day still gets
+it. A document that is a draft, proposed or rejected replaces nothing until that
+changes. One with a `valid_until:` replaces nothing either: both are served.
 
-`ingest-repo` orders the files by their declarations rather than by name, so
-`ad-002.md` is read after `adr/0001.md` even though it sorts first. You do not have
-to rename anything to suit the sort.
+**It is worked out again on every sync**, from the files in the folder. Editing the older
+file does not bring a replaced line back. Removing the newer file does. A single file
+ingested on its own (`verilore ingest`, the API) keeps what the last sync found; one that
+supersedes a document retires the lines it restates and warns `supersession_partial` if
+others are left.
 
-A declaration line is not a claim. `Supersedes: adr-001.md` says something about
-the document, so recall will not hand it back as a decision.
+**Where to write it.** In the frontmatter, as one name or a list; on a line of its own
+(`Supersedes: 0001-use-postgres15.md`); or the way decision records do, under `## Status`:
+`Supersedes` or `Amends` and a Markdown link to the older record, as adr-tools writes it,
+or `Accepted, supersedes ADR-0001`. The older document may say it instead, with
+`superseded_by:` or `amended_by:`. A Word or PDF file says it in its
+[sidecar](#word-powerpoint-and-pdf-files).
 
-Pairing: a target claim is retired by the new claim with the same key. Failing
-that, if the same number of claims remain on both sides, they pair in order —
-which is what "this record replaces that one" means for a document that was edited
-rather than rewritten. If the counts do not agree and no keys match, the write is
-refused and the error names the ids to pass `--supersedes`, because pairing
-unequal lists by guesswork moves live facts into history on a coin flip.
+**What the name may be.** A path, or the end of one that only one file has. A decision's
+number (`ADR-0001`, `0001`) names the one file beside this document that starts with it.
+A claim key, for `supersedes:`. A name that fits two files, or none, replaces nothing,
+and the sync says `supersession_unresolved` with the name. `none`, `n/a`, `tbd` and `-`
+are read as "not replaced".
 
-An explicit `--supersedes` or `--topic-key` outranks the declaration: a caller who
-named a claim is not overruled by a line in the file.
+The line has to start with the word, after any indentation and an optional `-`, `*` or
+`+`, and may be bold. A mention in running prose is not a declaration, and neither is one
+inside backticks, which is how this paragraph would otherwise read. A declaration is not a
+claim either: recall will not hand it back as a decision.
+
+`ingest-repo` reads the files in the order the declarations need, so nothing has to be
+renamed. An explicit `--supersedes` or `--topic-key` outranks a declaration.
 
 **Where two documents disagree and neither is retired**, recall reports the
 disagreement rather than picking one:

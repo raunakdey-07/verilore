@@ -19,7 +19,7 @@ from verilore.api.services.db import session_scope, sync_session_scope
 from verilore.api.services.embedder import Embedder
 from verilore.api.services.ingest_paths import require_permitted
 from verilore.api.services.retrieval_mode import lexical_requested
-from verilore.api.services import markdown_claims, sync_record
+from verilore.api.services import markdown_claims, replacements, sync_record
 from verilore.api.services.parser import (
     chunk_with_heading_paths,
     extract_sections_with_paths,
@@ -67,31 +67,6 @@ def _sync_error(path: str, exc: Exception) -> str:
     """Return a bounded, non-sensitive sync failure description."""
     reason = getattr(exc, "reason", None) or type(exc).__name__
     return f"{path}: {reason}"
-
-
-def _reference_targets(rels: list[str], reference: str) -> str | None:
-    """The file a path-shaped supersession reference names, or None if it names none.
-
-    The matching rules are `_targets_for_reference`'s: exact first, then a unique
-    path suffix, because an author writes the shortest thing that identifies a
-    document. `0001-use-pg15.md` and `examples/adr/0001-use-pg15.md` are one
-    document, and two files called `0001.md` in different directories are an
-    ambiguous reference rather than a match.
-
-    A claim key is not a path, so it cannot be resolved from filenames here. The
-    document holding a claim is not knowable before the documents are read, which
-    is why ordering covers references and leaves keys to the per-document path.
-    """
-    from verilore.api.services.markdown_claims import looks_like_path
-
-    if not looks_like_path(reference):
-        return None
-    needle = reference.replace("\\", "/").casefold().lstrip("./")
-    for rel in rels:
-        if rel.casefold() == needle:
-            return rel
-    suffixed = [rel for rel in rels if rel.casefold().endswith(f"/{needle}")]
-    return suffixed[0] if len(suffixed) == 1 else None
 
 
 #: What `sync` reads by default: Markdown, and the formats a brand kit arrives
@@ -246,50 +221,28 @@ def _source_text(path: Path, rel_path: str, root: Path | None = None) -> str:
     return f"---\n{front}---\n\n{body}\n"
 
 
-def _supersession_order(repo_path: Path, md_files: list[Path]) -> list[str]:
-    """Order `md_files` so every referenced document is ingested before the one naming it.
-
-    Returns relative paths in a new order, every input included exactly once.
+def _reference_order(rels: list[str], references: dict[str, tuple[list[str], list[str]]]):
+    """`rels` with every document after the ones it says it replaces, each exactly once.
 
     Sorting alone gets this wrong often enough to matter. A superseder sorts ahead
     of its target whenever the shorter name sorts first, because `-` is below `r`,
     so `ad-002.md` precedes `adr/0001.md`. Ingesting the superseder first leaves
-    its reference pointing at a document the archive has not seen, and the
-    supersession silently does not happen -- or, before the archive learned to
-    report that, aborts the whole sync.
+    its reference pointing at a document the archive has not seen, and history cannot
+    say what replaced what.
 
     That is an accident of `strcmp`, not a mistake by the author, so the archive
-    fixes the order rather than asking anyone to rename a file to suit it. Both
-    directions are ordered the same way: a document that *names* another is
-    ingested after the one it names, because a reference resolves against what is
-    already there.
+    fixes the order rather than asking anyone to rename a file to suit it.
 
     A cycle -- A supersedes B while B supersedes A -- leaves both in their sorted
-    positions rather than dropping either. The per-document path then reports each
-    unresolved reference, which is the honest description of what happened.
+    positions rather than dropping either. The sync then names both files, which is
+    the honest description of what happened.
     """
-    rels = [str(md_file.relative_to(repo_path)) for md_file in md_files]
-    by_rel = {str(md_file.relative_to(repo_path)): md_file for md_file in md_files}
-
     # referenced -> referencing, so a Kahn pass emits the referenced document first.
     successors: dict[str, set[str]] = {rel: set() for rel in rels}
     indegree: dict[str, int] = {rel: 0 for rel in rels}
     for rel in rels:
-        try:
-            if by_rel[rel].suffix.lower() in _MARKDOWN:
-                metadata, body = parse_markdown(by_rel[rel].read_text(encoding="utf-8"))
-            else:
-                # A converted file declares through its sidecar; its body is not
-                # read twice for a reference it cannot hold.
-                metadata, body = _sidecar_metadata(by_rel[rel], repo_path), ""
-        except (OSError, UnicodeDecodeError, ValueError):
-            # Unreadable here and unreadable below; the loop records the failure
-            # for this path, and a file with no visible body declares nothing.
-            continue
-        supersedes, superseded_by = markdown_claims.supersession_references(metadata, body)
-        for reference in (*supersedes, *superseded_by):
-            target = _reference_targets(rels, reference)
-            if target is None or target == rel or rel in successors[target]:
+        for target in [name for kind in references.get(rel, ()) for name in kind]:
+            if target not in successors or target == rel or rel in successors[target]:
                 continue
             successors[target].add(rel)
             indegree[rel] += 1
@@ -307,6 +260,25 @@ def _supersession_order(repo_path: Path, md_files: list[Path]) -> list[str]:
     # Whatever a cycle left behind, in the order it came in.
     ordered.extend(sorted(set(rels) - set(ordered)))
     return ordered
+
+
+def _lines_in_force(metadata: dict, body: str, path: str) -> list[str]:
+    """The lines a document would archive, without the ones it holds back itself."""
+    claims = metadata.get("claims")
+    if not isinstance(claims, list):
+        chunks = chunk_with_heading_paths(extract_sections_with_paths(body))
+        records = [{**chunk, "order_index": i} for i, chunk in enumerate(chunks)]
+        derived = markdown_claims.claims_for(
+            {k: v for k, v in metadata.items() if k != "claims"}, body, records, path=path
+        )
+        claims = derived[0]["claims"] if derived else []
+    return [
+        str(claim["claim"])
+        for claim in claims
+        if isinstance(claim, dict)
+        and claim.get("claim")
+        and claim.get("info_state") not in markdown_claims.UNSEARCHABLE_STATES
+    ]
 
 
 #: The ingest stored a document without a vector because the model could not load.
@@ -537,13 +509,17 @@ class IngestionService:
         topic_key: str | None = None,
         embed_chunks: bool | None = None,
         unmarked: str | None = None,
+        replaced: dict | None = None,
+        references: tuple[list[str], list[str]] | None = None,
     ) -> dict:
         """Shared ingestion pipeline for one parsed document.
 
         The caller owns the session lifetime. Returns a result dict with
         ``success``, ``message``, and (on success) ``document_id``/``chunk_count``.
         ``unmarked`` is the state of a document that declares none, from a
-        folder sync (`markdown_claims.unmarked_state`).
+        folder sync (`markdown_claims.unmarked_state`); ``replaced`` and
+        ``references`` are what the sync found this document replaces, and is
+        replaced by (see `replacements`).
         """
         from verilore.api.services import memory
 
@@ -573,10 +549,18 @@ class IngestionService:
                     topic_key=topic_key,
                     embed_chunks=embed_chunks,
                     unmarked=unmarked,
+                    replaced=replaced,
+                    references=references,
                 )
             else:
                 result = await self._ingest_live_content(
-                    db, content, path, corpus_id, owner_principal_id, unmarked=unmarked
+                    db,
+                    content,
+                    path,
+                    corpus_id,
+                    owner_principal_id,
+                    unmarked=unmarked,
+                    replaced=replaced,
                 )
         logging.getLogger(__name__).info(
             "document_ingested",
@@ -598,6 +582,7 @@ class IngestionService:
         owner_principal_id: str | None = None,
         *,
         unmarked: str | None = None,
+        replaced: dict | None = None,
     ) -> dict:
         # Warnings are collected here, not only on the memory path. This is the
         # path `ingest-repo` takes, and it was the one that reported an
@@ -610,6 +595,7 @@ class IngestionService:
         )
         metadata = markdown_claims.with_stated_status(metadata, body)
         metadata = markdown_claims.with_unmarked_state(metadata, unmarked, body)
+        metadata = markdown_claims.with_replaced(metadata, replaced)
         searchable = markdown_claims.is_searchable(metadata)
         # The body hash alone would not move when only the frontmatter status
         # changes, so an unsearchable document hashes differently: publishing a
@@ -771,8 +757,16 @@ class IngestionService:
         topic_key: str | None = None,
         embed_chunks: bool | None = None,
         unmarked: str | None = None,
+        replaced: dict | None = None,
+        references: tuple[list[str], list[str]] | None = None,
     ) -> dict:
-        """One caller-owned transaction for the archive and live-index projection."""
+        """One caller-owned transaction for the archive and live-index projection.
+
+        `replaced` and `references` come from a folder sync, which has read every
+        file: what the others replace in this one (`{}` for nothing), and the documents
+        this one supersedes and amends. One file on its own keeps what the last sync
+        found, and says for itself what it replaces.
+        """
         from verilore.api.services import memory
 
         await memory.lock_corpus(db, corpus_id)
@@ -782,6 +776,10 @@ class IngestionService:
         # Stored with the version, so the fingerprint moves when it does.
         metadata = markdown_claims.with_stated_status(metadata, body)
         metadata = markdown_claims.with_unmarked_state(metadata, unmarked, body)
+        alone = replaced is None
+        if alone:
+            replaced = await replacements.recorded(db, corpus_id, path)
+        metadata = markdown_claims.with_replaced(metadata, replaced)
         for warning in frontmatter_warnings:
             # A document whose frontmatter was not usable is a *different*
             # document from the one the author wrote, and the difference decides
@@ -798,9 +796,11 @@ class IngestionService:
         # line. Read even when the document carries an authored `claims:` block,
         # because declaring a supersession is a statement about the document, not a
         # claim for the archive to extract.
-        declared_supersedes, _superseded_by = markdown_claims.supersession_references(
-            metadata, body
-        )
+        if references is None:
+            links = markdown_claims.document_links(metadata, body)
+            references = (links.supersedes, links.amends)
+        if not replacements.takes_effect_at_once(metadata):
+            references = ([], [])
         # Validate before embedding or any live mutation. No inferred claims.
         # The third element is the authored claims, and until now it was
         # discarded -- so nothing downstream could say how much memory a document
@@ -816,6 +816,7 @@ class IngestionService:
             )
             # And its validity window, for claims that do not set their own.
             authored = _with_document_validity(authored, metadata, path)
+            authored = markdown_claims.apply_replaced(authored, metadata)
             for state_warning in state_warnings:
                 code, _, value = state_warning.partition(":")
                 frontmatter_warnings.append(FrontmatterWarning(code, path=path, field=value))
@@ -865,6 +866,7 @@ class IngestionService:
                 # window of every line in it: a campaign brief that ends on
                 # 5 November stops being served on the 6th.
                 derived["claims"] = _with_document_validity(derived["claims"], metadata, path)
+                derived["claims"] = markdown_claims.apply_replaced(derived["claims"], metadata)
                 for _warning in _warnings:
                     # `unknown_status:<value>`: report it like any other
                     # frontmatter warning, code first, the value in `field`.
@@ -954,7 +956,8 @@ class IngestionService:
             owner_principal_id,
             supersedes_claim_id=supersedes_claim_id,
             topic_key=topic_key,
-            supersedes_refs=declared_supersedes,
+            supersedes_refs=references[0],
+            amends_refs=references[1],
         )
         await update_manifest(
             db, path, content_hash(content), doc_id, count, corpus_id, commit=False
@@ -982,6 +985,12 @@ class IngestionService:
                     "line": None,
                     "field": unresolved.reference,
                 }
+            )
+        for reference in (version.get("supersession_partial") or []) if alone else []:
+            # A sync withholds the whole of a superseded document. One file on its own
+            # reaches the lines it restates, and the rest is still served.
+            report.append(
+                {"code": "supersession_partial", "path": path, "line": None, "field": reference}
             )
         return {
             "success": True,
@@ -1230,9 +1239,9 @@ class IngestionService:
         # Every file is read once, before any is ingested: whether a document
         # that declares no status is approved depends on the others (see
         # `markdown_claims.unmarked_state`).
-        order = _supersession_order(repo_path, md_files)
+        rels = [str(md_file.relative_to(repo_path)) for md_file in md_files]
         texts: dict[str, str | Exception] = {}
-        for rel_path in order:
+        for rel_path in rels:
             try:
                 texts[rel_path] = _source_text(repo_path / rel_path, rel_path, repo_path)
             except Exception as exc:  # reported by the loop below, per document
@@ -1252,6 +1261,16 @@ class IngestionService:
             for rel, metadata in declared.items()
             if unmarked and markdown_claims.is_unmarked(metadata, parsed[rel][1])
         )
+        # So does what one document replaces in another (see `replacements`).
+        plan = replacements.plan(
+            {
+                rel: markdown_claims.with_unmarked_state(metadata, unmarked, parsed[rel][1])
+                for rel, metadata in declared.items()
+            },
+            {rel: markdown_claims.document_links(*parts) for rel, parts in parsed.items()},
+            lambda rel: _lines_in_force(*parsed[rel], rel),
+        )
+        order = _reference_order(rels, plan.references)
         async with sync_session_scope() as db:
             # The rule is worked out again on every sync, so it can let a held
             # draft go: archive or move the last file that says `status:
@@ -1278,7 +1297,11 @@ class IngestionService:
                     content = texts[rel_path]
                     if isinstance(content, Exception):
                         raise content
-                    content_digest = sync_record.digest(content, setting)
+                    replaced = plan.marks.get(rel_path, {})
+                    references = plan.references.get(rel_path)
+                    content_digest = sync_record.digest(
+                        content, sync_record.beside(setting, replaced, references)
+                    )
                     last_digest, last_report = (recorded or {}).get(rel_path, (None, None))
                     state = "changed"
                     if last_digest == content_digest:
@@ -1294,6 +1317,8 @@ class IngestionService:
                             corpus_id,
                             embed_chunks=embed_chunks,
                             unmarked=unmarked,
+                            replaced=replaced,
+                            references=references,
                         )
                         if result.get("event") == "UNCHANGED" and result.get("version_id"):
                             to_record.append(sync_record.entry(rel_path, content_digest, result))
@@ -1301,7 +1326,12 @@ class IngestionService:
                     for warning in result.get("warnings", []):
                         warnings.append({**warning, "path": rel_path})
                         if len(errors) < MAX_SYNC_ERRORS:
-                            errors.append(f"{rel_path}: {warning['code']}")
+                            named = (
+                                f" ({warning['field']} is not one document here)"
+                                if warning["code"] == "supersession_unresolved"
+                                else ""
+                            )
+                            errors.append(f"{rel_path}: {warning['code']}{named}")
 
                     if not result["success"]:
                         failed += 1
@@ -1418,6 +1448,12 @@ class IngestionService:
                     "`status: approved` now"
                 )
 
+        for one in plan.found:
+            if one.problem:
+                warnings.append({"code": one.problem, "path": one.by, "line": None})
+                if len(errors) < MAX_SYNC_ERRORS:
+                    errors.append(f"{one.by}: {replacements.explain(one)}")
+
         await self._refresh_planner_statistics(corpus_id, added + changed + deleted)
 
         duration_ms = int((time.perf_counter() - start) * 1000)
@@ -1447,6 +1483,8 @@ class IngestionService:
             "promoted": promoted,
             # Withheld because their own text says `Status: Superseded`, or rejected.
             "withdrawn": withdrawn,
+            # What documents of the folder say they replace in others.
+            "replaced": [one.as_dict() for one in plan.found if not one.problem],
             "document_results": documents,
             "warnings": warnings,
             "chunk_count": total_chunks,

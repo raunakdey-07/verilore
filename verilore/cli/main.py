@@ -2363,6 +2363,23 @@ def ingest_repo(
             "approved` at the top to serve one.",
             err=True,
         )
+    replaced = list(getattr(summary, "replaced", []) or [])
+    for one in replaced[:5]:
+        when = f" from {str(one['since'])[:10]}" if one.get("since") else ""
+        if one["kind"] == "supersedes":
+            typer.echo(f"  {one['by']} replaces {one['of']}{when}.", err=True)
+        else:
+            lines = one.get("lines") or []
+            came = (
+                f"{len(lines)} line{'' if len(lines) == 1 else 's'} replaced, the rest still holds."
+                if lines
+                else "it restates no line there, so every line of both is served."
+            )
+            typer.echo(f"  {one['by']} amends {one['of']}{when}: {came}", err=True)
+            for line in lines[:3]:
+                typer.echo(f"    no longer: {line}", err=True)
+    if len(replaced) > 5:
+        typer.echo(f"  and {len(replaced) - 5} more replacements.", err=True)
     if warned:
         typer.echo(
             "  Every document was ingested; the lines above are warnings."

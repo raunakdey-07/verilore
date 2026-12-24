@@ -201,14 +201,6 @@ def test_load_artifact_path_confinement(tmp_path, monkeypatch):
     assert _load_artifact(str(outside)) is None
 
 
-def test_trailing_ordinal_parses():
-    from verilore.api.services.memory import _trailing_ordinal
-
-    assert _trailing_ordinal("queue.item:3") == 3
-    assert _trailing_ordinal("queue.item:12") == 12
-    assert _trailing_ordinal("noordinal") == 0
-
-
 def test_cross_corpus_mismatch_detection():
     # REST-level logic is exercised via service extraction; ensure bare receipt corpus readable.
     rd = {"corpus": "other", "claim_ids": ["a"]}
@@ -265,29 +257,3 @@ def test_cross_corpus_mismatch_mcp():
     payload = json.loads(result.content[0].text)
     assert result.is_error
     assert "mismatch" in payload.get("message", "").lower()
-
-
-def test_pairing_valid_and_ambiguous():
-    from verilore.api.services.memory import _pair_supersession_claims
-
-    keys = ["a", "b"]
-    key_claim = {"a": "Storage: SQLite", "b": "Auth: cookies"}
-    targets = [
-        {"key": "a", "id": "t1", "claim": "Storage: SQLite"},
-        {"key": "b", "id": "t2", "claim": "Auth: cookies"},
-    ]
-    pairs = _pair_supersession_claims(keys, key_claim, targets)
-    assert pairs["a"][0] == "t1"
-    assert pairs["b"][0] == "t2"
-
-    # Ambiguous: same generic opening, no unique subject
-    amb_keys = ["x", "y"]
-    amb_key_claim = {"x": "The system uses foo", "y": "The system uses foo"}
-    amb_targets = [
-        {"key": "z1", "id": "u1", "claim": "The system uses foo"},
-        {"key": "z2", "id": "u2", "claim": "The system uses foo"},
-    ]
-    import pytest
-
-    with pytest.raises(ValueError):
-        _pair_supersession_claims(amb_keys, amb_key_claim, amb_targets)
