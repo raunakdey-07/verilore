@@ -71,7 +71,14 @@ def remote(monkeypatch):
     from fastapi.testclient import TestClient
 
     client = TestClient(app)
-    post = Mock(side_effect=client.post)
+
+    def answer(url, *, timeout, **request):
+        # The client under test always sets one; the mock keeps it for the tests to
+        # read. Starlette's own test client takes none, since nothing is on a network.
+        assert timeout
+        return client.post(url, **request)
+
+    post = Mock(side_effect=answer)
     monkeypatch.setattr(httpx, "post", post)
     yield post
     client.close()

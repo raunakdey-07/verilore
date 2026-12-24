@@ -32,7 +32,7 @@ def test_a_held_note_is_approved_from_the_command_line(tmp_path, monkeypatch):
 
     done = runner.invoke(cli.app, ["approve", "--corpus", name, "--path", "spring.md", "--json"])
     assert done.exit_code == 0, done.output
-    assert [line["path"] for line in json.loads(done.output)["settled"]] == ["spring.md"]
+    assert [line["path"] for line in json.loads(done.stdout)["settled"]] == ["spring.md"]
     served = {c.claim for c in corpus.memory.current().current_memories}
     assert "The spring launch is on 14 March." in served
 

@@ -42,13 +42,12 @@ from __future__ import annotations
 
 import ast
 import os
-import subprocess
-import sys
 import tomllib
 import zipfile
 from pathlib import Path
 
 import pytest
+from clean_build import build_wheel
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGED_DIRS = ("api", "cli")
@@ -112,19 +111,10 @@ def test_the_declared_modules_all_exist():
     reason="set VERILORE_TEST_BUILD_WHEEL=1 to build and inspect a wheel",
 )
 def test_a_built_wheel_contains_every_declared_module(tmp_path):
-    result = subprocess.run(
-        [sys.executable, "-m", "build", "--wheel", "-o", str(tmp_path)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, f"wheel build failed:\n{result.stderr[-3000:]}"
-
-    wheels = list(tmp_path.glob("*.whl"))
-    assert len(wheels) == 1, f"expected one wheel, got {wheels}"
+    wheel = build_wheel(tmp_path)
 
     declared, _ = _declared()
-    with zipfile.ZipFile(wheels[0]) as archive:
+    with zipfile.ZipFile(wheel) as archive:
         shipped = {
             name.split("/")[-1][: -len(".py")]
             for name in archive.namelist()
@@ -144,18 +134,9 @@ def test_top_level_declaration_is_only_verilore():
 
 def test_wheel_ships_only_the_verilore_namespace(tmp_path):
     """The built wheel's only top-level name is verilore."""
-    result = subprocess.run(
-        [sys.executable, "-m", "build", "--wheel", "-o", str(tmp_path)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, f"wheel build failed:\n{result.stderr[-3000:]}"
+    wheel = build_wheel(tmp_path)
 
-    wheels = list(tmp_path.glob("*.whl"))
-    assert len(wheels) == 1, f"expected one wheel, got {wheels}"
-
-    with zipfile.ZipFile(wheels[0]) as archive:
+    with zipfile.ZipFile(wheel) as archive:
         top_level = {
             name.split("/")[0]
             for name in archive.namelist()

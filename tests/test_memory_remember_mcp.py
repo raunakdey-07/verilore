@@ -19,6 +19,7 @@ import json
 import os
 
 import pytest
+from tenant_harness import connect_the_sdk_as_runtime
 from test_tenant_isolation import ALPHA_CORPORA
 from test_tenant_isolation import world as _shared_world_fixture
 
@@ -316,9 +317,7 @@ def test_a_read_only_credential_cannot_remember(world, monkeypatch, loop):
     import verilore.mcp_server as mcp_server
 
     monkeypatch.setenv("VERILORE_MCP_CREDENTIAL", world.credentials["alpha-reviewer"]["secret"])
-    monkeypatch.setattr(
-        "verilore.api.services.db.AsyncSessionLocal", world.db_module.AsyncSessionLocal
-    )
+    connect_the_sdk_as_runtime(monkeypatch)
 
     refused, detail = _refused(
         loop,
@@ -332,9 +331,7 @@ def test_a_read_only_credential_cannot_remember(world, monkeypatch, loop):
 def test_no_credential_is_refused_in_required_mode(world, monkeypatch, loop):
     monkeypatch.setenv("VERILORE_AUTH_MODE", "required")
     monkeypatch.delenv("VERILORE_MCP_CREDENTIAL", raising=False)
-    monkeypatch.setattr(
-        "verilore.api.services.db.AsyncSessionLocal", world.db_module.AsyncSessionLocal
-    )
+    connect_the_sdk_as_runtime(monkeypatch)
 
     refused, detail = _refused(
         loop, statement="Written with no credential at all.", corpus=ALPHA_CORPORA["brand"]

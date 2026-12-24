@@ -93,11 +93,17 @@ def test_this_users_own_runtime_is_accepted(tmp_path):
     path = tmp_path / "r.sock"
 
     async def scenario():
-        server = await asyncio.start_unix_server(lambda r, w: w.close(), path=str(path))
-        try:
-            _reader, writer = await asyncio.open_unix_connection(str(path))
-            ok = runtime._peer_is_this_user(writer)
+        async def hang_up(_reader, writer):
             writer.close()
+            await writer.wait_closed()
+
+        server = await asyncio.start_unix_server(hang_up, path=str(path))
+        try:
+            reader, writer = await asyncio.open_unix_connection(str(path))
+            ok = runtime._peer_is_this_user(writer)
+            await reader.read()  # until the server's side has closed too
+            writer.close()
+            await writer.wait_closed()
             return ok
         finally:
             server.close()

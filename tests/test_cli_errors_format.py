@@ -182,7 +182,7 @@ def test_doctor_reports_fail_with_fix_and_skips_dependents(monkeypatch):
 
     result = CliRunner().invoke(cli_main.app, ["doctor", "--json"], env={"VERILORE_RUNTIME": "0"})
     assert result.exit_code == 1, result.output
-    payload = json.loads(result.output)
+    payload = json.loads(result.stdout)
     assert isinstance(payload, list) and len(payload) == len(checks)
 
 

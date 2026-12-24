@@ -258,7 +258,7 @@ def test_the_cli_reads_a_file_or_stdin_and_exits_one_on_a_finding(monkeypatch, t
     assert 'The draft uses "premium"' in bad.output
     good = runner.invoke(cli.app, ["check", "-", "--json"], input="Spring starts 14 March.")
     assert good.exit_code == 0, good.output
-    assert json.loads(good.output)["ok"] is True
+    assert json.loads(good.stdout)["ok"] is True
 
 
 def test_the_cli_refuses_a_draft_it_should_not_read(monkeypatch, tmp_path):

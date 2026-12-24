@@ -202,9 +202,22 @@ def test_lexical_mode_is_faster_because_of_that(corpus, record_property):
     asserted exactly, and machine-independently, by
     `test_lexical_mode_does_not_import_the_model_stack` above. This test only
     checks that the saving is real and not measurement noise.
+
+    Other test workers share the machine, and they can only make a run slower. So the
+    fastest run of each mode is compared, over up to three tries. One try each gave
+    1.63x and 2.12x on the first two parallel runs; one process never left 1.76x to
+    2.05x.
     """
-    _, semantic = _child(["recall", ANSWERABLE, "--corpus", corpus], lexical=False)
-    _, lexical = _child(["recall", ANSWERABLE, "--corpus", corpus], lexical=True)
+
+    def fastest(known, lexical):
+        _, run = _child(["recall", ANSWERABLE, "--corpus", corpus], lexical=lexical)
+        return run if known is None or run["elapsed"] < known["elapsed"] else known
+
+    semantic = lexical = None
+    for _ in range(3):
+        semantic, lexical = fastest(semantic, False), fastest(lexical, True)
+        if lexical["elapsed"] < semantic["elapsed"] * 0.75:
+            break
     # Always printed, not only on failure. A bound that gates a claim is worth
     # seeing while it holds; pytest captures stdout unless -s, so CI runs this
     # file separately with -s to put the numbers in the log.

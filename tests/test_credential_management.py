@@ -137,50 +137,23 @@ def run_sdk(action):
     Two constraints force this rather than a plain call. The SDK refuses to run
     inside a running event loop, by design, so an async test cannot call it
     directly. And the tenant fixture has already swapped `AsyncSessionLocal` for
-    an engine bound to *this* test's loop, so reusing it from the loop the SDK
+    a pooled engine on *this* test's loop, so reusing it from the loops the SDK
     creates would fail on the connection pool rather than on anything under test.
 
     So the SDK is given what it would have in a real application: a thread with no
-    loop of its own, and the process's own session factory rather than the
-    fixture's. The `principal_scope` context manager is a `ContextVar`, entered and
-    left inside that thread, which is exactly how the SDK uses it in production --
-    per operation, never inherited across a thread boundary.
+    loop of its own, and an engine that keeps no connection between calls. The
+    `principal_scope` context manager is a `ContextVar`, entered and left inside
+    that thread, which is exactly how the SDK uses it in production -- per
+    operation, never inherited across a thread boundary.
     """
-    import asyncio
     import concurrent.futures
 
-    from verilore.api.services import db as db_module
-    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
-    from tenant_harness import apply_as_runtime, runtime_url
-
-    fixture_factory = db_module.AsyncSessionLocal
-    fixture_engine = db_module.async_engine
+    from tenant_harness import connect_the_sdk_as_runtime
 
     def in_thread():
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        # A fresh engine for this thread only. Built on the least-privileged role,
-        # so the SDK reaches the database the same way a deployment would, and
-        # never from a pool whose connections belong to the test's own loop.
-        #
-        # Both names are redirected, not just the session factory: `Verilore._run`
-        # disposes `async_engine` after every call, because asyncpg binds a
-        # connection to the loop that opened it. Leaving it pointed at the
-        # fixture's engine would dispose the wrong pool and leave this one holding
-        # a connection from a loop that no longer exists.
-        engine = apply_as_runtime(runtime_url())
-        db_module.async_engine = engine
-        db_module.AsyncSessionLocal = async_sessionmaker(
-            engine, class_=AsyncSession, expire_on_commit=False
-        )
-        try:
+        with pytest.MonkeyPatch.context() as patch:
+            connect_the_sdk_as_runtime(patch)
             return action()
-        finally:
-            db_module.AsyncSessionLocal = fixture_factory
-            db_module.async_engine = fixture_engine
-            loop.run_until_complete(engine.dispose())
-            asyncio.set_event_loop(None)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
         return pool.submit(in_thread).result()

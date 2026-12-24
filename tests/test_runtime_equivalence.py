@@ -196,6 +196,7 @@ def live_runtime(tmp_path_factory):
     from verilore.api import runtime as runtime_module
 
     state = tmp_path_factory.mktemp("m016-state")
+    before = os.environ.get("VERILORE_STATE_DIR")
     os.environ["VERILORE_STATE_DIR"] = str(state)
     runtime_module._ensure_token()
 
@@ -228,7 +229,14 @@ def live_runtime(tmp_path_factory):
             process.wait(timeout=15)
         except subprocess.TimeoutExpired:  # pragma: no cover - only on a hang
             process.kill()
-        os.environ.pop("VERILORE_STATE_DIR", None)
+            process.wait(timeout=15)
+        process.stdout.close()
+        # The folder conftest gave this session, not none: with none, every later
+        # test on this worker would use the developer's own background process.
+        if before is None:
+            os.environ.pop("VERILORE_STATE_DIR", None)
+        else:
+            os.environ["VERILORE_STATE_DIR"] = before
 
 
 @pytest.fixture(scope="module")

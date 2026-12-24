@@ -125,30 +125,15 @@ def test_log_json_config_loads_and_writes_one_json_line_with_the_request_id(caps
     from verilore.cli.main import build_serve_config
     from verilore.errors import RequestId
 
+    # conftest puts the loggers back after every test, so nothing is saved here.
     config = build_serve_config(host="127.0.0.1", port=8000, log_json=True)
-    names = ("uvicorn", "uvicorn.error", "uvicorn.access", "verilore")
-    saved = {
-        name: (
-            logging.getLogger(name).handlers[:],
-            logging.getLogger(name).propagate,
-            logging.getLogger(name).level,
-        )
-        for name in names
-    }
+    logging.config.dictConfig(config.log_config)
+    RequestId.set("rid-under-test")
     try:
-        logging.config.dictConfig(config.log_config)
-        RequestId.set("rid-under-test")
-        try:
-            logging.getLogger("uvicorn.error").error("the failure under test")
-        finally:
-            RequestId.clear()
-        lines = [line for line in capsys.readouterr().err.splitlines() if line.strip()]
+        logging.getLogger("uvicorn.error").error("the failure under test")
     finally:
-        for name, (handlers, propagate, level) in saved.items():
-            logger = logging.getLogger(name)
-            logger.handlers[:] = handlers
-            logger.propagate = propagate
-            logger.setLevel(level)
+        RequestId.clear()
+    lines = [line for line in capsys.readouterr().err.splitlines() if line.strip()]
 
     payload = json.loads(lines[-1])
     assert payload["level"] == "ERROR", payload
