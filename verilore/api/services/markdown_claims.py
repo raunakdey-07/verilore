@@ -1127,7 +1127,8 @@ def _most_restrictive(*states: str) -> str:
 
 #: Whole frontmatter values, lowercased, that place a document in a state.
 #: Only `status`, `state` and `tags` are consulted; `title` and every other key
-#: are silent, and body text never sets state.
+#: are silent, and of the body only a `Status` that withdraws the document counts
+#: (`stated_state`).
 _FRONTMATTER_STATE_VALUES = {
     "approved": {"approved", "accepted", "final", "published", "live", "current", "active"},
     "draft": {
@@ -1193,8 +1194,103 @@ def default_state() -> str:
 DEFAULT_STATUS_KEY = "default_status"
 
 
+#: The state a document's own text gives it, stored with the version like
+#: `default_status`: "superseded" for a decision record whose Status section says
+#: "Superseded by ADR 4". Only when its frontmatter says nothing.
+STATED_STATUS_KEY = "stated_status"
+#: `Status: Deprecated`, `**Status:** Deprecated`, `- Status: Deprecated`.
+_STATUS_LINE = re.compile(
+    r"^\s*(?:[-*+]\s+)?(?:\*\*|__)?status(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(?P<value>\S.*)$",
+    re.IGNORECASE,
+)
+#: What withdraws a document, at the start of a status. adr-tools writes "Superceded".
+#: "Superseded in part" and "Deprecated for new projects" still hold for something.
+_WITHDRAWN = re.compile(
+    r"^(?:(?:accepted|approved|decided)\b[\s,;:.\u2013\u2014-]*(?:but\s+|now\s+|then\s+)?)?"
+    r"(?:\d{4}-\d\d-\d\d[\s:,-]*)?"
+    r"(?P<word>super[sc]eded|deprecated|obsolete|archived|rejected|replaced(?=\s+by\b))"
+    r"(?:$|[.,:;!()\u2013\u2014]|\s+(?:by|on|as\s+of|since|with|see|\d|\(|\[|-|\u2013|\u2014)|-)",
+    re.IGNORECASE,
+)
+
+
+def _withdrawn(value: str) -> str | None:
+    """The state a status written in a document's text gives it, if it withdraws it."""
+    value = re.sub(r"~~.*?~~", " ", value)
+    value = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", value).strip()
+    if value[:1] in ("[", "{", "<") or "|" in value or " / " in value:
+        # A template's list of choices: "[proposed, rejected, deprecated]".
+        return None
+    match = _WITHDRAWN.match(value.lstrip("*_`>- \u274c\u26d4\U0001f6ab"))
+    if not match:
+        return None
+    return "rejected" if match.group("word").lower() == "rejected" else "superseded"
+
+
+def stated_state(body: str) -> str | None:
+    """`superseded` or `rejected` when a document's own Status says so, else None.
+
+    Decision records put their status in the text, and it was read as one more
+    line, so the decision a team had replaced was served as current. Only a
+    deliberate place counts: a `Status:` line above the first section, or the lines
+    of a `Status` section. "This was superseded in 2024" in a sentence is prose, and
+    a file with several `Status` sections holds several decisions, so it has none.
+    """
+    sections: list[list[str]] = []
+    opening: list[str] = []
+    headings = 0
+    inside = False
+    for _number, line, kind in _scan(_HTML_COMMENT.sub("", body or "")):
+        if kind == "heading":
+            level, title = _HEADING.match(line).groups()
+            headings += 1
+            title = title.strip("*_ ")
+            inside = len(level) <= 2 and title.lower().rstrip(":") == "status"
+            if inside:
+                sections.append([])
+            elif len(level) <= 2 and _STATUS_LINE.match(title):
+                sections.append([title])
+            if headings == 1 and len(level) == 1 and not inside:
+                continue
+            headings = max(headings, 2)
+        elif kind == "prose" and line.strip():
+            if inside:
+                sections[-1].append(line)
+            elif headings < 2:
+                opening.append(line)
+    if len(sections) > 1:
+        return None
+    for line in opening:
+        match = _STATUS_LINE.match(line)
+        if match:
+            return _withdrawn(match.group("value"))
+    for line in sections[0] if sections else ():
+        match = _STATUS_LINE.match(line)
+        state = _withdrawn(match.group("value") if match else line)
+        if state:
+            return state
+    return None
+
+
+def with_stated_status(metadata: dict, body: str | None, stated: str | None = None) -> dict:
+    """`metadata` with `stated_status` when the document's text withdraws it.
+
+    Frontmatter wins: a document with a `status:` of its own keeps it. `stated`
+    gives the state instead of reading `body`, for a version already archived.
+    """
+    metadata = {k: v for k, v in (metadata or {}).items() if k != STATED_STATUS_KEY}
+    if any(str(metadata.get(key) or "").strip() for key in ("status", "state")):
+        return metadata
+    if declared_states(metadata):
+        return metadata
+    state = stated if body is None else stated_state(body)
+    if state in UNSEARCHABLE_STATES:
+        metadata[STATED_STATUS_KEY] = state
+    return metadata
+
+
 def declared_states(metadata: dict) -> list[str]:
-    """The states a document's own `status`, `state`, `draft` and tags declare, in order."""
+    """The states a document's `status`, `state`, `draft`, tags and own text declare, in order."""
     metadata = metadata or {}
     declared: list[str] = ["draft"] if metadata.get("draft") is True else []
     for key in ("status", "state"):
@@ -1212,6 +1308,8 @@ def declared_states(metadata: dict) -> list[str]:
             state = _state_for_value(str(tag).strip().lower())
             if state is not None:
                 declared.append(state)
+    if metadata.get(STATED_STATUS_KEY) in _STATE_RANK:
+        declared.append(metadata[STATED_STATUS_KEY])
     return declared
 
 
@@ -1276,7 +1374,8 @@ def document_state(metadata: dict) -> tuple[str, list[str]]:
 
     Only `status`, `state`, `tags` and `draft: true` count; `title` and every
     other key are silent. An unknown `status`/`state` value warns `unknown_status:<value>` and
-    counts as no status. Body text never sets state. A document with no status
+    counts as no status. Body text never sets state, but for a `Status` line or
+    section that withdraws the document (see `stated_state`). A document with no status
     is the `default_status` a folder sync gave it (see `unmarked_state`), else
     `default_state()`: approved, or a draft when `VERILORE_DEFAULT_STATE=draft`.
     """
@@ -1306,6 +1405,9 @@ def document_state(metadata: dict) -> tuple[str, list[str]]:
             state = _state_for_value(low)
             if state is not None:
                 candidates.append(state)
+
+    if metadata.get(STATED_STATUS_KEY) in _STATE_RANK:
+        candidates.append(metadata[STATED_STATUS_KEY])
 
     if not candidates:
         given = str(metadata.get(DEFAULT_STATUS_KEY) or "").strip().lower()
@@ -1400,9 +1502,10 @@ def assign_states(claims: list[dict], metadata: dict) -> list[str]:
 def detect_info_state(metadata: dict, body: str = "") -> str:
     """Classify the authority state of a document/section. Defaults to 'approved'.
 
-    Body text never sets state: only frontmatter `status`/`state`/`tags` do.
+    Frontmatter `status`/`state`/`tags` set it, or a `Status` in the body that
+    withdraws the document.
     """
-    return document_state(metadata)[0]
+    return document_state(with_stated_status(metadata, body))[0]
 
 
 #: The two validity fields, in a document's frontmatter or on one claim.

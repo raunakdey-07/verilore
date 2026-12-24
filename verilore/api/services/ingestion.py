@@ -344,6 +344,15 @@ async def _stored_metadata(db, corpus_id: str) -> dict[str, dict]:
 
 def _unmarked_warnings(path: str, own: dict, others: dict[str, dict], *, held: bool) -> list[dict]:
     """Where one file ingested alone is not held the way a folder sync holds it."""
+    if markdown_claims.STATED_STATUS_KEY in own:
+        return [
+            {
+                "code": "withheld_by_its_text",
+                "path": path,
+                "line": None,
+                "field": own[markdown_claims.STATED_STATUS_KEY],
+            }
+        ]
     if os.getenv(markdown_claims.DEFAULT_STATE_ENV, "").strip():
         return []
     approved = [p for p, m in others.items() if "approved" in markdown_claims.declared_states(m)]
@@ -597,6 +606,7 @@ class IngestionService:
         # The parser already produced the warning, with a line and a reason code;
         # it was simply never asked for them.
         metadata, body, frontmatter_warnings = parse_markdown(content, collect_warnings=True)
+        metadata = markdown_claims.with_stated_status(metadata, body)
         metadata = markdown_claims.with_unmarked_state(metadata, unmarked)
         searchable = markdown_claims.is_searchable(metadata)
         # The body hash alone would not move when only the frontmatter status
@@ -768,6 +778,7 @@ class IngestionService:
             content, path=path, collect_warnings=True
         )
         # Stored with the version, so the fingerprint moves when it does.
+        metadata = markdown_claims.with_stated_status(metadata, body)
         metadata = markdown_claims.with_unmarked_state(metadata, unmarked)
         for warning in frontmatter_warnings:
             # A document whose frontmatter was not usable is a *different*
@@ -1085,7 +1096,7 @@ class IngestionService:
                 async with db.begin():
                     stored = await _stored_metadata(db, corpus_id)
                 others = {p: m for p, m in stored.items() if p != path}
-                own = parse_markdown(content)[0]
+                own = markdown_claims.with_stated_status(*parse_markdown(content)[:2])
                 if unmarked_rule == "hold":
                     unmarked = markdown_claims.unmarked_state([*others.values(), own])
             result = await self._ingest_content(
@@ -1218,8 +1229,13 @@ class IngestionService:
             except Exception as exc:  # reported by the loop below, per document
                 texts[rel_path] = exc
         declared = {
-            rel: parse_markdown(value)[0] for rel, value in texts.items() if isinstance(value, str)
+            rel: markdown_claims.with_stated_status(*parse_markdown(value)[:2])
+            for rel, value in texts.items()
+            if isinstance(value, str)
         }
+        withdrawn = sorted(
+            rel for rel, m in declared.items() if markdown_claims.STATED_STATUS_KEY in m
+        )
         unmarked = markdown_claims.unmarked_state(declared.values())
         unmarked_paths = sorted(
             rel
@@ -1419,6 +1435,8 @@ class IngestionService:
             "unmarked": unmarked_paths,
             # Held as drafts by the last sync, served as approved by this one.
             "promoted": promoted,
+            # Withheld because their own text says `Status: Superseded`, or rejected.
+            "withdrawn": withdrawn,
             "document_results": documents,
             "warnings": warnings,
             "chunk_count": total_chunks,

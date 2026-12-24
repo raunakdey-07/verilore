@@ -103,6 +103,9 @@ class SyncSummary:
     #: Documents the last sync held as drafts and this one serves as approved:
     #: no document in the folder declares `status: approved` any more.
     promoted: list[str] = field(default_factory=list)
+    #: Documents withheld because their own text says `Status: Superseded`, or
+    #: rejected. `status: approved` in the frontmatter serves one anyway.
+    withdrawn: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -1692,6 +1695,7 @@ class Verilore:
             ],
             unmarked=list(result.get("unmarked", [])),
             promoted=list(result.get("promoted", [])),
+            withdrawn=list(result.get("withdrawn", [])),
         )
 
     def remember(
