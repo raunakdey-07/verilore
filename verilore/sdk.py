@@ -1590,12 +1590,13 @@ class Verilore:
 
     @staticmethod
     def _run(coro):
-        """Run a coroutine on a fresh event loop with a disposed pool after.
+        """Run a coroutine on an event loop of its own.
 
-        asyncpg connections bind to their creating loop, so each SDK call
-        gets its own loop and the shared engine is disposed afterwards.
-        The engine uses the default queue pool; disposal warnings from
-        cross-loop close are suppressed as they are benign here.
+        An asyncpg connection belongs to the loop that opened it. The engine keeps
+        none between sessions (`NullPool`, see `services/db.py`), so a call leaves
+        nothing behind for the next loop and there is nothing to close here.
+        Disposing the engine would reach only connections somebody else opened, and
+        close them from the wrong loop.
         """
         try:
             _require_sync()
@@ -1603,11 +1604,6 @@ class Verilore:
             coro.close()
             raise
 
-        import logging
-
-        from verilore.api.services.db import async_engine
-
-        logging.getLogger("sqlalchemy.pool.impl.AsyncAdaptedQueuePool").setLevel(logging.CRITICAL)
         try:
             return asyncio.run(coro)
         except Exception as exc:  # noqa: BLE001 - re-raised unless the database is down
@@ -1615,11 +1611,6 @@ class Verilore:
             if unavailable is None:
                 raise
             raise unavailable from exc
-        finally:
-            try:
-                asyncio.run(async_engine.dispose())
-            except (RuntimeError, OSError):
-                pass
 
     async def _ensure_corpus(self):
         """The coroutine, and nothing else.

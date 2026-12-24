@@ -118,7 +118,10 @@ def _global_options(
     if not debug:
         import logging
 
-        logging.getLogger("verilore.api.services.ingestion").addHandler(logging.NullHandler())
+        # Once: an application, or a test, may run many commands in one process.
+        ingestion = logging.getLogger("verilore.api.services.ingestion")
+        if not any(isinstance(handler, logging.NullHandler) for handler in ingestion.handlers):
+            ingestion.addHandler(logging.NullHandler())
     # No subcommand means the person is looking for the first one, not making a
     # mistake. `ctx.invoked_subcommand` is set before this callback runs, so it
     # is None exactly when nothing was named.
@@ -241,8 +244,6 @@ def _run(call, *args, **kwargs):
     import contextvars
     import threading
 
-    from verilore.api.services.db import async_engine
-
     outcome: list = []
 
     def worker():
@@ -250,15 +251,6 @@ def _run(call, *args, **kwargs):
             outcome.append(call(*args, **kwargs))
         except BaseException as exc:  # noqa: BLE001 - re-raised on the caller's loop
             outcome.append(exc)
-        finally:
-            # asyncpg connections bind to the loop that opened them, and the engine
-            # is a module-level singleton shared with the caller's loop. Disposing
-            # it here closes the worker's connections rather than leaving them for
-            # a loop that will never run again.
-            try:
-                asyncio.run(async_engine.dispose())
-            except (RuntimeError, OSError):
-                pass
 
     # A thread starts with an empty `contextvars` context, so the worker's call
     # saw no caller at all -- which for `principal_scope` means the default local
