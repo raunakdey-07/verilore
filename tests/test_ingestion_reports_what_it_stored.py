@@ -117,10 +117,13 @@ def test_claims_that_are_not_a_list_is_reported():
     assert [w.code for w in warnings] == [FrontmatterWarning.CLAIMS_NOT_A_LIST]
 
 
-def test_a_missing_title_is_reported():
-    """`title` is the one required field, so its absence is worth a line."""
+def test_a_document_with_no_title_is_called_what_its_file_is():
+    """Obsidian and most hand-written notes name a document only by its file."""
     untitled = "---\nsummary: something\n---\n\nbody\n"
-    _m, _b, warnings = parse_markdown(untitled, path="u.md", collect_warnings=True)
+    metadata, _b, warnings = parse_markdown(untitled, path="hr/leave.md", collect_warnings=True)
+    assert (metadata["title"], warnings) == ("leave", [])
+    # Text that came with no path has nothing to be called.
+    _m, _b, warnings = parse_markdown(untitled, collect_warnings=True)
     assert [w.code for w in warnings] == [FrontmatterWarning.MISSING_TITLE]
 
 

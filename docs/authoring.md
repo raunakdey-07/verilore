@@ -249,6 +249,13 @@ do not hold a document back; put `status: draft` in the frontmatter.
 definitions, horizontal rules, block quotes, and a document's own `# title`. A
 code block holds example commands, which are not decisions.
 
+**Frontmatter from another tool is fine.** Hugo's times, Jekyll's tags on one line,
+Obsidian's notes with no title and fields Verilore does not know are read as they are;
+a document with no title is called what its first heading says, or its file. A field that
+only describes a document and cannot be read is named in the sync's report and left
+out. When it is `status:` or `state:` that cannot be read, or the block is not YAML, the
+document could be a draft, so none of its lines is served.
+
 **Identity follows the item, not its position.** A claim's key is
 `md:<heading path>:<ordinal>`. On a document's first ingest the ordinal counts the
 extracted claims under that heading path. On every later ingest the new claims are
