@@ -315,7 +315,55 @@ def _subjects(entries: list[dict[str, Any]]) -> dict[str, set[str]]:
                 word.lower() in capitalized for word in section.split()
             ):
                 names.setdefault(section.lower(), _terms(section))
+    if names:
+        names.update(_entries_beside(entries, names))
     return names
+
+
+def _entries_beside(
+    entries: list[dict[str, Any]], names: dict[str, set[str]]
+) -> dict[str, set[str]]:
+    """Sections beside a subject that are entries of the same list.
+
+    "Perks" and "Max" are two plans, and only "Max" happens to be named inside a
+    sentence. So Perks' "Includes one bag of coffee" printed without its name, beside
+    Max's lines. A section counts when it has the same parent as a subject and a line
+    that follows one of the subject's: the same field ("Price: ..."), or most of the
+    same words. "Voice" beside "Instagram" has neither, and stays a topic.
+    """
+    under: dict[tuple[str, ...], dict[str, list[str]]] = {}
+    for entry in entries:
+        parts = [part.strip() for part in (entry["heading"] or "").split(" > ") if part.strip()]
+        if len(parts) > 1 and _NAME.match(parts[-1]):
+            under.setdefault(tuple(parts[:-1]), {}).setdefault(parts[-1], []).append(
+                entry["sentence"]
+            )
+    found: dict[str, set[str]] = {}
+    for sections in under.values():
+        known = [line for name, lines in sections.items() if name.lower() in names for line in lines]
+        if not known:
+            continue
+        for name, lines in sections.items():
+            if name.lower() not in names and any(
+                _alike(line, other) for line in lines[:40] for other in known[:200]
+            ):
+                found[name.lower()] = _terms(name)
+    return found
+
+
+def _alike(left: str, right: str) -> bool:
+    """Whether two lines say the same kind of thing about two things."""
+    if is_rule(left) or is_rule(right):
+        return False
+    field, other = _FIELD.match(left), _FIELD.match(right)
+    if field and other:
+        return field.group(0).lower() == other.group(0).lower()
+    # "One bag" and "two bags": the numbers differ, and so do the plurals.
+    mine, theirs = (
+        {word.rstrip("s") for word in _terms(line) if not word.isdigit()} for line in (left, right)
+    )
+    shared = mine & theirs
+    return len(shared) >= 3 and len(shared) * 2 >= len(mine | theirs)
 
 
 def _about(entry: dict[str, Any], subjects: dict[str, set[str]]) -> set[str]:
