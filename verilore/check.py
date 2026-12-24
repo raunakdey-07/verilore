@@ -675,7 +675,10 @@ _SCALES.update(dict.fromkeys(("billion", "billions", "bn", "b"), 1_000_000_000))
 _WEIGHT_UNIT = r"kg|kilograms?|kilos?|mg|milligrams?|g|grams?|lbs?"
 _VOLUME_UNIT = r"ml|millilitres?|milliliters?|l|litres?|liters?"
 #: "5 business days" is its own unit: it is longer than 5 days.
-_DURATION_UNIT = r"(?:business|working)[ -]days?|milliseconds?|msecs?|ms|seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?"
+_DURATION_UNIT = (
+    r"(?:business|working)[ -]days?|milliseconds?|msecs?|ms|seconds?|secs?|minutes?|mins?"
+    r"|hours?|hrs?|days?|weeks?|months?|years?"
+)
 #: "100 B" and "100 Mb" are left out: one also means billion, the other bits.
 _SIZE_UNIT = r"bytes?|(?-i:[kKMGT]i?B)|(?-i:[mgt]b)|kilobytes?|megabytes?|gigabytes?|terabytes?"
 #: Milligrams in a unit of weight, and millilitres in one of volume, so 1 kg is 1000 g.
@@ -2030,13 +2033,11 @@ _LABELS = frozenset(
 )
 _IRREGULAR = frozenset("children men people women".split())
 #: Ends in "s" and is not a plural, or is a unit with a kind of its own.
-_NOT_COUNTED = frozenset(
-    """is was has does this its as us plus versus minus always perhaps
+_NOT_COUNTED = frozenset("""is was has does this its as us plus versus minus always perhaps
     hours days weeks months years minutes seconds
     adds allows applies becomes begins causes comes contains costs covers describes does
     explains fails follows gets gives goes has includes makes means needs requires says
-    shows takes uses""".split()
-)
+    shows takes uses""".split())
 _COUNT = re.compile(
     r"(?<![\w.,/#$€£₹:-])(?P<n>\d{1,3}(?:,\d{2,3})+|\d+)\+?\s+"
     r"(?P<first>[a-z][a-z-]*[a-z])(?:\s+(?P<second>[a-z][a-z-]*[a-z]))?"
@@ -2181,7 +2182,8 @@ def _count_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
                             fact.claim["claim"],
                             fact.claim["path"],
                             exact,
-                            f"The draft says {exact} where approved memory says {expected} (count).",
+                            f"The draft says {exact} where approved memory says {expected} "
+                            "(count).",
                             expected=expected,
                             near=statement,
                         )
