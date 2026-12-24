@@ -14,8 +14,13 @@ this does the part a machine can do exactly, and nothing more:
   percentage, a duration or a date ("The gift box costs Rs 1,499.") and a
   sentence of the draft about the same thing with a different value of the
   same kind ("Gift box, now Rs 999") is a finding.
+* **Counts that disagree.** "Retried 3 times" where an approved line about the
+  same thing says 8 times.
 * **Values past a limit.** "Do not promise delivery in under 48 hours" allows
   48 hours or more; a draft that says "delivered in 24 hours" is a finding.
+
+A number about something approved lines cover that none of these could settle is
+listed with the nearest approved line, so a clean result never hides it.
 
 Every finding names the claim it breaks, by id, with the quote from the draft,
 so a reviewer can see why and an app can link to the source. Tone, voice and
@@ -134,6 +139,10 @@ class Check:
     #: rule says which to follow instead ("When a channel is not listed here,
     #: follow the email rules"); empty otherwise.
     rules_from: str = ""
+    #: The numbers in the draft about something approved lines cover that were
+    #: neither found right nor wrong, each with the approved line nearest to it:
+    #: `{"quote", "statement", "start", "end", "claim_id", "claim", "path"}`.
+    not_compared: tuple[dict[str, Any], ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -149,6 +158,7 @@ class Check:
             "findings": [finding.as_dict() for finding in self.findings],
             "needs_review": list(self.untested),
             "rules_from": self.rules_from,
+            "not_compared": [dict(item) for item in self.not_compared],
         }
 
 
@@ -646,6 +656,8 @@ _MONTHS = (
 ).split()
 _MONTH = r"(?:" + "|".join(m[:3] + r"(?:" + m[3:] + r")?" for m in _MONTHS) + r")\.?"
 _AMOUNT = r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+#: Where an amount starts: not inside "13,8" or ".25", which are other amounts.
+_START = r"(?<![\d.])(?<!\d,)"
 #: Scale words after an amount of money: "Rs 1.5 lakh" is ₹1,50,000, "₹2 crore" is
 #: ₹2,00,00,000, and "$5M" is $5,000,000. Unread, "$5 billion" agreed with an
 #: approved "$5 million". A single letter counts only right after the number, so
@@ -660,6 +672,22 @@ _SCALES.update({"l": 100_000, "crore": 10_000_000, "crores": 10_000_000, "cr": 1
 _SCALES.update(dict.fromkeys(("thousand", "thousands", "k"), 1_000))
 _SCALES.update(dict.fromkeys(("million", "millions", "mn", "m"), 1_000_000))
 _SCALES.update(dict.fromkeys(("billion", "billions", "bn", "b"), 1_000_000_000))
+_WEIGHT_UNIT = r"kg|kilograms?|kilos?|mg|milligrams?|g|grams?|lbs?"
+_VOLUME_UNIT = r"ml|millilitres?|milliliters?|l|litres?|liters?"
+#: "5 business days" is its own unit: it is longer than 5 days.
+_DURATION_UNIT = (
+    r"(?:business|working)[ -]days?|milliseconds?|msecs?|ms|seconds?|secs?|minutes?|mins?"
+    r"|hours?|hrs?|days?|weeks?|months?|years?"
+)
+#: "100 B" and "100 Mb" are left out: one also means billion, the other bits.
+_SIZE_UNIT = r"bytes?|(?-i:[kKMGT]i?B)|(?-i:[mgt]b)|kilobytes?|megabytes?|gigabytes?|terabytes?"
+#: Milligrams in a unit of weight, and millilitres in one of volume, so 1 kg is 1000 g.
+_WEIGHTS_IN = {"mg": "1", "milligram": "1", "g": "1000", "gram": "1000"}
+_WEIGHTS_IN.update(dict.fromkeys(("kg", "kilogram", "kilo"), "1000000"))
+_WEIGHTS_IN.update(dict.fromkeys(("lb", "pound"), "453592.37"))
+_VOLUMES_IN = dict.fromkeys(("ml", "millilitre", "milliliter"), "1")
+_VOLUMES_IN.update(dict.fromkeys(("l", "litre", "liter"), "1000"))
+_SIZE_NAMES = {"b": "byte", "k": "kb", "m": "mb", "g": "gb", "t": "tb"}
 #: A value with the kind it is: the unit decides what it can be compared with.
 _VALUES = [
     (
@@ -683,25 +711,42 @@ _VALUES = [
         re.compile(
             rf"(?:(?:rs\.?|inr|₹|\$|usd|€|eur|£|gbp)\s?(?P<a1>{_AMOUNT})(?:\s?(?P<s1>{_SCALE}))?)"
             rf"|(?:(?P<a2>{_AMOUNT})\s?(?:(?P<s2>{_SCALE})\s?)?"
-            r"(?:rupees|dollars|euros|pounds|inr|usd|eur|gbp)\b)",
+            r"(?:rupees|dollars|euros|pounds|inr|usd|eur|gbp)\b)"
+            # "9 €", as much of Europe writes it. "5 €10" is not one.
+            rf"|(?:(?P<a3>{_AMOUNT})\s?[₹$€£](?!\s?[\d$]))",
             re.IGNORECASE,
         ),
     ),
-    ("percent", re.compile(rf"({_AMOUNT})\s?(?:%|percent\b|per cent\b)", re.IGNORECASE)),
+    ("percent", re.compile(rf"{_START}({_AMOUNT})\s?(?:%|percent\b|per cent\b)", re.IGNORECASE)),
     (
         "weight",
-        re.compile(rf"({_AMOUNT})\s?(?:kg|kilograms?|kilos?|g|grams?|lbs?|pounds)\b", re.I),
+        re.compile(rf"{_START}({_AMOUNT})\s?({_WEIGHT_UNIT}|pounds)\b", re.I),
     ),
     (
         "duration",
-        re.compile(rf"({_AMOUNT})\s?(?:hours?|hrs?|days?|weeks?|months?|years?)\b", re.I),
+        re.compile(rf"{_START}({_AMOUNT})\s?(?:{_DURATION_UNIT})\b", re.I),
     ),
     (
         "length",
-        re.compile(rf"({_AMOUNT})\s?(?:characters?|chars?|words?|ml|l|litres?|liters?)\b", re.I),
+        re.compile(rf"{_START}({_AMOUNT})\s?(?:characters?|chars?|words?)\b", re.I),
     ),
+    ("volume", re.compile(rf"{_START}({_AMOUNT})\s?({_VOLUME_UNIT})\b", re.I)),
+    ("size", re.compile(rf"{_START}({_AMOUNT})\s?(?:{_SIZE_UNIT})\b", re.I)),
 ]
 _UNIT_FAMILY = {
+    "ms": "millisecond",
+    "msec": "millisecond",
+    "msecs": "millisecond",
+    "millisecond": "millisecond",
+    "milliseconds": "millisecond",
+    "sec": "second",
+    "secs": "second",
+    "second": "second",
+    "seconds": "second",
+    "min": "minute",
+    "mins": "minute",
+    "minute": "minute",
+    "minutes": "minute",
     "hour": "hour",
     "hours": "hour",
     "hr": "hour",
@@ -736,15 +781,19 @@ def _values(sentence: str) -> tuple[tuple[str, str, str], ...]:
     Cached: every remembered line is read for its facts and again for what it is
     about, and the result is a tuple so no caller can change a shared one.
     """
+    if not any(char.isdigit() for char in sentence):
+        return ()
     found: list[tuple[str, str, str]] = []
     taken: list[tuple[int, int]] = []
-    for kind, pattern in _VALUES:
+    for name, pattern in _VALUES:
         for match in pattern.finditer(sentence):
             span = match.span()
             if any(span[0] < end and start < span[1] for start, end in taken):
                 continue
             taken.append(span)
             text = match.group(0).strip()
+            # Set again for every match: a duration's unit is part of its kind.
+            kind = name
             if kind == "date":
                 got = match.groupdict()
                 both = got["both"]
@@ -757,16 +806,31 @@ def _values(sentence: str) -> tuple[tuple[str, str, str], ...]:
             elif kind == "duration":
                 unit = re.search(r"[a-z]+$", text.lower())
                 family = _UNIT_FAMILY.get(unit.group(0) if unit else "", "")
+                if re.search(r"business|working", text, re.I):
+                    family = "business day"
                 kind = f"duration:{family}"
                 value = _norm_amount(match.group(1))
             elif kind == "money":
-                amount = match.group("a1") or match.group("a2")
+                amount = match.group("a1") or match.group("a2") or match.group("a3")
                 scale = (match.group("s1") or match.group("s2") or "").lower()
                 value = _norm_amount(amount)
                 if scale:
                     from decimal import Decimal
 
                     value = _norm_amount(format(Decimal(value) * _SCALES[scale], "f"))
+            elif kind in ("weight", "volume"):
+                from decimal import Decimal
+
+                units = _WEIGHTS_IN if kind == "weight" else _VOLUMES_IN
+                unit = match.group(2).lower()
+                each = units.get(unit) or units[unit.rstrip("s")]
+                value = _norm_amount(
+                    format(Decimal(_norm_amount(match.group(1))) * Decimal(each), "f")
+                )
+            elif kind == "size":
+                unit = re.search(r"[a-z]+$", text.lower()).group(0)
+                kind = f"size:{_SIZE_NAMES[unit[0]]}"
+                value = _norm_amount(match.group(1))
             else:
                 amount = next(group for group in match.groups() if group)
                 value = _norm_amount(amount)
@@ -832,15 +896,29 @@ _RANGES = [
     (
         "duration",
         _range_pattern(
-            rf"(?P<low>{_AMOUNT})\s?(?P<unit>hours?|hrs?|days?|weeks?|months?|years?)?",
-            rf"(?P<high>(?:{_AMOUNT})\s?(?:hours?|hrs?|days?|weeks?|months?|years?)\b)",
+            rf"(?P<low>{_AMOUNT})\s?(?P<unit>{_DURATION_UNIT})?",
+            rf"(?P<high>(?:{_AMOUNT})\s?(?:{_DURATION_UNIT})\b)",
         ),
     ),
     (
         "weight",
         _range_pattern(
-            rf"(?P<low>{_AMOUNT})\s?(?P<unit>kg|g|grams?|kilograms?|kilos?|lbs?)?",
-            rf"(?P<high>(?:{_AMOUNT})\s?(?:kg|kilograms?|kilos?|g|grams?|lbs?)\b)",
+            rf"(?P<low>{_AMOUNT})\s?(?P<unit>{_WEIGHT_UNIT})?",
+            rf"(?P<high>(?:{_AMOUNT})\s?(?:{_WEIGHT_UNIT})\b)",
+        ),
+    ),
+    (
+        "volume",
+        _range_pattern(
+            rf"(?P<low>{_AMOUNT})\s?(?P<unit>{_VOLUME_UNIT})?",
+            rf"(?P<high>(?:{_AMOUNT})\s?(?:{_VOLUME_UNIT})\b)",
+        ),
+    ),
+    (
+        "size",
+        _range_pattern(
+            rf"(?P<low>{_AMOUNT})\s?(?P<unit>{_SIZE_UNIT})?",
+            rf"(?P<high>(?:{_AMOUNT})\s?(?:{_SIZE_UNIT})\b)",
         ),
     ),
 ]
@@ -1405,8 +1483,7 @@ def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
                         fact.claim["claim"],
                         fact.claim["path"],
                         quote,
-                        f"The draft says {quote} where approved memory says {expected} "
-                        f"({label}).",
+                        f"The draft says {quote} where approved memory says {expected} ({label}).",
                         expected=expected,
                         near=statement,
                     )
@@ -1630,6 +1707,7 @@ _RULE_NEGATION = re.compile(
 _OPPOSITE = {"lt": "ge", "le": "gt", "gt": "le", "ge": "lt"}
 _BOUND_KINDS = ("money", "percent", "duration")
 _HOURS = {"hour": 1, "day": 24, "week": 168, "month": 720, "year": 8760}
+_HOURS.update({"minute": 1 / 60, "second": 1 / 3600, "millisecond": 1 / 3_600_000})
 #: Words a limit is phrased with, not what it is about.
 _BOUND_GLUE = frozenset(
     """do not never no don dont must should always promise say state claim mention
@@ -1936,6 +2014,326 @@ def _unsupported_findings(
             )
         findings.append(Finding("unsupported", "", "", "", exact, detail, near=statement))
     return findings
+
+
+# ------------------------------------------------------- counts, rates and versions
+
+#: The words a count follows: "about 60 adults". After a name ("Trail 2 costs") or
+#: a label ("step 2 covers") a number says which one, not how many.
+_BEFORE_COUNT = frozenset(
+    """a about all almost and are around at by each every exactly for from had has have in
+    includes including into is just least limit limited maximum minimum most nearly of on
+    only or our over plus than the their to total under up was were with within""".split()
+)
+_LABELS = frozenset(
+    """adr appendix article case chapter clause day example exhibit figure floor grade group
+    issue item kep level line lot no node number option page paragraph part phase plan pod
+    point pr question release rfc risk room round rule sample scenario section slide stage
+    step table task team test tier type unit v version volume week year zone""".split()
+)
+_IRREGULAR = frozenset("children men people women".split())
+#: Ends in "s" and is not a plural, or is a unit with a kind of its own.
+_NOT_COUNTED = frozenset("""is was has does this its as us plus versus minus always perhaps
+    hours days weeks months years minutes seconds
+    adds allows applies becomes begins causes comes contains costs covers describes does
+    explains fails follows gets gives goes has includes makes means needs requires says
+    shows takes uses""".split())
+_COUNT = re.compile(
+    r"(?<![\w.,/#$€£₹:-])(?P<n>\d{1,3}(?:,\d{2,3})+|\d+)\+?\s+"
+    r"(?P<first>[a-z][a-z-]*[a-z])(?:\s+(?P<second>[a-z][a-z-]*[a-z]))?"
+)
+_RATE_UNITS = {"s": "second", "sec": "second", "min": "minute", "h": "hour", "hr": "hour"}
+_RATE = re.compile(
+    rf"(?<![\w.,/$€£₹-])(?P<n>{_AMOUNT})\s?(?:[a-z]+\s+)?(?:[a-z]+\s*)?(?:\bper\s+|/\s?)"
+    r"(?P<unit>second|sec|s|minute|min|hour|hr|h|day|week|month|year)\b"
+)
+_VERSION = re.compile(r"\b(?P<name>[A-Z][A-Za-z+#]*)\s+v?(?P<n>\d+(?:\.\d+)*)(?![\w%,.-]*\w)")
+
+
+@lru_cache(maxsize=65536)
+def _tallies(text: str) -> tuple[tuple[str, str, str], ...]:
+    """Counts, rates and versions, as `_values` gives values: "60 adults", "100 per minute".
+
+    Kept apart from `_values`, whose text is cut out of what a line is about: "Trail
+    2" and "Trail 3" are two things, and a 2 read as a value would make them one.
+    """
+    if not any(char.isdigit() for char in text):
+        return ()
+    found: list[tuple[str, str, str]] = []
+    # Dates, prices and ranges are read elsewhere, and the 5 of "3-5 days" is no count.
+    taken = [text.find(exact) for _k, _v, exact in _values(text)]
+    taken_until = {at: at + len(v[2]) for at, v in zip(taken, _values(text))}
+
+    def free(at: int) -> bool:
+        return not any(start <= at < end for start, end in taken_until.items())
+
+    for match in _RATE.finditer(text):
+        if free(match.start()):
+            taken_until[match.start()] = match.end()
+            unit = match.group("unit")
+            kind = f"rate:{_RATE_UNITS.get(unit, unit)}"
+            found.append((kind, _norm_amount(match.group("n")), match.group(0)))
+    for match in _COUNT.finditer(text):
+        number = match.group("n")
+        if not free(match.start()) or re.fullmatch(r"(?:19|20)\d\d", number):
+            continue
+        before = text[: match.start()].rstrip()
+        word = re.search(r"[\w'’-]+$", before)
+        if word and word.group(0).lower() not in _BEFORE_COUNT:
+            if word.group(0)[0].isupper() or word.group(0).lower() in _LABELS:
+                continue
+        first, second = match.group("first"), match.group("second") or ""
+        noun = end = ""
+        for candidate, name in ((first, "first"), (second, "second")):
+            plural = candidate in _IRREGULAR or (
+                candidate.endswith("s") and not candidate.endswith(("ss", "us", "is"))
+            )
+            if plural and candidate not in _NOT_COUNTED:
+                noun, end = candidate, match.end(name)
+                break
+            if candidate in _STOP or candidate in _BEFORE_COUNT:
+                break
+        if not noun and number == "1" and first not in _STOP | _BEFORE_COUNT:
+            noun, end = first, match.end("first")
+        if not noun:
+            continue
+        after = text[end:].split()[:1]
+        if noun == "times" and after and after[0].lower() in ("as", "faster", "more", "the"):
+            continue
+        taken_until[match.start()] = end
+        exact = text[match.start() : end]
+        found.append((f"count:{_stem(noun)}", _norm_amount(number), exact))
+    for match in _VERSION.finditer(text):
+        name = match.group("name").lower()
+        if free(match.start("n")) and not {name, name.rstrip("s")} & (_LABELS | _BEFORE_COUNT):
+            found.append((f"version:{name}", match.group("n"), match.group(0)))
+    return tuple(found)
+
+
+def _without(text: str, tallies: Iterable[tuple[str, str, str]]) -> str:
+    """A text with the numbers of its tallies taken out, and their nouns left in."""
+    for kind, _value, exact in tallies:
+        if not kind.startswith("version:"):
+            text = text.replace(exact, re.sub(r"^[\d.,+]+", "", exact))
+    return text
+
+
+def _is_limit(text: str, exact: str) -> bool:
+    """ "Up to 5 users" and "over 500 teams" allow other counts, so none differs from them."""
+    before = text[: text.find(exact)]
+    return bool(
+        re.search(rf"(?:{'|'.join(words for _op, words in _BOUND_PHRASES)})\s+$", before, re.I)
+        or re.search(rf"\d{_RANGE_TO}$", before)
+        or re.search(r"\bbetween\s+\S+\s+and\s+$", before, re.I)
+        or exact.split()[0].endswith("+")
+    )
+
+
+def _count_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
+    """Counts of the same noun, about the same thing, that differ.
+
+    "Failed jobs are retried 3 times" against an approved "retried 8 times". Rates
+    and versions are only listed when they differ: "PostgreSQL 14" may be the one
+    being replaced.
+    """
+    facts = []
+    for claim in claims:
+        text = claim["claim"]
+        if _NEGATION.search(text):
+            continue
+        tallies = [t for t in _tallies(text) if t[0].startswith("count:")]
+        firm = tuple((*t, "") for t in tallies if not _is_limit(text, t[2]))
+        if firm:
+            subject = _subject(f"{claim.get('section', '')} {_without(text, tallies)}")
+            facts.append(_Fact(claim, firm, subject))
+    if not facts:
+        return []
+    weights = _weights(facts)
+    findings: list[Finding] = []
+    for statement in _statements(draft):
+        tallies = [t for t in _tallies(statement) if t[0].startswith("count:")]
+        if not tallies or _NEGATION.search(statement):
+            continue
+        words = _subject(_without(statement, tallies))
+        for kind, value, exact in tallies:
+            if _is_limit(statement, exact):
+                continue
+            about = [
+                (score, fact)
+                for fact in facts
+                if any(v[0] == kind for v in fact.values)
+                and len(fact.subject & words) >= 2
+                and (score := _about(fact, words, weights.get(kind, {})))
+            ]
+            if not about or any(
+                v[0] == kind and v[1] == value for _score, fact in about for v in fact.values
+            ):
+                continue
+            best = max(about, key=lambda found: found[0])[1]
+            expected = " or ".join(
+                dict.fromkeys(text for k, _v, text, _p in best.values if k == kind)
+            )
+            for _score, fact in about:
+                if fact.claim["claim"].casefold() == best.claim["claim"].casefold():
+                    findings.append(
+                        Finding(
+                            "number",
+                            fact.claim["id"],
+                            fact.claim["claim"],
+                            fact.claim["path"],
+                            exact,
+                            f"The draft says {exact} where approved memory says {expected} "
+                            "(count).",
+                            expected=expected,
+                            near=statement,
+                        )
+                    )
+    return findings
+
+
+# ------------------------------------------------------------- values not compared
+
+
+def _same_amount(kind: str, value: str, other_kind: str, other: str) -> bool:
+    """The same amount, in whatever unit: "60 minutes" is "1 hour"."""
+    if kind == other_kind == "date":
+        return _same_date(other, value) or _same_date(value, other)
+    if kind.startswith("version:") and kind == other_kind:
+        return f"{value}.".startswith(f"{other}.") or f"{other}.".startswith(f"{value}.")
+    if kind == other_kind:
+        return value == other
+    if kind.startswith("duration:") and other_kind.startswith("duration:"):
+        mine, theirs = _magnitude(kind, value), _magnitude(other_kind, other)
+        return bool(mine and theirs and math.isclose(mine[1], theirs[1], rel_tol=1e-9))
+    if kind.startswith("size:") and other_kind.startswith("size:"):
+        steps = ("byte", "kb", "mb", "gb", "tb")
+        apart = steps.index(kind[5:]) - steps.index(other_kind[5:])
+        return any(
+            math.isclose(float(value) * base**apart, float(other), rel_tol=1e-9)
+            for base in (1000, 1024)
+        )
+    return False
+
+
+def _not_compared(
+    draft: str,
+    claims: list[dict[str, str]],
+    settled: Iterable[str],
+    also: Iterable[str],
+    unsupported: bool,
+) -> list[dict[str, Any]]:
+    """The draft's numbers about something approved lines cover that nothing settled.
+
+    "Refunds are open for 60 days" shares one word with "Customers can ask for a
+    refund within 30 days", too few to call it wrong, so it passed under "No
+    problems found". It is listed with the approved line nearest to it, for a
+    person. A number is settled by a finding, by an approved line that shares a word
+    and states it, by a limit it keeps to, or by the request. A number about
+    something no approved line with a number mentions is not listed: memory is
+    silent on it.
+    """
+
+    def measures(text: str) -> tuple[tuple[str, str, str], ...]:
+        return _values(text) + _tallies(text)
+
+    settled = {quote.casefold() for quote in settled}
+    given = [found for text in also for found in measures(text)]
+    lines = []
+    count: dict[str, int] = {}
+    for claim in claims:
+        numbers = measures(claim["claim"])
+        if not numbers:
+            continue
+        text = _without(claim["claim"], numbers)
+        words = _subject(f"{claim.get('section', '')} {text}")
+        lines.append((claim, numbers, words))
+        for word in words:
+            count[word] = count.get(word, 0) + 1
+    if not lines:
+        return []
+    # A word most of the lines share ("plan" in a price list) names none of them.
+    common = {word for word, n in count.items() if n > 3 and n * 2 > len(lines)}
+
+    def weight(words: Iterable[str]) -> float:
+        return sum(math.log((len(lines) + 1) / count[word]) for word in words)
+
+    units = _statements(draft)
+    found: list[dict[str, Any]] = []
+    listed: set[str] = set()
+    for index, statement in enumerate(units):
+        numbers = measures(statement)
+        if not numbers:
+            continue
+        own = _subject(_without(statement, numbers))
+        before = _subject(" ".join(units[max(0, index - 2) : index]))
+        deltas = _deltas(statement)
+        for kind, value, exact in numbers:
+            quote = exact.casefold()
+            if quote in listed or exact in deltas:
+                continue
+            if any(quote in other or other in quote for other in settled):
+                continue
+            if kind in UNSUPPORTED_KINDS and not unsupported:
+                continue
+            if any(_same_amount(kind, value, k, v) for k, v, _t in given):
+                continue
+            near = [(line, shared) for line in lines if (shared := line[2] & (own | before))]
+            if any(
+                _same_amount(kind, value, k, v)
+                for (_c, numbers_, _w), _s in near
+                for k, v, _t in numbers_
+            ):
+                continue
+            if any(
+                _within(statement, kind, value, exact, span)
+                for (claim, _n, _w), _s in near
+                for span in _ranges(claim["claim"])
+                if span.kind == kind
+            ) or any(_kept_limit(kind, value, line[0]) for line, _shared in near):
+                continue
+            family = kind.split(":")[0]
+            # Only a line with a number of the same sort helps a reader: a duration for
+            # a duration, and a count of the same thing for a count.
+            nearest = [
+                (any(k == kind for k in kinds), weight(shared), line[0])
+                for line in lines
+                if (shared := (line[2] & own) - common)
+                and (kinds := [k for k, _v, _t in line[1] if k.split(":")[0] == family])
+                and (kind in kinds or family not in ("count", "version"))
+            ]
+            if not nearest:
+                continue
+            claim = max(nearest, key=lambda item: item[:2])[2]
+            listed.add(quote)
+            at = _with_span(draft, Finding("", "", "", "", exact, "", near=statement))
+            found.append(
+                {
+                    "quote": exact,
+                    "statement": statement,
+                    "start": at.start,
+                    "end": at.end,
+                    "claim_id": claim["id"],
+                    "claim": claim["claim"],
+                    "path": claim["path"],
+                }
+            )
+    return found
+
+
+def _kept_limit(kind: str, value: str, claim: dict[str, str]) -> bool:
+    """Whether a line sets a limit on values like this one, and it keeps to it."""
+    if kind.startswith("count:"):
+        text = claim["claim"]
+        for other, limit, exact in _tallies(text):
+            before = text[: text.find(exact)]
+            if other == kind and re.search(r"(?:up to|at most|no more than|maximum of) $", before):
+                return float(value) <= float(limit)
+            if other == kind and re.search(r"(?:at least|no less than|minimum of) $", before):
+                return float(value) >= float(limit)
+        return False
+    bound = bound_rule(claim["claim"], claim.get("section", ""))
+    measured = _magnitude(kind, value)
+    return bool(bound and measured and measured[0] == bound.kind and bound.admits(measured[1]))
 
 
 # ------------------------------------------------------------- channel limits
@@ -2309,6 +2707,8 @@ def check_draft(
             )
     for finding in _number_findings(draft, claims):
         add(finding)
+    for finding in _count_findings(draft, claims):
+        add(finding)
     for finding in _direction_findings(draft, claims):
         add(finding)
     differences, agreed = _difference_findings(draft, claims)
@@ -2330,6 +2730,8 @@ def check_draft(
         for finding in _unsupported_findings(draft, claims, supported_by):
             if finding.quote.lower() not in differing:
                 add(finding)
+    findings = [f for f in findings if f.kind == "banned" or not _repeats(f, claims)]
+    settled = [f.quote for f in findings if f.kind != "banned"] + list(agreed)
     return Check(
         corpus=str(_get(current, "corpus", "")),
         findings=tuple(_with_span(draft, finding) for finding in findings),
@@ -2338,6 +2740,19 @@ def check_draft(
         unsupported_checked=unsupported,
         untested=tuple(_nearest_first(draft, _untested(claims, headings, channel))),
         rules_from=rules_from or "",
+        not_compared=tuple(_not_compared(draft, claims, settled, list(supported_by), unsupported)),
+    )
+
+
+def _repeats(finding: Finding, claims: list[dict[str, str]]) -> bool:
+    """Whether the draft's statement is in another approved line, word for word.
+
+    Two approved lines can disagree, and `review` says so. A draft that copies one of
+    them is not wrong for differing from the other.
+    """
+    said = " ".join(finding.near.split()).rstrip(".!?")
+    return len(said.split()) > 2 and any(
+        said in claim["claim"] for claim in claims if claim["id"] != finding.claim_id
     )
 
 
@@ -2430,18 +2845,35 @@ def _needs_review(check: Check) -> list[str]:
     return lines
 
 
+def _left_to_compare(check: Check) -> list[str]:
+    if not check.not_compared:
+        return []
+    count = len(check.not_compared)
+    lines = [
+        f"Not compared: {count} number{'s' if count != 1 else ''} in the draft. "
+        "Read each against the approved line nearest to it."
+    ]
+    for item in check.not_compared:
+        lines.append(f'- {item["quote"]}, in "{item["statement"]}"')
+        lines.append(f"    approved: {item['claim']}  [{item['path']}]")
+    return lines
+
+
 def render_check(check: Check) -> str:
     """The result for a person: the findings, then the rules nothing tested."""
     if check.ok:
+        left = len(check.not_compared)
+        but = f", but {left} number{'s' if left != 1 else ''} could not be compared" if left else ""
         return "\n".join(
             [
-                f"No problems found against {check.checked} approved lines "
+                f"No problems found against {check.checked} approved lines{but} "
                 f"({check.banned_rules} name banned text). Tone and voice are a reviewer's call.",
                 *(
                     [f"(The channel is not listed, so the {check.rules_from} rules applied.)"]
                     if check.rules_from
                     else []
                 ),
+                *_left_to_compare(check),
                 *_needs_review(check),
             ]
         )
@@ -2457,7 +2889,7 @@ def render_check(check: Check) -> str:
             )
         else:
             out.append("    rule: none; state it only if a person approves it")
-    return "\n".join(out + _needs_review(check))
+    return "\n".join(out + _left_to_compare(check) + _needs_review(check))
 
 
 _CLASS_NAMES = {

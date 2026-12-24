@@ -198,8 +198,9 @@ uv venv --python 3.13 && . .venv/bin/activate && uv pip install -e '.[cli,mcp]'
   document, and so does a `Status` line or section in its text. A sentence that says
   "this was superseded" does not: `verilore reject` does.
 - **`check` is exact, not a reader.** Banned words, wrong or made-up values,
-  limits and channel rules. Tone, voice and what a sentence implies stay with a
-  reviewer, and its report lists those rules under "Needs a reviewer".
+  limits and channel rules. A number it cannot place is listed beside the nearest
+  approved line, not called right. Tone, voice and what a sentence implies stay
+  with a reviewer, and the report lists those rules under "Needs a reviewer".
 - **It does not authenticate its own history.** A receipt proves internal
   consistency; trust needs an anchor you pinned yourself.
 - **Retrieval quality is measured on small frozen sets**, not on your corpus.

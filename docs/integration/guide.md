@@ -571,6 +571,17 @@ the draft that no approved line in scope states is a finding too (`kind:
 request states count as approved; pass it as `supported_by`. `unsupported=False`
 turns this off.
 
+**A number it could not compare is listed.** "Refunds are open for 60 days" shares
+one word with "Customers can ask for a refund within 30 days of paying", too few
+to call it wrong. `result.not_compared` holds each such number with the approved
+line nearest to it, `--json` has the same list, and the report prints it. It is not
+a finding, so `ok` stays true: show the list to the person who approves the draft.
+A number about something no approved line covers is not listed.
+
+Prices, percentages, dates, weights, volumes, file sizes, durations from
+milliseconds to years, and counts of the same thing ("60 adults") are compared.
+Versions and rates ("PostgreSQL 16", "100 per minute") are only listed.
+
 A value inside an approved range is supported: with "Delivery takes 3-5 days", a
 draft may say 4 days, and 7 days is a finding that names both ends. A numeric date
 is read when it has one reading (`30/12/2026`). `5/11/2026` has two, so it is not
