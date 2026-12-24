@@ -98,7 +98,7 @@ is a boundary, not a defence against a compromised application process — see
 
 Follow the README literally, in this order:
 
-1. [The five-minute path](../README.md#the-five-minute-path) — install, `init`,
+1. [The five-minute path](../README.md#quickstart) — install, `init`,
    `remember`, `recall`, `explain`.
 2. [What it does not do](../README.md#what-it-does-not-do) — read before you build.
 3. If more than one user: [deployment and authentication](deployment.md) **first**.

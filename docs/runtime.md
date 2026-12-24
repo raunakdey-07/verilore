@@ -173,7 +173,7 @@ measured and rejected. It is written up in full under
 [model-free / lexical mode](#model-free-lexical-mode) below, because the reason it
 failed is about relevance and abstention rather than about processes.
 
-## Model-free / lexical mode
+## Model-free lexical mode
 
 ```bash
 VERILORE_LEXICAL=1 verilore recall "What datastore does production use?"

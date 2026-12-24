@@ -55,7 +55,7 @@ reference. Neither agreement nor exact containment independently proves truth.
 Hostile-looking strings in the security fixture remain verbatim source data;
 archiving them is not executing them or proving an LLM can resist them.
 
-Run the [rolled-back demo](MEMORY.md#rolled-back-a–g-evaluation-demo-m006) to inspect
+Run the [rolled-back demo](MEMORY.md#rolled-back-ag-evaluation-demo-m006) to inspect
 these transitions and execute assertions, without creating a persistent corpus.
 
 ## What the evaluation does—and does not—establish

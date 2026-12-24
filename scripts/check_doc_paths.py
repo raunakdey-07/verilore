@@ -36,6 +36,10 @@ author's.
 deleted months ago. Listing them is useful; failing the build on them would make
 this gate cry wolf, and a gate that cries wolf gets deleted rather than fixed.
 
+**Headings:** a link to a heading, in any Markdown file outside `docs/archive/` and
+`docs/research/`, must name one that is there. Renaming a heading breaks such a link
+without a sound.
+
 A **directory** counts as tracked when any tracked file sits under it. Git
 tracks files, not directories, and `docs/security.md` naming
 `examples/marketing-campaign-memory` is a live reference to real tracked code.
@@ -44,6 +48,7 @@ tracks files, not directories, and `docs/security.md` naming
 from __future__ import annotations
 
 import argparse
+import posixpath
 import re
 import subprocess
 import sys
@@ -202,6 +207,69 @@ def scan(paths: tuple[str, ...], known: set[str]) -> tuple[list[str], int]:
     return problems, checked
 
 
+#: A link with a heading in it: "deployment.md#the-readiness-check", "#limits".
+ANCHOR = re.compile(r"\[[^\]]*\]\(([^)\s#]*)#([^)\s]+)\)")
+HERE = "https://github.com/raunakdey-07/verilore/blob/main/"
+
+
+def prose(text: str) -> list[str]:
+    """The lines of a document outside its code blocks."""
+    kept: list[str] = []
+    fence = ""
+    for line in text.splitlines():
+        mark = re.match(r"\s*(`{3,}|~{3,})", line)
+        if mark and not fence:
+            fence = mark.group(1)
+        elif fence and line.strip().startswith(fence) and not line.strip().strip(fence[0]):
+            fence = ""
+        elif not fence:
+            kept.append(line)
+    return kept
+
+
+def anchors(text: str) -> set[str]:
+    """What GitHub calls each heading: lower case, no punctuation, a dash per space."""
+    found: set[str] = set()
+    seen: dict[str, int] = {}
+    for line in prose(text):
+        found.update(re.findall(r"<[^>]*\b(?:id|name)=\"([^\"]+)\"", line))
+        heading = re.match(r"#{1,6}\s+(.+?)\s*#*\s*$", line)
+        if not heading:
+            continue
+        title = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading.group(1)).lower()
+        slug = re.sub(r"[^\w\- ]", "", title).replace(" ", "-")
+        count = seen.get(slug, 0)
+        seen[slug] = count + 1
+        found.add(f"{slug}-{count}" if count else slug)
+    return found
+
+
+def dead_anchors(known: set[str], root: Path = ROOT) -> list[str]:
+    """Links to a heading that is not there. The page opens, at its top."""
+    problems: list[str] = []
+    read: dict[str, set[str]] = {}
+    for name in sorted(known):
+        if not name.endswith(".md") or name.startswith(("docs/archive/", "docs/research/")):
+            continue
+        for line in prose((root / name).read_text(encoding="utf-8", errors="ignore")):
+            for path, anchor in ANCHOR.findall(re.sub(r"`[^`]*`", "", line)):
+                if path.startswith(HERE):
+                    target = path[len(HERE) :]
+                elif "://" in path:
+                    continue
+                else:
+                    target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path))
+                    target = target if path else name
+                if not target.endswith(".md") or target not in known:
+                    continue
+                if target not in read:
+                    text = (root / target).read_text(encoding="utf-8", errors="ignore")
+                    read[target] = anchors(text)
+                if anchor not in read[target]:
+                    problems.append(f"{name}: links to {target}#{anchor}, and no heading has it")
+    return problems
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--verbose", action="store_true")
@@ -209,6 +277,7 @@ def main() -> int:
     known = tracked()
 
     problems, checked = scan(DOCS, known)
+    problems += dead_anchors(known)
     advisory: list[str] = []
     advisory_checked = 0
     for base in ADVISORY:
