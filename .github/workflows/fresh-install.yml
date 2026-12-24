@@ -28,6 +28,15 @@ permissions:
 concurrency:
   group: fresh-install-${{ github.ref }}
 
+# Said once for every job, so that what is left in a log is worth reading.
+env:
+  # `actions/checkout` runs `git init`, which explains its default branch each time.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+  # The runner's own pip is not what is tested here.
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
 jobs:
   # Runs packages that may be hours old, so its token can only read.
   check:
@@ -41,6 +50,9 @@ jobs:
           POSTGRES_DB: verilore
           POSTGRES_USER: verilore
           POSTGRES_PASSWORD: secret
+          # What the image does by default, said out loud, so initdb does not warn that
+          # it chose `trust` for the socket inside its own container.
+          POSTGRES_INITDB_ARGS: "--auth-local=trust --auth-host=scram-sha-256"
         ports:
           - 5432:5432
         options: >-
@@ -83,6 +95,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
+        env:
+          # download-artifact 8.0.2, the newest, still calls the old `Buffer()` itself.
+          # Only that notice is hidden. Drop this when a release stops doing it.
+          NODE_OPTIONS: --disable-warning=DEP0005
         with:
           name: fresh-install-report
           path: ${{ runner.temp }}

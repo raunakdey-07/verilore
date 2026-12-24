@@ -66,7 +66,9 @@ else
     *" fedora "*)
       as_root dnf install -y -q python3 pipx uv
       # Fedora's uv sets python-downloads = "manual" in /etc/uv/uv.toml, so it
-      # fetches a Python only when asked; the quickstart's Fedora row asks.
+      # fetches a Python only when asked; the quickstart's Fedora row asks. It puts
+      # python3.13 in ~/.local/bin, which a login shell on Fedora has on its PATH.
+      export PATH="$HOME/.local/bin:$PATH"
       uv python install 3.13
       ;;
     *" arch "*)
@@ -96,9 +98,14 @@ echo "system python3: 3.${system_minor}; the wheel admits 3.${low} to 3.$((high 
 
 work="$(mktemp -d)"
 installs=()
+# Where each install puts its commands, as `uv tool update-shell` and `pipx ensurepath`
+# arrange on a person's machine.
+export PATH="$work/uv-bin:$work/pipx-bin:$PATH"
 
 # 1. uv, with the Python the README names. uv downloads it when it is missing.
-export UV_TOOL_DIR="$work/uv-tools" UV_TOOL_BIN_DIR="$work/uv-bin"
+# Its cache sits beside the install: uv links files from one to the other, which it
+# cannot do from a home folder that is a mount of its own, as in CI's containers.
+export UV_TOOL_DIR="$work/uv-tools" UV_TOOL_BIN_DIR="$work/uv-bin" UV_CACHE_DIR="$work/uv-cache"
 uv tool install --python 3.13 --no-build "$wheel"
 installs+=("uv:$UV_TOOL_BIN_DIR")
 

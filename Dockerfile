@@ -9,7 +9,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements-runtime.txt ./
-RUN pip install --no-cache-dir --no-compile -r requirements-runtime.txt
+# Root is the only user there is while the image is built; it runs as 10001 below.
+RUN pip install --no-cache-dir --no-compile --root-user-action=ignore \
+    --disable-pip-version-check -r requirements-runtime.txt
 
 COPY verilore ./verilore
 COPY content ./content

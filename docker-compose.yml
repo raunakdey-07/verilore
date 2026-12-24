@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Raunak Dey
 
-version: "3.8"
-
 services:
   postgresql:
     # What `verilore init` starts and CI tests against.
