@@ -40,6 +40,7 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Any, Iterable
 
+from verilore.memo import per_line
 from verilore.words import (
     INDIC_STOPWORDS,
     LETTERS,
@@ -782,7 +783,7 @@ def _norm_amount(text: str) -> str:
     return text.replace(",", "").rstrip("0").rstrip(".") if "." in text else text.replace(",", "")
 
 
-@lru_cache(maxsize=65536)
+@per_line
 def _values(sentence: str) -> tuple[tuple[str, str, str], ...]:
     """`(kind, normalised value, exact text)` for each value in a sentence.
 
@@ -979,7 +980,7 @@ def _ordinal(kind: str, value: str) -> tuple[float, ...] | None:
         return None
 
 
-@lru_cache(maxsize=65536)
+@per_line
 def _ranges(text: str) -> tuple[_Range, ...]:
     """The ranges a text states: "3-5 days", "between 10% and 25%", "5 to 10 November"."""
     if not any(char.isdigit() for char in text):
@@ -1118,7 +1119,7 @@ def _subject(text: str, kinds: Iterable[str] = ()) -> frozenset[str]:
     return (words - implied) | numbers
 
 
-@lru_cache(maxsize=65536)
+@per_line
 def _subject_words(text: str) -> tuple[frozenset[str], frozenset[str]]:
     """`_subject`'s stemmed words and bare numbers, before `kinds` is applied."""
     stripped = text
@@ -1243,7 +1244,7 @@ class _Fact:
 _Parts = tuple[tuple[tuple[str, str, str, str], ...], frozenset[str]]
 
 
-@lru_cache(maxsize=65536)
+@per_line
 def _fact_parts(text: str, section: str) -> tuple[_Parts, ...]:
     """What `_facts` finds in a line, as values and subjects only.
 
@@ -1586,7 +1587,7 @@ _RISE = r"increase|rise|growth|gain"
 _FALL = r"decrease|fall|drop|decline|reduction"
 
 
-@lru_cache(maxsize=65536)
+@per_line
 def _directions(statement: str) -> tuple[tuple[str, str, bool, str, frozenset[str]], ...]:
     """`(kind, value, whether it went up, exact phrase, subject)` for each change it states.
 
@@ -1884,7 +1885,7 @@ def _supported(kind: str, value: str, known: list[tuple[str, str]]) -> bool:
     return any(k == kind and v == value for k, v in known)
 
 
-@lru_cache(maxsize=65536)
+@per_line
 def _line_parts(text: str, section: str) -> _Parts | None:
     """Every value a line states, and what the line is about, limits included.
 
@@ -2058,7 +2059,7 @@ _RATE = re.compile(
 _VERSION = re.compile(r"\b(?P<name>[A-Z][A-Za-z+#]*)\s+v?(?P<n>\d+(?:\.\d+)*)(?![\w%,.-]*\w)")
 
 
-@lru_cache(maxsize=65536)
+@per_line
 def _tallies(text: str) -> tuple[tuple[str, str, str], ...]:
     """Counts, rates and versions, as `_values` gives values: "60 adults", "100 per minute".
 
@@ -2223,6 +2224,17 @@ def _same_amount(kind: str, value: str, other_kind: str, other: str) -> bool:
     return False
 
 
+def _measures(text: str) -> tuple[tuple[str, str, str], ...]:
+    return _values(text) + _tallies(text)
+
+
+@per_line
+def _measured(text: str, section: str) -> tuple[tuple, frozenset[str]]:
+    """An approved line's numbers, and the words that say what they are about."""
+    numbers = _measures(text)
+    return numbers, _subject(f"{section} {_without(text, numbers)}") if numbers else frozenset()
+
+
 def _not_compared(
     draft: str,
     claims: list[dict[str, str]],
@@ -2240,20 +2252,14 @@ def _not_compared(
     something no approved line with a number mentions is not listed: memory is
     silent on it.
     """
-
-    def measures(text: str) -> tuple[tuple[str, str, str], ...]:
-        return _values(text) + _tallies(text)
-
     settled = {quote.casefold() for quote in settled}
-    given = [found for text in also for found in measures(text)]
+    given = [found for text in also for found in _measures(text)]
     lines = []
     count: dict[str, int] = {}
     for claim in claims:
-        numbers = measures(claim["claim"])
+        numbers, words = _measured(claim["claim"], claim.get("section", ""))
         if not numbers:
             continue
-        text = _without(claim["claim"], numbers)
-        words = _subject(f"{claim.get('section', '')} {text}")
         lines.append((claim, numbers, words))
         for word in words:
             count[word] = count.get(word, 0) + 1
@@ -2269,7 +2275,7 @@ def _not_compared(
     found: list[dict[str, Any]] = []
     listed: set[str] = set()
     for index, statement in enumerate(units):
-        numbers = measures(statement)
+        numbers = _measures(statement)
         if not numbers:
             continue
         own = _subject(_without(statement, numbers))
@@ -2419,9 +2425,11 @@ _CHANNEL_NAMED = re.compile(
 )
 
 
+@per_line
 def _channel_bounds(claim: str) -> tuple[str | None, dict[str, tuple[int, int | None]]]:
     """The channel a line limits, and for each kind its `(least, most)`; `most`
-    is None when the line sets only a minimum. Kinds keep the line's order."""
+    is None when the line sets only a minimum. Kinds keep the line's order.
+    Remembered, so the caller must not change it."""
     row = _CHANNEL_ROW.match(claim)
     channel = row.group(1) if row else None
     if channel is None:
@@ -2781,33 +2789,46 @@ def _untested(
     it, and untested without `channel`. A rule for another channel than
     `channel` is not listed: it cannot apply.
     """
-    from verilore.brief import is_rule
-    from verilore.review import _instruction
-
     found: list[dict[str, str]] = []
     seen: set[str] = set()
     for claim in claims:
         text = claim["claim"]
-        if text.casefold() in seen or _FALLBACK.search(text):
+        rule, named, mentioned = _reviewed(
+            text, headings.get(claim["id"]), claim.get("section", "")
+        )
+        if not rule or text.casefold() in seen:
             continue
-        named, _bounds = _channel_bounds(text)
-        mentioned = named or rule_channel(text) or _channel_in(text)
         if channel and mentioned and not _for_channel(mentioned, channel):
             continue
-        if named:
-            if channel:
-                continue
-        elif not (is_rule(text, headings.get(claim["id"])) or _instruction(text)):
-            continue
-        elif (banned_text(text) and not open_list_of_names(text)) or bound_rule(
-            text, claim.get("section", "")
-        ):
-            continue
-        elif _values(text) and not _NEGATION.search(text):
+        if named and channel:
             continue
         seen.add(text.casefold())
         found.append({"id": claim["id"], "claim": text, "path": claim["path"]})
     return found
+
+
+@per_line
+def _reviewed(text: str, heading: str | None, section: str) -> tuple[bool, bool, str | None]:
+    """Whether a line is a rule for a reviewer, whether it sets a channel's limits, and
+    the channel it names."""
+    from verilore.brief import is_rule
+    from verilore.review import _instruction
+
+    if _FALLBACK.search(text):
+        return False, False, None
+    named, _bounds = _channel_bounds(text)
+    mentioned = named or rule_channel(text) or _channel_in(text)
+    if named:
+        return True, True, mentioned
+    rule = is_rule(text, heading) or bool(_instruction(text))
+    if (
+        not rule
+        or (banned_text(text) and not open_list_of_names(text))
+        or bound_rule(text, section)
+        or (_values(text) and not _NEGATION.search(text))
+    ):
+        return False, False, mentioned
+    return True, False, mentioned
 
 
 def _nearest_first(draft: str, untested: list[dict[str, str]]) -> list[dict[str, str]]:

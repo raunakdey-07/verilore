@@ -41,9 +41,9 @@ import posixpath
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-from functools import lru_cache
 from typing import Any, Iterable
 
+from verilore.memo import per_line
 from verilore.words import INDIC_STOPWORDS, LETTERS, composed
 
 __all__ = [
@@ -111,7 +111,7 @@ def _stem(word: str) -> str:
     return word
 
 
-@lru_cache(maxsize=65536)
+@per_line
 def _terms(text: str) -> frozenset[str]:
     return frozenset(
         _stem(word)
@@ -249,7 +249,7 @@ def _said(line: dict[str, str]) -> _Said:
     )
 
 
-_verb = lru_cache(maxsize=65536)(_instruction)
+_verb = per_line(_instruction)
 
 
 def _compared(a: _Said, b: _Said, weight) -> tuple[list[str], float]:

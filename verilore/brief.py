@@ -55,10 +55,10 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
-from functools import lru_cache
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
+from verilore.memo import per_line
 from verilore.words import INDIC_STOPWORDS, PLAIN_WORD, composed
 
 __all__ = [
@@ -200,6 +200,7 @@ _RULE_HEADINGS = (
 )
 
 
+@per_line
 def is_rule(text: str, heading: str | None = None) -> bool:
     """Whether a line is a rule: by its own words, or by the heading above it."""
     if _RULE_WORDS.search(text or ""):
@@ -233,7 +234,7 @@ def _stem(word: str) -> str:
     return word
 
 
-@lru_cache(maxsize=65536)
+@per_line
 def _terms(text: str) -> frozenset[str]:
     """The stemmed words of `text`, without stop words.
 
