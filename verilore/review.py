@@ -307,43 +307,56 @@ def _weigher(lines: int, frequency: dict[str, int]):
     return weight
 
 
-def pairs_with(claim: Any, claims: Iterable[Any], *, limit: int = 3) -> list[Pair]:
+class Lines:
+    """The lines a corpus holds, with their words, ready to compare one line with."""
+
+    def __init__(self, claims: Iterable[Any]):
+        lines = [_line(other) for other in claims]
+        self.said = [
+            _said(line)
+            for line in lines
+            if line["claim"] and len(line["claim"].split()) <= MAX_WORDS
+        ]
+        self.ids = {one.line["id"] for one in self.said}
+        self.places: dict[str, list[int]] = {}
+        for at, one in enumerate(self.said):
+            for word in one.words:
+                self.places.setdefault(word, []).append(at)
+        self.frequency = {word: len(places) for word, places in self.places.items()}
+
+
+def pairs_with(claim: Any, claims: "Lines | Iterable[Any]", *, limit: int = 3) -> list[Pair]:
     """The pairs `likely_pairs` would find with one line in them, most alike first.
 
     For an answer: comparing every line with every other takes seconds on a large
     corpus, and one line with the others takes milliseconds. Two lines that say the
     same thing word for word agree, and are left out.
     """
-    mine = _line(claim)
-    lines = [_line(other) for other in claims]
-    lines = [line for line in lines if line["claim"] and len(line["claim"].split()) <= MAX_WORDS]
-    if not any(line["id"] == mine["id"] for line in lines):
+    lines = claims if isinstance(claims, Lines) else Lines(claims)
+    me = _said(_line(claim))
+    if me.line["id"] not in lines.ids:
         return []
-    words = [_terms(line["claim"]) for line in lines]
-    own = _terms(mine["claim"])
-    frequency = {word: sum(1 for bag in words if word in bag) for word in own}
-    near = {word for word, count in frequency.items() if count <= COMMON_WORD}
-    beside = [at for at, bag in enumerate(words) if not near.isdisjoint(bag)]
-    wanted = frozenset().union(*(words[at] for at in beside)) - own if beside else frozenset()
-    for bag in words:
-        for word in bag & wanted:
-            frequency[word] = frequency.get(word, 0) + 1
-    weight = _weigher(len(lines), frequency)
-
-    me = _said(mine)
+    beside: set[int] = set()
+    for word in me.words:
+        places = lines.places.get(word, ())
+        if len(places) <= COMMON_WORD:
+            beside.update(places)
+    weight = _weigher(len(lines.said), lines.frequency)
 
     def plain(text: str) -> str:
         return " ".join(re.findall(r"\w+", text.casefold()))
 
     found = []
-    for at in beside:
-        other = lines[at]
-        if other["id"] == mine["id"] or plain(other["claim"]) == plain(mine["claim"]):
+    for at in sorted(beside):
+        other = lines.said[at]
+        if other.line["id"] == me.line["id"] or plain(other.line["claim"]) == plain(
+            me.line["claim"]
+        ):
             continue
-        reasons, score = _compared(me, _said(other), weight)
+        reasons, score = _compared(me, other, weight)
         if reasons:
-            identity = pair_id(mine["id"], other["id"])
-            found.append(Pair(identity, mine, other, tuple(reasons), round(score, 3)))
+            identity = pair_id(me.line["id"], other.line["id"])
+            found.append(Pair(identity, me.line, other.line, tuple(reasons), round(score, 3)))
     found.sort(key=lambda pair: (-pair.score, pair.id))
     return found[:limit]
 

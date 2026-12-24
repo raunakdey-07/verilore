@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from array import array
 
+import numpy as np
 import pytest
 
 from verilore.api.services import memory_relevance
@@ -33,7 +34,7 @@ def test_every_score_a_gate_reads_is_the_reference_score(policy):
     claims = [_unit(rng, question, aim) for aim in aims]
     claims += claims[:200]  # the same line twice must tie
     exact = [_dot_scalar(question, claim) for claim in claims]
-    scores = _scores(question, claims, policy)
+    scores = _scores(question, claims, np.asarray(claims, dtype=np.float64), policy)
     ranked = set(
         sorted(range(len(claims)), key=lambda i: -exact[i])[: memory_relevance.EXACT_SCORES]
     )
@@ -50,11 +51,13 @@ def test_the_closest_lines_are_exact_when_nothing_is_close():
     claims = [_unit(rng, question, rng.uniform(-0.1, 0.2)) for _ in range(500)]
     exact = [_dot_scalar(question, claim) for claim in claims]
     best = sorted(range(500), key=lambda i: -exact[i])[: memory_relevance.EXACT_SCORES]
-    scores = _scores(question, claims, RelevancePolicy())
+    scores = _scores(question, claims, np.asarray(claims, dtype=np.float64), RelevancePolicy())
     assert [scores[i] for i in best] == [exact[i] for i in best]
 
 
 def test_one_claim():
     question = _unit(random.Random(1)).tolist()
     claim = _unit(random.Random(2))
-    assert _scores(question, [claim], RelevancePolicy()) == [_dot_scalar(question, claim)]
+    assert _scores(question, [claim], np.asarray([claim], dtype=np.float64), RelevancePolicy()) == [
+        _dot_scalar(question, claim)
+    ]

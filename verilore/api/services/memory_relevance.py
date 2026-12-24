@@ -9,12 +9,15 @@ from __future__ import annotations
 import math
 import os
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import cached_property
 from operator import mul
 
 from verilore.api.models.memory import MemoryRequest, MemoryResponse
 from verilore.api.services import similarity
 from verilore.words import INDIC_STOPWORDS, MARKS, composed
+from verilore.api.services.read_cache import once
 
 # Function/temporal words are not independent evidence of a matching subject.
 STOP = frozenset("""a an the of for to in on at by from with without and or as well
@@ -350,7 +353,9 @@ def boilerplate_tokens(documents: list[frozenset[str]], wanted: frozenset[str]) 
 
 
 def question_weights(
-    documents: list[frozenset[str]], question_terms: list[set[str]]
+    documents: list[frozenset[str]],
+    question_terms: list[set[str]],
+    places: dict[str, list[int]] | None = None,
 ) -> tuple[dict[str, int], list[dict[str, float]], list[float]]:
     """How rare each of the question's words is, and what each is worth.
 
@@ -360,10 +365,13 @@ def question_weights(
     word the corpus rarely uses.
     """
     wanted = frozenset().union(*question_terms) if question_terms else frozenset()
-    counts = {token: 0 for token in wanted}
-    for document in documents:
-        for token in counts.keys() & document:
-            counts[token] += 1
+    if places is not None:
+        counts = {token: len(places.get(token, ())) for token in wanted}
+    else:
+        counts = {token: 0 for token in wanted}
+        for document in documents:
+            for token in counts.keys() & document:
+                counts[token] += 1
     total = len(documents)
     weights: list[dict[str, float]] = []
     totals: list[float] = []
@@ -591,19 +599,17 @@ def _dot_scalar(topic_vector, claim_vector) -> float:
 EXACT_SCORES = 100
 
 
-def _scores(topic_vector, claim_vectors, policy) -> list[float]:
+def _scores(topic_vector, claim_vectors, matrix, policy) -> list[float]:
     """What `_dot_scalar` gives for each claim, wherever the value can matter.
 
-    NumPy scores them all at once, and differs from `_dot_scalar` in the last
-    digits. So every score that a gate could accept, or that ranks among the best,
-    is computed again exactly. The rest are below every gate, and only the fact
-    that they are is used.
+    NumPy scores them all at once from `matrix`, the same vectors, and differs from
+    `_dot_scalar` in the last digits. So every score that a gate could accept, or that
+    ranks among the best, is computed again exactly. The rest are below every gate, and
+    only the fact that they are is used.
     """
     import numpy as np
 
-    scores = np.asarray(claim_vectors, dtype=np.float64) @ np.asarray(
-        topic_vector, dtype=np.float64
-    )
+    scores = matrix @ np.asarray(topic_vector, dtype=np.float64)
     best = min(EXACT_SCORES, len(scores))
     floor = min(policy.minimum, 0.30, float(np.partition(scores, -best)[-best]))
     for position in np.flatnonzero(scores >= floor - 1e-9).tolist():
@@ -657,30 +663,90 @@ def claim_headings(full: MemoryResponse) -> dict[str, frozenset[str]]:
     return {claim_id: frozenset(found) for claim_id, found in out.items()}
 
 
-def _without_common(claims, ids, documents, interpreted) -> tuple[list[frozenset[str]], list[set]]:
-    """Each candidate's words and each topic's, less the words every candidate carries.
+class Prepared:
+    """What ranking needs from the claims alone, whatever the question is.
 
-    Terms occurring in every candidate (e.g. project name) cannot DISCRIMINATE
-    between candidates, so ranking is computed on documents with them removed.
-    They are not evidence that the question is off-topic, so the acceptance gate
-    still sees the full documents: see `overlap` in `relevance`.
+    Two texts per claim, and they answer different questions. `representation` is
+    what the model scores: the claim's lead, the heading it sits under, and where it
+    came from. A statement the writer wrapped over three lines is one sentence, and
+    averaging the continuation clauses in dilutes the claim's own topic. `documents`
+    is the claim's whole vocabulary, and it is what the question is compared
+    against: which of the question's words this claim actually contains, and how rare
+    each of them is in the corpus.
 
-    "Every candidate" has to mean every live subject. The candidates include the
-    lines a decision replaced, and a replaced line shares its subject with its
-    replacement by design: in a corpus whose only live line was a replacement,
-    the subject was dropped as common, every score was zero, and lexical recall
-    answered that nothing matched. With fewer than two live lines nothing can
-    be common to the corpus.
+    `context` adds the section a claim sits under, which is part of what the claim is
+    about. It is kept apart on purpose: the corpus's own statistics are computed over
+    the claim's own words, and adding a heading to that population would make every
+    document heading look like the corpus's own name.
     """
-    live = sum(1 for cid in ids if claims[cid].status in ("CURRENT", "CONFLICTING"))
-    # Common to every candidate's own words, not to its key or path. A claim's
-    # key is built from its heading, and every claim in a one-section file shares
-    # one heading and one path: counting them made the heading's words "common",
-    # stripped the subject from the question, and scored the answer 0.0.
-    own_terms = [claim_terms(claims[c].claim) for c in ids]
-    common = frozenset.intersection(*own_terms) if len(own_terms) > 1 and live > 1 else frozenset()
-    reduced = [document - common for document in documents]
-    return reduced, [terms(topic) - common for topic in interpreted.topics]
+
+    def __init__(self, full: MemoryResponse):
+        from verilore.api.services.memory_public import _claims
+
+        self._vectors: tuple | None = None
+        self.claims = {c.id: c for c in _claims(full)}
+        self.ids = sorted(self.claims)
+        ordered = [self.claims[cid] for cid in self.ids]
+        self.documents = [claim_terms(f"{c.claim} {c.key} {c.path}") for c in ordered]
+        headings = claim_headings(full)
+        self.context = [
+            document | headings.get(cid, frozenset())
+            for document, cid in zip(self.documents, self.ids)
+        ]
+
+    @cached_property
+    def places(self) -> dict[str, list[int]]:
+        """Where each word is: the positions of the claims whose context has it."""
+        places: dict[str, list[int]] = {}
+        for position, words in enumerate(self.context):
+            for word in words:
+                places.setdefault(word, []).append(position)
+        return places
+
+    def having(self, words: Iterable[str]) -> set[int]:
+        """The positions of the claims whose context has any of `words`."""
+        return set().union(*(self.places.get(word, ()) for word in words))
+
+    @cached_property
+    def common(self) -> frozenset[str]:
+        """The words every candidate carries, which cannot DISCRIMINATE between them.
+
+        They are not evidence that the question is off-topic, so the acceptance gate
+        still sees the full documents: see `overlap` in `relevance`.
+
+        "Every candidate" has to mean every live subject. The candidates include the
+        lines a decision replaced, and a replaced line shares its subject with its
+        replacement by design: in a corpus whose only live line was a replacement,
+        the subject was dropped as common, every score was zero, and lexical recall
+        answered that nothing matched. With fewer than two live lines nothing can
+        be common to the corpus.
+        """
+        ordered = [self.claims[cid] for cid in self.ids]
+        live = sum(1 for claim in ordered if claim.status in ("CURRENT", "CONFLICTING"))
+        # Common to every candidate's own words, not to its key or path. A claim's
+        # key is built from its heading, and every claim in a one-section file shares
+        # one heading and one path: counting them made the heading's words "common",
+        # stripped the subject from the question, and scored the answer 0.0.
+        own = [claim_terms(claim.claim) for claim in ordered]
+        return frozenset.intersection(*own) if len(own) > 1 and live > 1 else frozenset()
+
+    @cached_property
+    def reduced(self) -> list[frozenset[str]]:
+        common = self.common
+        return [document - common for document in self.documents]
+
+    def vectors(self, held: dict):
+        """The claims' vectors in the order of `ids`, as they are and as one matrix.
+
+        Kept while the same vectors are asked for again, which they are when the
+        whole view is kept.
+        """
+        import numpy as np
+
+        if self._vectors is None or self._vectors[0] is not held:
+            rows = [held[cid] for cid in self.ids]
+            self._vectors = (held, rows, np.asarray(rows, dtype=np.float64))
+        return self._vectors[1:]
 
 
 def relevance(
@@ -693,6 +759,7 @@ def relevance(
     lexical: bool = False,
     claim_vectors: dict[str, list[float]] | None = None,
     fresh: dict[str, list[float]] | None = None,
+    derived: dict | None = None,
 ) -> tuple[dict[str, float], QueryPlan, dict]:
     """Score authored keys against the question, then apply the acceptance gates.
 
@@ -717,11 +784,10 @@ def relevance(
     a near-tie visible instead of silently dropping the runner-up.
     """
     from verilore.api.services.claim_embeddings import representation
-    from verilore.api.services.memory_public import _claims
 
     interpreted = plan(request, intent, policy)
-    claims = {c.id: c for c in _claims(full)}
-    ids = sorted(claims)
+    prepared = once(derived, "prepared", lambda: Prepared(full))
+    claims, ids = prepared.claims, prepared.ids
     if not ids:
         return (
             {},
@@ -733,30 +799,12 @@ def relevance(
                 "scored": {},
             },
         )
-    # Two texts per claim, and they answer different questions.
-    #
-    # `representations` is what the model scores: the claim's lead, the heading
-    # it sits under, and where it came from. A statement the writer wrapped over
-    # three lines is one sentence, and averaging the continuation clauses in
-    # dilutes the claim's own topic.
-    #
-    # `documents` is the claim's whole vocabulary, and it is what the question
-    # is compared against: which of the question's words this claim actually
-    # contains, and how rare each of them is in the corpus.
-    documents = [claim_terms(f"{claims[c].claim} {claims[c].key} {claims[c].path}") for c in ids]
-    # The section a claim sits under is part of what the claim is about, so it
-    # is part of the vocabulary the question is compared against. It is kept
-    # apart from `documents` on purpose: the corpus's own statistics -- what
-    # every claim carries, and how rare each word is -- are computed over the
-    # claim's own words, and adding a heading to that population would make
-    # every document heading look like the corpus's own name.
-    headings = claim_headings(full)
-    context = [
-        documents[position] | headings.get(cid, frozenset()) for position, cid in enumerate(ids)
-    ]
+    documents, context = prepared.documents, prepared.context
     # The lexical score ranks on these. Nothing reads them with the model.
     reduced, topic_terms = (
-        _without_common(claims, ids, documents, interpreted) if lexical else ([], [])
+        (prepared.reduced, [terms(topic) - prepared.common for topic in interpreted.topics])
+        if lexical
+        else ([], [])
     )
     # The question's own terms, with nothing removed.
     question_terms = [terms(topic) for topic in interpreted.topics]
@@ -767,7 +815,7 @@ def relevance(
     # project. The words that match are "Mind" and "Palace", which are in the
     # project's own name and in a seventh of its claims, and the claims they
     # reach say nothing about Kafka. The subject is the one word left.
-    counts, weights, weight_totals = question_weights(context, question_terms)
+    counts, weights, weight_totals = question_weights(context, question_terms, prepared.places)
     boilerplate = frozenset(
         token
         for token, count in counts.items()
@@ -780,8 +828,10 @@ def relevance(
 
     embedding_calls, embedding_texts = 0, 0
     topic_vectors = None
-    cached = dict(claim_vectors or {})
+    cached = claim_vectors or {}
     missing = [position for position, cid in enumerate(ids) if cid not in cached]
+    if missing:
+        cached = dict(cached)  # The caller's stays as it was.
     if not lexical:
         # One batch, question first, and only the claims the cache did not supply.
         # The ordering convention is unchanged from the uncached path, so any
@@ -808,7 +858,7 @@ def relevance(
     columns = (
         []
         if lexical
-        else [_scores(vector, [cached[cid] for cid in ids], policy) for vector in topic_vectors]
+        else [_scores(vector, *prepared.vectors(cached), policy) for vector in topic_vectors]
     )
 
     def score(i: int, position: int) -> float:
@@ -842,6 +892,10 @@ def relevance(
         best_overall = 0.0
         best_subject = 0.0
         subject_claims = 0
+        # The positions of the claims that share a word with the question, and of
+        # those that share one that names its subject.
+        shares_a_word = prepared.having(question_terms[i])
+        shares_subject = prepared.having(subject_terms[i])
         for position, cid in enumerate(ids):
             claim = claims[cid]
             if request.path and claim.path != request.path:
@@ -853,14 +907,14 @@ def relevance(
             # is asking about whenever a second claim shares it, and every such
             # question would then need the strong-score bar instead of the
             # normal minimum.
-            overlap = bool(question_terms[i] & context[position])
+            overlap = position in shares_a_word
             # The same question asked about the subject rather than about the
             # corpus's own vocabulary. A question whose subject the corpus's
             # best answer is not about is a question the corpus cannot answer,
             # and these numbers are what say so.
             if value > best_overall:
                 best_overall = value
-            if subject_terms[i] & context[position]:
+            if position in shares_subject:
                 subject_claims += 1
                 if value > best_subject:
                     best_subject = value

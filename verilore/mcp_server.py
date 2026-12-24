@@ -908,6 +908,9 @@ def main() -> None:
     from verilore.cli.config import apply_to_environ
 
     apply_to_environ()
+    from verilore.api.services import read_cache
+
+    read_cache.on_unless_told()
     try:
         apply_tool_profile(os.environ.get("VERILORE_MCP_TOOLS"))
     except ValueError as exc:

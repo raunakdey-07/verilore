@@ -152,7 +152,7 @@ async def load_cached(
 ) -> dict[str, Sequence[float]]:
     """Return vectors for claims whose cached text and model both still match.
 
-    Lists when read from the database; float32 arrays when served by the opt-in
+    Lists when read from the database; float32 arrays when served by the
     read cache, which the scorer reads as exactly the same floats.
 
     The rows are selected by the indexed ``(corpus_id, embedding_model,

@@ -680,6 +680,17 @@ async def execute_in_session(db, operation: str, request: MemoryRequest):
     def load():
         return memory._load(db, corpus["id"], as_of=cutoff, chunk_text=False, version_text=False)
 
+    if _is_a_view(operation, request, cutoff):
+        view = await _held_view(db, corpus["id"], operation, request, valid_at, load)
+        full = view.response.model_copy(
+            update={"state": State(valid_at=valid_at), "query": request.query}
+        )
+        if operation == "current":
+            # The caller owns this one; its lists are not the cached ones.
+            for name in ("current_memories", "conflicts", "evidence", "sources"):
+                setattr(full, name, list(getattr(full, name)))
+            return full
+        return await _answered(db, corpus["id"], full, request, view.derived)
     if cutoff is None and read_cache.enabled():
         # Opt-in (`VERILORE_READ_CACHE=1`): the current archive, reloaded only when
         # the corpus has changed. See `read_cache`.
@@ -696,39 +707,101 @@ async def execute_in_session(db, operation: str, request: MemoryRequest):
         raise MemoryError("document_not_found", "Document not found in this corpus/state", 404)
     state = State(as_of=cutoff, valid_at=valid_at, snapshot=saved["id"] if saved else None)
     if operation == "query":
-        from verilore.api.services.memory_query import query
-
-        # Resolve the COMPLETE scoped state before applying any relevance filter.
-        full = project(
+        full = _resolved(
             versions,
-            request.model_copy(update={"query": "", "path": None}),
-            "pack",
+            request,
             state,
             saved,
             # The only two intents whose answer carries them (`memory_query.select`).
             changes=interpreted.name in {"historical", "change"},
         )
-        # Withhold before ranking, so a draft can neither be the answer nor push an
-        # approved claim out of it (#138).
-        _withhold(full, request.include_states)
-        if request.path_prefix is not None:
-            # Scope before ranking for the same reason. Two campaign briefs built
-            # from one template share keys, so without this the other campaign's
-            # claim competes for the answer and shows up among its near-misses.
-            prefixes = _prefixes(request)
-            _keep_only(full, lambda c: _in_scope(c.path, prefixes))
-        result = await query(full, request, db=db, corpus_id=corpus["id"])
-        result.withheld_counts = full.withheld_counts
-        if request.path_prefix is not None:
-            _scope_conflicts(result, _prefixes(request))
-        return _with_receipt(result, request)
+        return await _answered(db, corpus["id"], full, request)
+    result = _projected(versions, request, operation, state, saved)
+    result = bounded_pack(result, request.budget) if operation == "pack" else result
+    return _with_receipt(result, request)
+
+
+def _projected(versions, request, operation, state, saved=None):
+    """What every operation but a question returns, before any budget."""
     result = project(versions, request, operation, state, saved)
     if request.path_prefix is not None:
         _scope_conflicts(result, _prefixes(request))
     if operation in {"current", "pack"}:
         _withhold(result, request.include_states)
-    result = bounded_pack(result, request.budget) if operation == "pack" else result
+    return result
+
+
+def _resolved(versions, request, state, saved=None, *, changes: bool):
+    """The COMPLETE scoped state a question is asked of, before any relevance filter."""
+    full = project(
+        versions,
+        request.model_copy(update={"query": "", "path": None}),
+        "pack",
+        state,
+        saved,
+        changes=changes,
+    )
+    # Withhold before ranking, so a draft can neither be the answer nor push an
+    # approved claim out of it (#138).
+    _withhold(full, request.include_states)
+    if request.path_prefix is not None:
+        # Scope before ranking for the same reason. Two campaign briefs built
+        # from one template share keys, so without this the other campaign's
+        # claim competes for the answer and shows up among its near-misses.
+        prefixes = _prefixes(request)
+        _keep_only(full, lambda c: _in_scope(c.path, prefixes))
+    return full
+
+
+async def _answered(db, corpus_id, full, request, derived: dict | None = None):
+    from verilore.api.services.memory_query import query
+
+    result = await query(full, request, db=db, corpus_id=corpus_id, derived=derived)
+    result.withheld_counts = full.withheld_counts
+    if request.path_prefix is not None:
+        _scope_conflicts(result, _prefixes(request))
     return _with_receipt(result, request)
+
+
+def _is_a_view(operation: str, request: MemoryRequest, cutoff) -> bool:
+    """Whether this read starts from a state that the next one can start from too."""
+    from verilore.api.services import read_cache
+
+    if cutoff is not None or not read_cache.enabled():
+        return False
+    if operation == "query":
+        return request.path is None
+    return operation == "current" and not (request.query or request.path)
+
+
+async def _held_view(db, corpus_id, operation, request, moment, load):
+    """The resolved state for this scope, from the cache while it still holds."""
+    from verilore.api.services import read_cache
+
+    prefixes = None if request.path_prefix is None else _prefixes(request)
+    changes = request.intent in {"historical", "change"}
+    states = tuple(sorted(request.include_states or ()))
+    name = (operation, request.corpus, changes, prefixes, states)
+    asked = request.model_copy(update={"query": "", "budget": 8000, "include_receipt": False})
+    state = State(valid_at=moment)
+
+    def build(versions):
+        versions = settlements.apply(versions)
+        full = (
+            _resolved(versions, asked, state, changes=changes)
+            if operation == "query"
+            else _projected(versions, asked, operation, state)
+        )
+        turns = {
+            memory._timestamp(claim[bound])
+            for version in versions
+            for claim in version["claims"]
+            for bound in ("valid_from", "valid_until")
+            if claim[bound]
+        }
+        return read_cache.View(full, moment, sorted(turns))
+
+    return await read_cache.load_view(db, corpus_id, name, moment, load, build)
 
 
 def _with_receipt(result, request):

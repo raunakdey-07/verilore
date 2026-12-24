@@ -15,6 +15,7 @@ from typing import Protocol
 
 from verilore.api.models.memory import MemoryRequest, MemoryResponse
 from verilore.words import mostly_another_script, words
+from verilore.api.services.read_cache import once
 
 logger = logging.getLogger("verilore.ops")
 
@@ -499,7 +500,16 @@ def adjudicate(
     result.candidates = candidates
 
 
-def note_disagreements(full: MemoryResponse, result: MemoryResponse) -> None:
+def _grouped(claims) -> dict[str, list]:
+    out: dict[str, list] = {}
+    for claim in claims:
+        out.setdefault(claim.key, []).append(claim)
+    return out
+
+
+def note_disagreements(
+    full: MemoryResponse, result: MemoryResponse, derived: dict | None = None
+) -> None:
     """Name the approved lines that `review` pairs with a line in the answer.
 
     A protocol says 48 adults and its amendment says 60. Each is approved, under its
@@ -508,13 +518,14 @@ def note_disagreements(full: MemoryResponse, result: MemoryResponse) -> None:
     one instruction with other details, the line is named and the verdict stands.
     """
     from verilore.api.models.memory import Disagreement
-    from verilore.review import pairs_with
+    from verilore.review import Lines, pairs_with
 
     if not result.current_memories:
         return
+    lines = once(derived, "lines", lambda: Lines(full.current_memories))
     listed: set[frozenset[str]] = set()
     for claim in result.current_memories[:3]:
-        for pair in pairs_with(claim, full.current_memories):
+        for pair in pairs_with(claim, lines):
             names = frozenset((claim.id, pair.right["id"]))
             if names in listed:
                 continue
@@ -542,6 +553,7 @@ def select(
     lexical: bool = False,
     claim_vectors: dict[str, list[float]] | None = None,
     fresh: dict[str, list[float]] | None = None,
+    derived: dict | None = None,
 ) -> MemoryResponse:
     """Resolve first, then select relevant authored keys and complete conflict groups.
 
@@ -551,8 +563,9 @@ def select(
     """
     from verilore.api.services.memory_public import _attach, _claims, _in_scope, _prefixes
 
-    claims = {c.id: c for c in _claims(full)}
     from verilore.api.services.memory_relevance import RelevancePolicy, relevance
+
+    claims = once(derived, "claims", lambda: {c.id: c for c in _claims(full)})
 
     policy = policy or RelevancePolicy.configured()
     key_scores, interpreted, counters = relevance(
@@ -564,13 +577,15 @@ def select(
         lexical=lexical,
         claim_vectors=claim_vectors,
         fresh=fresh,
+        derived=derived,
     )
     keys = set(key_scores)
+    by_key = once(derived, "by_key", lambda: _grouped(claims.values()))
     selected = {
         c.id
-        for c in claims.values()
-        if c.key in keys
-        and (not request.path or c.path == request.path)
+        for key in keys
+        for c in by_key.get(key, ())
+        if (not request.path or c.path == request.path)
         and (request.path_prefix is None or _in_scope(c.path, _prefixes(request)))
     }
     if intent.name in {"historical", "change", "provenance"}:
@@ -630,7 +645,7 @@ def select(
             break
         connected = expanded
     result.conflicts = groups
-    _attach(result, {e.id: e for e in full.evidence})
+    _attach(result, once(derived, "evidence", lambda: {e.id: e for e in full.evidence}))
     if not _claims(result):
         result.constraints = ["NO_RELEVANT_MEMORY"]
     else:
@@ -644,7 +659,7 @@ def select(
             parts=interpreted.topics[1:] if len(interpreted.topics) > 1 else None,
             topic_winners=counters.get("subpart_winners"),
         )
-    note_disagreements(full, result)
+    note_disagreements(full, result, derived)
     return result
 
 
@@ -667,6 +682,7 @@ async def query(
     *,
     db=None,
     corpus_id: str | None = None,
+    derived: dict | None = None,
 ) -> MemoryResponse:
     """Keep model inference off the async database/event-loop thread.
 
@@ -722,10 +738,21 @@ async def query(
             from verilore.api.services.memory_public import _claims
 
             embedder = Embedder()
-            wanted = {c.id: representation_hash(representation(c)) for c in _claims(full)}
-            cached = await load_cached(
-                db, corpus_id, wanted, embedder.model_name, embedder.dimension
+            wanted = once(
+                derived,
+                "hashes",
+                lambda: {c.id: representation_hash(representation(c)) for c in _claims(full)},
             )
+            # Every vector of this view, once all of them were found: a vector for a
+            # given text and model never changes.
+            held = f"vectors:{embedder.model_name}:{embedder.dimension}"
+            cached = (derived or {}).get(held)
+            if cached is None:
+                cached = await load_cached(
+                    db, corpus_id, wanted, embedder.model_name, embedder.dimension
+                )
+                if derived is not None and len(cached) == len(wanted):
+                    derived[held] = cached
         except Exception:  # noqa: BLE001 - a cache miss or a dead model is not a failure
             embedder, cached = None, {}
 
@@ -735,7 +762,7 @@ async def query(
         if lexical_only:
             # The model-free rung, reached on purpose rather than by failure. This is
             # the same call the no-model degradation makes.
-            return select(full, request, intent, None, lexical=True)
+            return select(full, request, intent, None, lexical=True, derived=derived)
         if embedder is None:
             from verilore.api.services.embedder import Embedder as Lazy
 
@@ -746,6 +773,7 @@ async def query(
                 Lazy(),
                 claim_vectors=cached or None,
                 fresh=fresh,
+                derived=derived,
             )
         return select(
             full,
@@ -754,10 +782,11 @@ async def query(
             embedder,
             claim_vectors=cached or None,
             fresh=fresh,
+            derived=derived,
         )
 
     def retrieve_lexically():
-        return select(full, request, intent, None, lexical=True)
+        return select(full, request, intent, None, lexical=True, derived=derived)
 
     try:
         result = await to_thread(retrieve)
