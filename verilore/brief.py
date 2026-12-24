@@ -803,23 +803,50 @@ def render_brief(
 
     def settle(chosen: list[dict[str, Any]]):
         overruled: list[dict[str, Any]] = []
-        for _pair, a, b in pairs_in(chosen):
+        found = pairs_in(chosen)
+        for _pair, a, b in found:
             if a["must"] != b["must"] and _disagree(a, b, _pair.reasons):
                 loser = b if a["must"] else a
                 if loser not in overruled:
                     overruled.append(loser)
         served = [entry for entry in chosen if entry not in overruled]
+        if overruled:
+            found = pairs_in(served)
         apart = [
             (pair, a, b)
-            for pair, a, b in pairs_in(served)
+            for pair, a, b in found
             if a["must"] == b["must"] and _disagree(a, b, pair.reasons)
         ]
-        return served, apart, overruled
+        return served, apart, overruled, found
 
-    served, apart, overruled = settle(kept)
-    while served and size(render(served, [(a, b) for _p, a, b in apart], overruled)) > limit:
-        kept.remove(max(kept, key=lambda entry: rank[id(entry)]))
-        served, apart, overruled = settle(kept)
+    def fits(settled) -> bool:
+        served, apart, overruled, _found = settled
+        if not served:
+            return True
+        return size(render(served, [(a, b) for _p, a, b in apart], overruled)) <= limit
+
+    # How many lines give way is searched for, not counted up to: each try finds the
+    # pairs of what is left again, and a hundred similar lines took a hundred tries.
+    kept.sort(key=lambda entry: rank[id(entry)])
+    settled = settle(kept)
+    if not fits(settled):
+        too_many, enough = len(kept), 0
+        settled = settle([])
+        while too_many - enough > 1:
+            middle = (too_many + enough) // 2
+            tried = settle(kept[:middle])
+            if fits(tried):
+                enough, settled = middle, tried
+            else:
+                too_many = middle
+        # A dropped line can put two others side by side again, so a few more lines
+        # can fit where one more did not.
+        for more in range(enough + 5, enough + 1, -1):
+            if more < len(kept) and fits(tried := settle(kept[:more])):
+                enough, settled = more, tried
+                break
+        del kept[enough:]
+    served, apart, overruled, found = settled
 
     moved = {id(entry) for _pair, a, b in apart for entry in (a, b)}
     printed = sorted(
@@ -833,7 +860,7 @@ def render_brief(
     ]
     for _pair, a, b in apart:
         kept_ids += [claim_id for claim_id in a["ids"] + b["ids"] if claim_id not in kept_ids]
-    pairs = [pair for pair, _a, _b in pairs_in(served)]
+    pairs = [pair for pair, _a, _b in found]
     gone = counted(overruled)
     return Brief(
         text=render(served, [(a, b) for _p, a, b in apart], overruled),

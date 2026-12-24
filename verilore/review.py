@@ -226,43 +226,63 @@ def _line(claim: Any) -> dict[str, str]:
     }
 
 
-def _compared(
-    a: dict[str, str], b: dict[str, str], words_a: frozenset[str], words_b: frozenset[str], weight
-) -> tuple[list[str], float]:
+@dataclass(frozen=True, slots=True)
+class _Said:
+    """What comparing one line with others needs to know, read from it once."""
+
+    line: dict[str, str]
+    words: frozenset[str]
+    numbers: frozenset[str]
+    label: str | None
+    negated: bool
+    verb: str
+
+
+def _said(line: dict[str, str]) -> _Said:
+    text = line["claim"]
+    return _Said(
+        line, _terms(text), _numbers(text), _label(text), bool(_NEGATION.search(text)), _verb(text)
+    )
+
+
+_verb = lru_cache(maxsize=65536)(_instruction)
+
+
+def _compared(a: _Said, b: _Said, weight) -> tuple[list[str], float]:
     """Why two lines should be compared, and how alike they are. No reason, no pair."""
-    if a["path"] == b["path"] or _template_siblings(a["path"], b["path"]):
-        return [], 0.0
-    label_a, label_b = _label(a["claim"]), _label(b["claim"])
-    if label_a and label_b and label_a != label_b:
+    if a.label and b.label and a.label != b.label:
         # Two rows of a table, about two different things.
         return [], 0.0
-    shared = words_a & words_b
+    shared = a.words & b.words
     if not shared:
         return [], 0.0
-    common = sum(weight(w) for w in shared)
-    score = common / sum(weight(w) for w in words_a | words_b)
+    common = sum(map(weight, shared))
+    score = common / sum(map(weight, a.words | b.words))
+    if score < SAME_INSTRUCTION and len(shared) < 2:
+        # Below every bar a reason has: `contained` needs two shared words.
+        return [], 0.0
     reasons: list[str] = []
     if score >= NEARLY_SAME:
         reasons.append("nearly the same words")
-    numbers_a, numbers_b = _numbers(a["claim"]), _numbers(b["claim"])
-    if numbers_a and numbers_b and numbers_a != numbers_b:
-        shorter = min(sum(weight(w) for w in words_a), sum(weight(w) for w in words_b))
-        contained = (
+    if a.numbers and b.numbers and a.numbers != b.numbers:
+        only_a, only_b = a.numbers - b.numbers, b.numbers - a.numbers
+        if score >= NUMBERS_DIFFER or (
             len(shared) >= 2
-            and common / shorter >= SHORTER_CONTAINED
-            and bool(numbers_a - numbers_b and numbers_b - numbers_a)
-        )
-        if score >= NUMBERS_DIFFER or contained:
-            only_a = ", ".join(sorted(numbers_a - numbers_b)) or "-"
-            only_b = ", ".join(sorted(numbers_b - numbers_a)) or "-"
-            reasons.append(f"different numbers: {only_a} / {only_b}")
-    if bool(_NEGATION.search(a["claim"])) != bool(_NEGATION.search(b["claim"])) and (
-        score >= POLARITY_DIFFERS
-    ):
+            and only_a
+            and only_b
+            and common / min(sum(map(weight, a.words)), sum(map(weight, b.words)))
+            >= SHORTER_CONTAINED
+        ):
+            left, right = ", ".join(sorted(only_a)) or "-", ", ".join(sorted(only_b)) or "-"
+            reasons.append(f"different numbers: {left} / {right}")
+    if a.negated != b.negated and score >= POLARITY_DIFFERS:
         reasons.append('one says "not" and the other does not')
-    verb = _instruction(a["claim"])
-    if not reasons and verb and verb == _instruction(b["claim"]) and score >= SAME_INSTRUCTION:
+    if not reasons and a.verb and a.verb == b.verb and score >= SAME_INSTRUCTION:
         reasons.append("the same instruction with different details")
+    if reasons and (
+        a.line["path"] == b.line["path"] or _template_siblings(a.line["path"], b.line["path"])
+    ):
+        return [], 0.0
     return reasons, score
 
 
@@ -272,8 +292,13 @@ def _weigher(lines: int, frequency: dict[str, int]):
     # the weights swing. Below a hundred this is close to plain word overlap.
     total = max(lines, 100)
 
+    weights: dict[str, float] = {}
+
     def weight(word: str) -> float:
-        return math.log((total + 1) / (frequency.get(word, 0) + 1)) + 1.0
+        found = weights.get(word)
+        if found is None:
+            found = weights[word] = math.log((total + 1) / (frequency.get(word, 0) + 1)) + 1.0
+        return found
 
     return weight
 
@@ -301,6 +326,8 @@ def pairs_with(claim: Any, claims: Iterable[Any], *, limit: int = 3) -> list[Pai
             frequency[word] = frequency.get(word, 0) + 1
     weight = _weigher(len(lines), frequency)
 
+    me = _said(mine)
+
     def plain(text: str) -> str:
         return " ".join(re.findall(r"\w+", text.casefold()))
 
@@ -309,7 +336,7 @@ def pairs_with(claim: Any, claims: Iterable[Any], *, limit: int = 3) -> list[Pai
         other = lines[at]
         if other["id"] == mine["id"] or plain(other["claim"]) == plain(mine["claim"]):
             continue
-        reasons, score = _compared(mine, other, own, words[at], weight)
+        reasons, score = _compared(me, _said(other), weight)
         if reasons:
             identity = pair_id(mine["id"], other["id"])
             found.append(Pair(identity, mine, other, tuple(reasons), round(score, 3)))
@@ -335,7 +362,8 @@ def likely_pairs(
     """
     lines = [_line(claim) for claim in claims]
     lines = [line for line in lines if line["claim"] and len(line["claim"].split()) <= MAX_WORDS]
-    words = [_terms(line["claim"]) for line in lines]
+    said = [_said(line) for line in lines]
+    words = [one.words for one in said]
     frequency: dict[str, int] = {}
     for bag in words:
         for word in bag:
@@ -357,10 +385,10 @@ def likely_pairs(
     found: list[Pair] = []
     skipped = 0
     for left, right in sorted(candidates):
-        a, b = lines[left], lines[right]
-        reasons, score = _compared(a, b, words[left], words[right], weight)
+        reasons, score = _compared(said[left], said[right], weight)
         if not reasons:
             continue
+        a, b = lines[left], lines[right]
         identity = pair_id(a["id"], b["id"])
         if identity in settled_ids:
             skipped += 1
