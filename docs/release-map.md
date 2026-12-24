@@ -75,9 +75,9 @@ the existing `M015` / `M015.1` pattern for the same release line and is recorded
 
 ## Current release
 
-**The release being prepared is `v0.12.4`**: `pyproject.toml` says `0.12.4` and
-`CHANGELOG.md` has its `[v0.12.4]` entry. The owner tags it. The current release
-on PyPI is `v0.12.3`, tagged at `ff2c68f`. Install from PyPI:
+**The current release is `v0.12.4`**, tagged at `aca09c4` and published on PyPI.
+`pyproject.toml` says `0.12.4` and `CHANGELOG.md` has its `[v0.12.4]` entry.
+`v0.12.3`, the release before it, is tagged at `ff2c68f`. Install from PyPI:
 
 ```
 uv tool install --python 3.13 verilore

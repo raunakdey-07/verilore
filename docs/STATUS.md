@@ -41,8 +41,8 @@ row by row, including the two rows whose harness no longer runs at this head.
 | | |
 |---|---|
 | package version | `0.12.4` (`pyproject.toml`) |
-| latest tag | **`v0.12.3`** at `ff2c68f`. `v0.12.2` remains at `10afe2b`, `v0.12.1` at `77bbfbf`, `v0.12.0` at `0918618` |
-| `v0.12.4` state | prepared on `main`; the owner tags it |
+| latest tag | **`v0.12.4`** at `aca09c4`. `v0.12.3` remains at `ff2c68f`, `v0.12.2` at `10afe2b`, `v0.12.1` at `77bbfbf` |
+| `v0.12.4` state | tagged at `aca09c4` and published to PyPI and TestPyPI |
 | `v0.12.3` state | tagged at `ff2c68f` and published to PyPI |
 | `v0.12.2` state | tagged at `10afe2b` and published to PyPI |
 | `v0.12.1` state | tagged at `77bbfbf` and published to PyPI and TestPyPI |
