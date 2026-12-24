@@ -546,6 +546,7 @@ def bounded_pack(full: MemoryResponse, budget: int) -> MemoryResponse:
         match_margin=full.match_margin,
         candidates=list(full.candidates),
         unmatched_subparts=list(full.unmatched_subparts),
+        disagreements=list(full.disagreements),
         truncated=True,
     )
     size = len(result.canonical_json())

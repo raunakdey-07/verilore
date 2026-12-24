@@ -494,6 +494,11 @@ numbers for one fact, one saying "not", the same instruction with different
 details, or nearly the same words. It is lexical, so two lines that share no
 word are not paired.
 
+`recall` uses the same pairs. When the line it answers with is in one, it names the
+other line and its document, and does not say "clear answer". Over HTTP, MCP and the
+SDK the pair is in `disagreements`, and `match_status` is `ambiguous` when the two
+state a difference.
+
 ```python
 from verilore.review import render_review, render_review_html
 

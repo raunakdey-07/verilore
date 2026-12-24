@@ -87,7 +87,8 @@ class Conflict(Contract):
 #: Whether the ranking can be acted on as-is.
 #:
 #: `confident`  -- rank 1 clears the abstention floor and beats rank 2 by the margin.
-#: `ambiguous`  -- it does not, so the caller must adjudicate `candidates` itself.
+#: `ambiguous`  -- it does not, so the caller must adjudicate `candidates` itself; or
+#:                 another approved line says something else (`disagreements`).
 #: `abstained`  -- nothing cleared the floor. This is a stated answer, not an empty one.
 MatchStatus = Literal["confident", "ambiguous", "abstained"]
 
@@ -113,6 +114,19 @@ class Candidate(Contract):
     version_ids: list[str]
     path: str
     quotes: list[str]
+
+
+class Disagreement(Contract):
+    """An approved line that `review` pairs with one in the answer.
+
+    `reasons` is why, as `verilore review` says it: "different numbers: 48 / 60".
+    """
+
+    claim_id: str
+    other_id: str
+    other_claim: str
+    other_path: str
+    reasons: list[str]
 
 
 class Change(Contract):
@@ -216,6 +230,9 @@ class MemoryResponse(Contract):
     #: Derived from the ranking, like the other diagnostics; excluded from the
     #: digest for the same reason.
     unmatched_subparts: list[str] = Field(default_factory=list, exclude=True)
+    #: Approved lines from other documents that `review` pairs with a line in this
+    #: answer. When one states a difference, `match_status` is `ambiguous`.
+    disagreements: list[Disagreement] = Field(default_factory=list, exclude=True)
     #: Approved claims in scope that `current` and `pack` left out because their
     #: `valid_until` has passed. A diagnostic like the others: it lets a brief
     #: say "2 expired" without changing a byte of what was answered.
@@ -235,6 +252,7 @@ class MemoryResponse(Contract):
         "match_margin",
         "candidates",
         "unmatched_subparts",
+        "disagreements",
         "expired_count",
         "omitted_counts",
     )
@@ -275,6 +293,7 @@ class MemoryResponse(Contract):
             "match_margin": self.match_margin,
             "candidates": [c.model_dump(mode="json") for c in self.candidates],
             "unmatched_subparts": list(self.unmatched_subparts),
+            "disagreements": [d.model_dump(mode="json") for d in self.disagreements],
             "expired_count": self.expired_count,
             "omitted_counts": dict(self.omitted_counts),
         }
@@ -306,6 +325,7 @@ class MemoryWire(MemoryResponse):
     match_margin: float | None = None
     candidates: list[Candidate] = Field(default_factory=list)
     unmatched_subparts: list[str] = Field(default_factory=list)
+    disagreements: list[Disagreement] = Field(default_factory=list)
     expired_count: int = 0
     omitted_counts: dict[str, int] = Field(default_factory=dict)
 
