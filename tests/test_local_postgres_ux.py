@@ -637,3 +637,15 @@ def test_a_refused_connection_is_clean_in_a_real_process(command, tmp_path):
     assert "Traceback (most recent call last)" not in combined, combined
     assert "asyncpg" not in combined, combined
     assert "database" in combined.lower()
+
+
+def test_compose_starts_the_database_ci_tests_and_no_model():
+    """`docker compose up` waited for a model server that memory never calls."""
+    import yaml
+
+    from verilore.cli.postgres import DEFAULT_IMAGE
+
+    services = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
+    assert DEFAULT_IMAGE.endswith(services["postgresql"]["image"])
+    assert services["ollama"]["profiles"] == ["llm"]
+    assert "ollama" not in services["backend"]["depends_on"]

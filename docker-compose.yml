@@ -5,7 +5,8 @@ version: "3.8"
 
 services:
   postgresql:
-    image: ankane/pgvector
+    # What `verilore init` starts and CI tests against.
+    image: pgvector/pgvector:pg15
     # `log_error_verbosity = terse` is here because PostgreSQL's *own* server log
     # writes row content. At the default setting a constraint failure logs
     #
@@ -41,7 +42,10 @@ services:
       timeout: 5s
       retries: 5
 
+  # Only for `ask`, `summarize` and `interview`, which write with a local model:
+  # `docker compose --profile llm up`. Memory (`brief`, `check`, `recall`) calls none.
   ollama:
+    profiles: ["llm"]
     image: ollama/ollama
     container_name: ollama
     volumes:
@@ -67,8 +71,6 @@ services:
       - "8000:8000"
     depends_on:
       postgresql:
-        condition: service_healthy
-      ollama:
         condition: service_healthy
     environment:
       # A published port plus an unauthenticated service plus a database
