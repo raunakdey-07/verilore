@@ -104,7 +104,8 @@ def test_what_is_under_an_undecided_or_struck_line_is_a_draft():
 def test_code_and_a_table_of_contents_are_left_out():
     assert (
         _lines(
-            "# Plan\n\n- [Design](#design)\n  - [Risks](#risks)\n\nRun this:\n\n    - flag --all of it\n"
+            "# Plan\n\n- [Design](#design)\n  - [Risks](#risks)\n\n"
+            "Run this:\n\n    - flag --all of it\n"
         )
         == {}
     )
