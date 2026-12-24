@@ -6,6 +6,8 @@ model on a running server to write something, which is not what Verilore is for.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 import typer
 from typer.testing import CliRunner
@@ -13,6 +15,11 @@ from typer.testing import CliRunner
 from verilore.cli.main import COMMANDS, REMOVED_NEXT, WELCOME, app
 
 run = CliRunner()
+
+
+def _help() -> str:
+    """`verilore --help` as it reads. Typer colours it on GitHub Actions, terminal or not."""
+    return re.sub(r"\x1b\[[0-9;]*m", "", run.invoke(app, ["--help"]).output)
 
 
 def _commands():
@@ -28,7 +35,7 @@ def test_every_command_that_is_shown_has_a_place():
 
 def test_the_everyday_commands_come_first(monkeypatch):
     monkeypatch.setenv("COLUMNS", "100")
-    out = run.invoke(app, ["--help"]).output
+    out = _help()
     places = [out.index(panel) for panel in COMMANDS]
     assert places == sorted(places)
     for name in ("init", "ingest-repo", "brief", "check"):
@@ -46,7 +53,7 @@ def test_a_retired_command_still_runs_and_says_what_to_use(name, monkeypatch):
     monkeypatch.setattr(httpx, "post", down)
     monkeypatch.setattr(httpx, "get", down)
     assert _commands()[name].hidden
-    assert f" {name} " not in run.invoke(app, ["--help"]).output
+    assert f" {name} " not in _help()
     result = run.invoke(app, [name] if name == "timeline" else [name, "x"])
     assert f"`verilore {name}` goes away in 0.13. Use instead: " in result.stderr
     assert "API error: no server" in result.stderr
