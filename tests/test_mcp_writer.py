@@ -38,8 +38,7 @@ def test_the_writer_profile_offers_the_five_tools_the_procedure_names(server):
         assert name in server.mcp.instructions or name in ("memory_remember", "list_corpora")
 
 
-def test_all_or_nothing_set_keeps_every_tool_and_a_list_keeps_what_it_names(server):
-    assert len(server.apply_tool_profile(None)) == 19
+def test_all_keeps_every_tool_and_a_list_keeps_what_it_names(server):
     assert len(server.apply_tool_profile("all")) == 19
     kept = server.apply_tool_profile("memory_brief, memory_check")
     assert sorted(kept) == ["memory_brief", "memory_check"]

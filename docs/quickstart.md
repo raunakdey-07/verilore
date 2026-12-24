@@ -375,42 +375,24 @@ verilore-mcp
 }
 ```
 
-An agent asks `memory_recall` for an answer and `memory_explain` when it wants to
-know why the answer is trustworthy. Both return the same authoritative memory the
-CLI and the SDK do, with the same receipt. OpenCode, Zed and Claude Code each take
-a different shape of the same block; [connecting an agent](mcp.md) has all three,
-what comes back, and the two argument mistakes that cost a debugging session.
-
-The arguments are one object deep, and **both** `request` and `request.corpus` are
-required. This is the shape that works, and the shape an agent will get wrong if
-it is not shown:
+An agent is offered six tools: `memory_brief` before it writes, `memory_check` after,
+`memory_recall` and `memory_history` for a question, `memory_remember` to propose a line
+and `list_corpora`. A question and a corpus are all `memory_recall` needs:
 
 ```json
 {
   "name": "memory_recall",
-  "arguments": {
-    "request": {
-      "corpus": "default",
-      "query": "Which datastore did we choose?"
-    }
-  }
+  "arguments": { "question": "Which datastore did we choose?", "corpus": "default" }
 }
 ```
 
-Passing `{"question": "..."}` instead fails with
-`1 validation error ... request Field required`, and so does passing `request`
-without `corpus`. The full argument schema — including `as_of`, `intent` and
-`budget` — is available from the server itself: start it, then ask the client
-for `tools/list`, or read each tool's `inputSchema`.
+It answers as the command line does, with the source and the date. OpenCode, Zed and
+Claude Code each take a different shape of the block above; [connecting an
+agent](mcp.md) has all three, the thirteen other tools, and what comes back.
 
 ```bash
 verilore-mcp
 ```
-
-Fifteen tools are advertised. `memory_recall`, `memory_explain`, `memory_current`,
-`memory_history`, `memory_changes`, `memory_evidence`, `memory_as_of` and
-`memory_replay` all take that same `request` object; `search`, `sync_repo`,
-`list_corpora`, `memory_pack` and `memory_snapshot` take their own.
 
 ---
 

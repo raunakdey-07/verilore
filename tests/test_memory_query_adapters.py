@@ -134,7 +134,8 @@ async def test_query_schemas_are_shared():
         "$ref": "#/components/schemas/MemoryWire"
     }
     tools = {tool.name: tool for tool in await mcp_server.mcp.list_tools()}
-    tool = tools["memory_recall"]
+    # `memory_recall` takes plain arguments; `memory_query` is the same read, typed.
+    tool = tools["memory_query"]
     assert tool.input_schema["required"] == ["request"]
     assert without_titles(tool.input_schema["$defs"]["MemoryRequest"]) == without_titles(
         MemoryRequest.model_json_schema()
@@ -169,7 +170,9 @@ async def test_invalid_query_never_executes(client, service, body):
     response = await client.post("/api/memory/query", json=body)
     assert response.status_code == 422
     with pytest.raises(ToolError):
-        await mcp_server.mcp.call_tool("memory_recall", {"request": body})
+        await mcp_server.mcp.call_tool("memory_query", {"request": body})
+    refused = await mcp_server.mcp.call_tool("memory_recall", {"request": body})
+    assert refused.is_error and "invalid_request" in refused.content[0].text
     service.execute.assert_not_called()
 
 
