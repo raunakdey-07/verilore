@@ -13,7 +13,9 @@ config = context.config
 
 # Interpret the config file for Python logging
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # `verilore init` runs this inside its own process. By default `fileConfig` turns off
+    # every logger that already exists, the application's own included, for good.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Set target metadata
 target_metadata = None  # We'll use raw SQL migrations
