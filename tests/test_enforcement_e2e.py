@@ -53,6 +53,7 @@ from tenant_harness import (
     runtime_url,
     sync_url,
 )
+from test_tenant_isolation import erase_the_shared_tenants
 from verilore.api.services.db_url import sync_url as to_sync_url
 
 pytestmark = [pytest.mark.asyncio, requires_tenant_db]
@@ -181,11 +182,13 @@ async def world(enforced_secret, monkeypatch):
     monkeypatch.setattr(db_module, "async_engine", engine)
     monkeypatch.setattr(db_module, "AsyncSessionLocal", factory)
 
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        yield World(client, db_module, engine, credentials)
-
-    await engine.dispose()
+    try:
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            yield World(client, db_module, engine, credentials)
+    finally:
+        await engine.dispose()
+        erase_the_shared_tenants()
 
 
 # ---------------------------------------------------------------------------
@@ -400,7 +403,7 @@ async def test_credential_create_list_revoke_refused(world):
         response = await world.post(
             "/api/memory/query",
             None,
-            json={"corpus": ALPHA_CORPORA["brand"], "query": "launch date"},
+            json={"corpus": ALPHA_CORPORA["brand"], "query": "battery"},
             headers={"Authorization": f"Bearer {secret}"},
         )
         assert response.status_code == 200, response.text
@@ -416,7 +419,7 @@ async def test_credential_create_list_revoke_refused(world):
         response = await world.post(
             "/api/memory/query",
             None,
-            json={"corpus": ALPHA_CORPORA["brand"], "query": "launch date"},
+            json={"corpus": ALPHA_CORPORA["brand"], "query": "battery"},
             headers={"Authorization": f"Bearer {secret}"},
         )
         assert response.status_code in (401, 403), response.status_code

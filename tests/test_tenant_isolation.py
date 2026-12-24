@@ -178,6 +178,20 @@ def _reset(conn) -> None:
     conn.execute(sa.text("DELETE FROM corpora WHERE id = ANY(:ids)"), {"ids": ids or [""]})
 
 
+def erase_the_shared_tenants() -> None:
+    """The two organisations again, with nothing in them.
+
+    Several files use these names, and which of them ran before on this worker's
+    database is not something a test can know.
+    """
+    engine = sa.create_engine(sync_url())
+    try:
+        with engine.begin() as conn:
+            _reset(conn)
+    finally:
+        engine.dispose()
+
+
 def _provision() -> None:
     """Create the runtime role and prove it is actually least-privileged.
 

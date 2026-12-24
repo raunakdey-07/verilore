@@ -153,6 +153,21 @@ def _logging_as_it_was():
         yield
 
 
+@pytest.fixture(autouse=True)
+def _settings_as_they_were():
+    """Nor a setting. The MCP server and the runtime set their own when they start,
+    which is right for a process of theirs and wrong for the next test in this one."""
+
+    def settings():
+        return {name: value for name, value in os.environ.items() if name.startswith("VERILORE_")}
+
+    before = settings()
+    yield
+    for name in settings().keys() - before.keys():
+        del os.environ[name]
+    os.environ.update(before)
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     """With `VERILORE_TEST_OFFLINE=1`, a test that failed only because the
