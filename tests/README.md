@@ -1,6 +1,8 @@
 # Tests
 
-`pytest -q -rs` from the repository root is the whole suite. This file is about
+`pytest -q -rs` from the repository root is the whole suite, and `pytest -q -n 4 --dist
+loadfile` is the same in a fraction of the time: each worker builds a database of its
+own. Keep `loadfile`, because module fixtures start servers and rotate secrets. This file is about
 the two environment variables that decide **which database it runs against**,
 because they do not name the same database and nothing in a passing run used to
 say so.

@@ -22,6 +22,8 @@ from __future__ import annotations
 import os
 import secrets as _secrets
 import uuid
+from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
@@ -145,6 +147,22 @@ def load_provision_sql(
     return script
 
 
+@contextmanager
+def one_at_a_time():
+    """Hold a lock every worker of `pytest -n` shares.
+
+    Each worker has its own database, but roles belong to the whole server: two workers
+    that run `runtime_roles.sql` at once update the same row of `pg_authid`, and one
+    fails with "tuple concurrently updated".
+    """
+    import fcntl
+    import tempfile
+
+    with open(Path(tempfile.gettempdir()) / f"verilore-tests-{os.getuid()}.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def apply_provision_sql(sql: str | None = None) -> None:
     """Run the provisioning script as one batch, the way `psql -f` would.
 
@@ -154,7 +172,7 @@ def apply_provision_sql(sql: str | None = None) -> None:
     """
     engine = sa.create_engine(sync_url())
     try:
-        with engine.begin() as conn:
+        with one_at_a_time(), engine.begin() as conn:
             conn.connection.driver_connection.cursor().execute(
                 PROVISION_SQL if sql is None else sql
             )

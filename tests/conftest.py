@@ -41,6 +41,17 @@ def pytest_sessionstart(session) -> None:
         session.config._verilore_state_dir = private  # removed with the session
         os.environ["VERILORE_STATE_DIR"] = private.name
 
+    if session.config.getoption("numprocesses", None) and not hasattr(
+        session.config, "workerinput"
+    ):
+        # `pytest -n 4`: this process only hands out test files. Each worker is a
+        # session of its own and builds its own database below.
+        return
+    if hasattr(session.config, "workerinput"):
+        # One thread per worker for the model: four workers with four threads each
+        # wait for one another. The vectors are identical either way.
+        os.environ.setdefault("VERILORE_ONNX_THREADS", "1")
+
     if os.getenv("VERILORE_TEST_DB", "session").lower() == "off":
         print(
             "\n[tests] VERILORE_TEST_DB=off: running against DATABASE_URL as-is. "

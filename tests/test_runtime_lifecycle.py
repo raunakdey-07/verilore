@@ -100,7 +100,7 @@ def child_output(process: subprocess.Popen | None, limit: int = 2000) -> str:
 
 
 def wait_until(
-    runtime_module, process: subprocess.Popen | None = None, timeout: float = 300.0
+    runtime_module, process: subprocess.Popen | None = None, timeout: float = 60.0
 ) -> None:
     """Wait for `ready`, not merely for reachable.
 
@@ -254,7 +254,7 @@ def test_a_stale_socket_is_replaced_not_surfaced_as_an_error(tmp_path):
             wait_until(runtime_module)
             assert runtime_module.status().state == "ready"
         finally:
-            for pid in _runtime_pids():
+            for pid in _runtime_pids(state):
                 with contextlib.suppress(OSError):
                     os.kill(pid, signal.SIGTERM)
             process.terminate()
@@ -641,17 +641,22 @@ def test_the_socket_is_private_and_never_a_port(tmp_path):
             stop(runtime_module, process)
 
 
-def _runtime_pids() -> list[int]:
-    """Every running runtime, by the module name it was launched as."""
+def _runtime_pids(state: Path) -> list[int]:
+    """The running runtimes of this state folder, by the module they were launched as.
+
+    Not every runtime on the machine: that stopped the developer's own, and the one
+    another worker of `pytest -n` was testing.
+    """
     found = []
     for entry in Path("/proc").iterdir():
         if not entry.name.isdigit():
             continue
         try:
             cmdline = (entry / "cmdline").read_bytes().decode("utf-8", "replace")
+            environ = (entry / "environ").read_bytes().split(b"\0")
         except OSError:
             continue
-        if "verilore.runtime" in cmdline or "verilore" + ".runtime" in cmdline:
+        if "verilore.runtime" in cmdline and f"VERILORE_STATE_DIR={state}".encode() in environ:
             found.append(int(entry.name))
     return found
 

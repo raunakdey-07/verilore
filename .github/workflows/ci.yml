@@ -24,7 +24,7 @@ jobs:
   tests:
     name: Lint and Test
     runs-on: ubuntu-latest
-    timeout-minutes: 44
+    timeout-minutes: 20
 
     services:
       postgres:
@@ -386,13 +386,18 @@ jobs:
       # a tracked artifact that a workstation run overwrites, and a runner
       # overwriting it would put a runner's numbers in a commit that never
       # produced them.
+      #
+      # `-n 4`: one worker per processor, each with a database of its own
+      # (`tests/conftest.py`). In one process this step was ten of the twelve minutes a
+      # pull request waited. `loadfile` keeps a file's tests in one worker, because
+      # module fixtures start servers and rotate secrets.
       - name: Run tests
         env:
           MEMORY_TEST_DATABASE_URL: postgresql://mpadmin:secret@localhost:5432/verilore
           HF_HUB_OFFLINE: "1"
           TRANSFORMERS_OFFLINE: "1"
         run: |
-          pytest -q -rs --junitxml=/tmp/pytest-main.xml
+          pytest -q -rs -n 4 --dist loadfile --durations=15 --junitxml=/tmp/pytest-main.xml
 
       # End-to-end proof that scope-token enforcement ON still works:
       # a random secret is rotated into the session DB, enforcement is

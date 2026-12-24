@@ -20,7 +20,7 @@ git clone https://github.com/raunakdey-07/verilore.git && cd verilore
 uv venv --python 3.13 && . .venv/bin/activate
 uv pip install -e '.[cli,mcp,dev]'
 verilore init        # starts a local PostgreSQL with pgvector (Podman or Docker)
-pytest -q
+pytest -q -n 4 --dist loadfile
 ```
 
 The same steps on macOS, Linux and WSL. uv, which the README installs Verilore

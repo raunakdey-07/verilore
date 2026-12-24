@@ -257,13 +257,14 @@ def test_the_session_is_told_to_optimise_the_graph():
     assert options.graph_optimization_level == ort.GraphOptimizationLevel.ORT_ENABLE_ALL
 
 
-def test_the_session_gets_one_thread_per_physical_core():
+def test_the_session_gets_one_thread_per_physical_core(monkeypatch):
     """The thread count is the physical cores, not the logical processors.
 
     onnxruntime's default is one thread per logical processor, and on a machine
     with SMT the two halves of a core fight for the same execution units. The
     vectors are bit-identical either way; the wall clock is not.
     """
+    monkeypatch.delenv("VERILORE_ONNX_THREADS", raising=False)
     cores = physical_cores()
     threads = _intra_op_threads()
     if cores is None:
@@ -275,10 +276,7 @@ def test_the_session_gets_one_thread_per_physical_core():
     assert threads <= (os.cpu_count() or cores)
 
 
-def test_the_thread_count_can_be_overridden():
+def test_the_thread_count_can_be_overridden(monkeypatch):
     """An operator whose machine this cannot see can say what to use."""
-    os.environ["VERILORE_ONNX_THREADS"] = "3"
-    try:
-        assert _intra_op_threads() == 3
-    finally:
-        os.environ.pop("VERILORE_ONNX_THREADS")
+    monkeypatch.setenv("VERILORE_ONNX_THREADS", "3")
+    assert _intra_op_threads() == 3
