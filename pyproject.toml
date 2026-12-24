@@ -126,6 +126,7 @@ torch = ["sentence-transformers>=2.5.0"]
 dev = [
     "pytest>=7.0.0",
     "pytest-asyncio>=0.23.0",
+    "pytest-xdist>=3.5.0",
     "black>=24.0.0",
     "flake8>=7.0.0",
 ]

@@ -17,7 +17,7 @@ dev:
 	fi
 
 test:
-	pytest -q
+	pytest -q -n 4 --dist loadfile
 
 eval:
 	python -m cli.main eval retrieval

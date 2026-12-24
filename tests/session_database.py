@@ -126,11 +126,12 @@ def _database_name() -> str:
 
 def create_session_database(base_url: str) -> str:
     """Build a fresh database and return the URL the suite should use."""
-    from tenant_harness import apply_provision_sql
+    from tenant_harness import apply_provision_sql, one_at_a_time
 
     name = _database_name()
     _database_statement(base_url, f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
-    _database_statement(base_url, f'CREATE DATABASE "{name}"')
+    with one_at_a_time():  # Two copies of `template1` at once can refuse each other.
+        _database_statement(base_url, f'CREATE DATABASE "{name}"')
 
     url = _with_database(base_url, name)
     previous, os.environ["DATABASE_URL"] = os.environ["DATABASE_URL"], url
