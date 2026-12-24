@@ -1385,27 +1385,49 @@ _WITHDRAWN = re.compile(
 )
 
 
-def _withdrawn(value: str) -> str | None:
-    """The state a status written in a document's text gives it, if it withdraws it."""
+#: What says that nobody has decided yet: "Proposed", "Draft 3", "Pending approval".
+_UNDECIDED_STATUS = re.compile(
+    r"^(?:(?:draft|proposed|proposal|wip|work\s+in\s+progress|unapproved|"
+    r"(?:in|under)\s+(?:review|discussion)|"
+    r"not\s+(?:yet\s+)?(?:approved|accepted|decided)|"
+    r"(?:pending|awaiting|waiting\s+for|needs)\s+(?:approval|review|a\s+decision|sign-?off))\b"
+    r"|pending\s*(?:$|[.,;(]))",
+    re.IGNORECASE,
+)
+#: What says that it was decided.
+_DECIDED_STATUS = re.compile(
+    r"^(?:accepted|approved|adopted|ratified|decided|final|in\s+(?:force|effect))\b"
+    r"(?!\s*[/|])"
+    r"(?!\s+(?:in\s+(?:part|principle)|if|when|once|until|pending|draft|against|not)\b)",
+    re.IGNORECASE,
+)
+
+
+def _status_of(value: str) -> str | None:
+    """The state a status written in a document's text gives it, if it is one."""
     value = re.sub(r"~~.*?~~", " ", value)
     value = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", value).strip()
     if value[:1] in ("[", "{", "<") or "|" in value or " / " in value:
         # A template's list of choices: "[proposed, rejected, deprecated]".
         return None
-    match = _WITHDRAWN.match(value.lstrip("*_`>- \u274c\u26d4\U0001f6ab"))
-    if not match:
-        return None
-    return "rejected" if match.group("word").lower() == "rejected" else "superseded"
+    value = value.lstrip("*_`>- \u274c\u26d4\U0001f6ab\u2705\U0001f7e2\U0001f7e1")
+    match = _WITHDRAWN.match(value)
+    if match:
+        return "rejected" if match.group("word").lower() == "rejected" else "superseded"
+    if _UNDECIDED_STATUS.match(value):
+        return "draft"
+    return "approved" if _DECIDED_STATUS.match(value) else None
 
 
 def stated_state(body: str) -> str | None:
-    """`superseded` or `rejected` when a document's own Status says so, else None.
+    """The state a document's own Status gives it, or None when it gives none.
 
     Decision records put their status in the text, and it was read as one more
-    line, so the decision a team had replaced was served as current. Only a
-    deliberate place counts: a `Status:` line above the first section, or the lines
-    of a `Status` section. "This was superseded in 2024" in a sentence is prose, and
-    a file with several `Status` sections holds several decisions, so it has none.
+    line, so the decision a team had replaced was served as current, and so was one
+    that says "Proposed". Only a deliberate place counts: a `Status:` line above the
+    first section, or the lines of a `Status` section. "This was superseded in 2024"
+    in a sentence is prose, and a file with several `Status` sections holds several
+    decisions, so it has none.
     """
     sections: list[list[str]] = []
     opening: list[str] = []
@@ -1434,19 +1456,25 @@ def stated_state(body: str) -> str | None:
     for line in opening:
         match = _STATUS_LINE.match(line)
         if match:
-            return _withdrawn(match.group("value"))
+            return _status_of(match.group("value"))
+    found = set()
     for line in sections[0] if sections else ():
         match = _STATUS_LINE.match(line)
-        state = _withdrawn(match.group("value") if match else line)
-        if state:
+        found.add(_status_of(match.group("value") if match else line))
+    # The section can be a log: "Accepted", then "Superseded by 4"; "Proposed", then
+    # "Accepted". What withdraws it wins, and a decision wins over the proposal.
+    for state in ("rejected", "superseded", "approved", "draft"):
+        if state in found:
             return state
     return None
 
 
 def with_stated_status(metadata: dict, body: str | None, stated: str | None = None) -> dict:
-    """`metadata` with `stated_status` when the document's text withdraws it.
+    """`metadata` with `stated_status` when the document's text withholds it.
 
-    Frontmatter wins: a document with a `status:` of its own keeps it. `stated`
+    Frontmatter wins: a document with a `status:` of its own keeps it. One whose text
+    says it was accepted is served as it always was, so nothing is recorded: a new key
+    would give every accepted decision a new version (see `with_unmarked_state`). `stated`
     gives the state instead of reading `body`, for a version already archived.
     """
     metadata = {k: v for k, v in (metadata or {}).items() if k != STATED_STATUS_KEY}
@@ -1501,10 +1529,20 @@ def unmarked_state(metadatas: Iterable[dict]) -> str | None:
     return None
 
 
-def with_unmarked_state(metadata: dict, state: str | None) -> dict:
-    """`metadata` with `default_status` set to `state` when it declares no state."""
+def is_unmarked(metadata: dict, body: str) -> bool:
+    """Whether neither the frontmatter nor the text of a document says what it is.
+
+    "Status: Accepted" in a decision says it. It does not make the folder one that
+    marks what it approved, though: beside accepted decisions, the other files of a
+    `docs/` folder say nothing because they never do.
+    """
+    return not declared_states(metadata) and stated_state(body) != "approved"
+
+
+def with_unmarked_state(metadata: dict, state: str | None, body: str = "") -> dict:
+    """`metadata` with `default_status` set to `state` when nothing says what it is."""
     metadata = dict(metadata or {})
-    if state and not declared_states(metadata):
+    if state and is_unmarked(metadata, body):
         metadata[DEFAULT_STATUS_KEY] = state
     else:
         metadata.pop(DEFAULT_STATUS_KEY, None)
@@ -1546,7 +1584,7 @@ def document_state(metadata: dict) -> tuple[str, list[str]]:
     Only `status`, `state`, `tags` and `draft: true` count; `title` and every
     other key are silent. An unknown `status`/`state` value warns `unknown_status:<value>` and
     counts as no status. Body text never sets state, but for a `Status` line or
-    section that withdraws the document (see `stated_state`). A document with no status
+    section that withholds the document (see `stated_state`). A document with no status
     is the `default_status` a folder sync gave it (see `unmarked_state`), else
     `default_state()`: approved, or a draft when `VERILORE_DEFAULT_STATE=draft`.
     """

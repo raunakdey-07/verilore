@@ -236,14 +236,16 @@ reads as one: a `Length` column (`150 characters`, `120 words`), and `3 at most`
 or `none` under `Hashtags` or `Emojis`. A plain number under `Hashtags` is a
 count, not a limit, and is not checked.
 
-**A decision that was replaced is withheld.** When the document has no `status:` in
-its frontmatter and its own Status says it is superseded, deprecated, obsolete,
-archived, replaced by another or rejected, no read serves it, as if the frontmatter
-said so. Two places count: a `Status:` line above the first section, and the lines
-of one `## Status` section, which is where adr-tools and MADR put it. A sync names
-each such file. "This was superseded in 2024" in a sentence changes nothing, and
-neither does "Superseded in part". `Status: Draft` and `Status: Proposed` in the text
-do not hold a document back; put `status: draft` in the frontmatter.
+**A decision's own Status is read.** When the document has no `status:` in its
+frontmatter and its own Status says it is superseded, deprecated, obsolete, archived,
+replaced by another or rejected, no read serves it, as if the frontmatter said so.
+`Proposed`, `Draft`, `In review` and `Pending approval` make it a draft, which `review`
+lists. `Accepted` and `Approved` serve it, also beside files that say `status:
+approved`. Two places count: a `Status:` line above the first section, and the lines
+of one `## Status` section, which is where adr-tools and MADR put it. In a section that
+is a log, what withdraws the decision counts first, then what accepts it. A sync names
+each file it withholds. "This was superseded in 2024" in a sentence changes nothing,
+and neither does "Superseded in part".
 
 **Not extracted:** fenced and indented code, HTML comments, link reference
 definitions, horizontal rules, block quotes, and a document's own `# title`. A

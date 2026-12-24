@@ -609,7 +609,7 @@ class IngestionService:
             content, path=path, collect_warnings=True
         )
         metadata = markdown_claims.with_stated_status(metadata, body)
-        metadata = markdown_claims.with_unmarked_state(metadata, unmarked)
+        metadata = markdown_claims.with_unmarked_state(metadata, unmarked, body)
         searchable = markdown_claims.is_searchable(metadata)
         # The body hash alone would not move when only the frontmatter status
         # changes, so an unsearchable document hashes differently: publishing a
@@ -781,7 +781,7 @@ class IngestionService:
         )
         # Stored with the version, so the fingerprint moves when it does.
         metadata = markdown_claims.with_stated_status(metadata, body)
-        metadata = markdown_claims.with_unmarked_state(metadata, unmarked)
+        metadata = markdown_claims.with_unmarked_state(metadata, unmarked, body)
         for warning in frontmatter_warnings:
             # A document whose frontmatter was not usable is a *different*
             # document from the one the author wrote, and the difference decides
@@ -1096,11 +1096,14 @@ class IngestionService:
             unmarked = None
             others: dict[str, dict] = {}
             own: dict = {}
+            says_nothing = True
             if unmarked_rule:
                 async with db.begin():
                     stored = await _stored_metadata(db, corpus_id)
                 others = {p: m for p, m in stored.items() if p != path}
-                own = markdown_claims.with_stated_status(*parse_markdown(content)[:2])
+                own, body = parse_markdown(content)[:2]
+                says_nothing = markdown_claims.is_unmarked(own, body)
+                own = markdown_claims.with_stated_status(own, body)
                 if unmarked_rule == "hold":
                     unmarked = markdown_claims.unmarked_state([*others.values(), own])
             result = await self._ingest_content(
@@ -1115,7 +1118,9 @@ class IngestionService:
                 unmarked=unmarked,
             )
         if unmarked_rule and result.get("success"):
-            for warning in _unmarked_warnings(path, own, others, held=unmarked is not None):
+            for warning in _unmarked_warnings(
+                path, own, others, held=unmarked is not None or not says_nothing
+            ):
                 result.setdefault("warnings", []).append(warning)
         return result
 
@@ -1232,10 +1237,11 @@ class IngestionService:
                 texts[rel_path] = _source_text(repo_path / rel_path, rel_path, repo_path)
             except Exception as exc:  # reported by the loop below, per document
                 texts[rel_path] = exc
+        parsed = {
+            rel: parse_markdown(value)[:2] for rel, value in texts.items() if isinstance(value, str)
+        }
         declared = {
-            rel: markdown_claims.with_stated_status(*parse_markdown(value)[:2])
-            for rel, value in texts.items()
-            if isinstance(value, str)
+            rel: markdown_claims.with_stated_status(*parts) for rel, parts in parsed.items()
         }
         withdrawn = sorted(
             rel for rel, m in declared.items() if markdown_claims.STATED_STATUS_KEY in m
@@ -1244,7 +1250,7 @@ class IngestionService:
         unmarked_paths = sorted(
             rel
             for rel, metadata in declared.items()
-            if unmarked and not markdown_claims.declared_states(metadata)
+            if unmarked and markdown_claims.is_unmarked(metadata, parsed[rel][1])
         )
         async with sync_session_scope() as db:
             # The rule is worked out again on every sync, so it can let a held

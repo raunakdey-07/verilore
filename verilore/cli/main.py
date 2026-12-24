@@ -2280,9 +2280,9 @@ def ingest_repo(
             f" and {len(withdrawn) - 5} more" if len(withdrawn) > 5 else ""
         )
         typer.echo(
-            f"  {len(withdrawn)} file(s) say in their own Status that they are superseded or "
-            f"rejected, so they are withheld: {shown}. Put `status: approved` at the top to "
-            "serve one.",
+            f"  {len(withdrawn)} file(s) say in their own Status that they are proposed, "
+            f"superseded or rejected, so they are withheld: {shown}. Put `status: "
+            "approved` at the top to serve one.",
             err=True,
         )
     if warned:
