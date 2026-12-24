@@ -14,6 +14,7 @@ from operator import mul
 
 from verilore.api.models.memory import MemoryRequest, MemoryResponse
 from verilore.api.services import similarity
+from verilore.words import INDIC_STOPWORDS, MARKS, composed
 
 # Function/temporal words are not independent evidence of a matching subject.
 STOP = frozenset("""a an the of for to in on at by from with without and or as well
@@ -27,11 +28,18 @@ about regarding both also same all any each one two know known knowledge
 stage checkpoint pilot cutover expansion federation clarification restored
 restoration deleted deletion historical history formerly earlier later old
 looking back today tomorrow setting aside ignore regardless between until
-""".split())
+""".split()) | INDIC_STOPWORDS
+
+#: A letter, then letters, digits and marks: the pattern below, for any script.
+_ANY_SCRIPT = re.compile(rf"[^\W\d_](?:[^\W_]|[{MARKS}])+")
 
 
 def terms(text: str) -> set[str]:
-    words = re.findall(r"[a-z][a-z0-9]+", text.casefold())
+    folded = text.casefold()
+    if folded.isascii():
+        words = re.findall(r"[a-z][a-z0-9]+", folded)
+    else:
+        words = _ANY_SCRIPT.findall(composed(folded))
     result = set()
     for word in words:
         if word in STOP:

@@ -59,6 +59,8 @@ from functools import lru_cache
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
+from verilore.words import INDIC_STOPWORDS, PLAIN_WORD, composed
+
 __all__ = [
     "Brief",
     "render_brief",
@@ -211,9 +213,8 @@ def is_rule(text: str, heading: str | None = None) -> bool:
 
 # ------------------------------------------------------------------- ranking
 
-_WORD = re.compile(r"[^\W_]+", re.UNICODE)
 #: Words a task is phrased in, which say nothing about what it is about.
-_STOP = frozenset(
+_STOP = INDIC_STOPWORDS | frozenset(
     "a an and are as at be by for from i in into is it its me my of on or our "
     "please that the their them this to us we with you your "
     "write writing draft create make generate give new one some short long "
@@ -244,7 +245,7 @@ def _terms(text: str) -> frozenset[str]:
     """
     return frozenset(
         _stem(word)
-        for word in (match.group(0).lower() for match in _WORD.finditer(text or ""))
+        for word in (word.lower() for word in PLAIN_WORD.findall(composed(text or "")))
         if word not in _STOP and (len(word) > 1 or word.isdigit())
     )
 

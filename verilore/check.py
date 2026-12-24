@@ -40,6 +40,14 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Any, Iterable
 
+from verilore.words import (
+    INDIC_STOPWORDS,
+    LETTERS,
+    NOT_AFTER_WORD,
+    NOT_BEFORE_WORD,
+    composed,
+)
+
 __all__ = [
     "Bound",
     "Finding",
@@ -598,7 +606,7 @@ def _text_pattern(text: str, exact: bool, joined: bool = True) -> re.Pattern[str
         body = re.sub(
             r"(?<=\w)\\?[\s\-\u2010\u2011](?=\w)", lambda _m: r"(?:\s+|[-\u2010\u2011])", body
         )
-    pattern = r"(?<![\w])" + body + plural + r"(?![\w])"
+    pattern = NOT_AFTER_WORD + body + plural + NOT_BEFORE_WORD
     return re.compile(pattern, 0 if exact else re.IGNORECASE)
 
 
@@ -760,11 +768,11 @@ _UNIT_FAMILY = {
     "year": "year",
     "years": "year",
 }
-_STOP = frozenset(
+_STOP = INDIC_STOPWORDS | frozenset(
     """a an and are as at be by for from has have in is it its of on or our the their this
     to was we with will your you all any every now just only new more most""".split()
 )
-_WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
+_WORD = LETTERS
 _NEGATION = re.compile(
     r"(?<![\w'])(?:not|no|never|don['’]t|cannot|can['’]t|under|over)(?![\w'])", re.I
 )
@@ -1121,7 +1129,7 @@ def _subject_words(text: str) -> tuple[frozenset[str], frozenset[str]]:
         stripped = pattern.sub(" ", stripped)
     words = frozenset(
         _stem(word.lower())
-        for word in _WORD.findall(stripped)
+        for word in _WORD.findall(composed(stripped))
         if word.lower() not in _STOP and len(word) > 1
     )
     return words, frozenset(_BARE_NUMBER.findall(stripped))

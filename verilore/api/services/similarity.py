@@ -32,8 +32,9 @@ measure that finds less but finds less of the *same* thing has not been improved
 from __future__ import annotations
 
 import math
-import re
 from collections.abc import Iterable
+
+from verilore.words import INDIC_STOPWORDS, words
 
 #: Words that carry no subject. Deliberately short: this is a "look at this"
 #: signal, and a long stopword list would stop a hint from ever firing on a
@@ -45,7 +46,7 @@ from collections.abc import Iterable
 #: `verilore history "What is the primary datastore?"` and
 #: `verilore history "primary datastore"` return the same timeline because of this
 #: line, and nothing else.
-STOPWORDS = frozenset(
+STOPWORDS = INDIC_STOPWORDS | frozenset(
     """a an the of for to in on at by from with without and or as well that this these those
     is are was were be been being do does did done we our us you your i me my it its them
     they their use uses used have has had can could would should shall will may might must
@@ -57,7 +58,7 @@ STOPWORDS = frozenset(
 
 def terms(text: str) -> frozenset[str]:
     """Content words of `text`: lowercased, digits and letters, stopwords gone."""
-    return frozenset(w for w in re.findall(r"\w+", text.casefold()) if w not in STOPWORDS)
+    return frozenset(w for w in words(text) if w not in STOPWORDS)
 
 
 def document_frequencies(documents: Iterable[Iterable[str]]) -> dict[str, int]:
