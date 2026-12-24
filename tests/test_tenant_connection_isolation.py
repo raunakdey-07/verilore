@@ -68,9 +68,10 @@ async def pooled(monkeypatch):
     that has to survive connection reuse.
     """
     from verilore.api.services import db as db_module
-    from test_tenant_isolation import _provision
+    from test_tenant_isolation import _provision, erase_the_shared_tenants
 
     _provision()
+    erase_the_shared_tenants()
 
     # Seeded *before* the monkeypatch below. `remember()` opens its own session
     # from the module-level `AsyncSessionLocal`, so seeding after the swap would
@@ -91,6 +92,7 @@ async def pooled(monkeypatch):
         yield factory, engine
     finally:
         await engine.dispose()
+        erase_the_shared_tenants()
 
 
 def _admin():

@@ -80,12 +80,13 @@ def _mount_failing_route(app, exc: Exception):
     async def _probe():  # pragma: no cover - exercised through the client
         raise exc
 
+    # Kept whole rather than searched for the path: a newer FastAPI holds an included
+    # router as one entry with no path of its own, and the route stayed for good.
+    before = list(app.router.routes)
     app.include_router(router)
 
     def remove():
-        app.router.routes[:] = [
-            route for route in app.router.routes if getattr(route, "path", None) != PROBE_PATH
-        ]
+        app.router.routes[:] = before
 
     return remove
 

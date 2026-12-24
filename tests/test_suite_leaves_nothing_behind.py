@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import io
 import logging
+import os
 
+import pytest
 from clean_build import ROOT, build_wheel
 from logging_guard import logging_as_it_was
 
@@ -59,3 +61,20 @@ def test_a_wheel_is_built_without_touching_the_checkout(tmp_path):
     before = written()
     assert build_wheel(tmp_path).name.startswith("verilore-")
     assert written() == before
+
+
+@pytest.mark.parametrize("turn", ["first", "second"])
+def test_a_setting_made_in_one_test_is_gone_in_the_next(turn):
+    assert "VERILORE_MADE_BY_A_TEST" not in os.environ, turn
+    os.environ["VERILORE_MADE_BY_A_TEST"] = "1"
+
+
+def test_the_failing_route_is_gone_when_its_test_ends():
+    from test_error_and_log_hygiene import _mount_failing_route
+    from verilore.api.main import app
+
+    before = list(app.router.routes)
+    remove = _mount_failing_route(app, RuntimeError("mounted for a test"))
+    assert len(app.router.routes) == len(before) + 1
+    remove()
+    assert app.router.routes == before
