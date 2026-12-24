@@ -2125,6 +2125,11 @@ def _unmarked_note(warning: dict) -> str:
             f"declare no status and are still served as approved: {field}. Sync their "
             "folder to hold them as drafts, or mark each one."
         )
+    if code == "withheld_by_its_text":
+        return (
+            f"this file's own Status says it is {field}, so it is withheld. Put `status: "
+            "approved` at the top to serve it."
+        )
     return f"{warning.get('path', '')}: {code}"
 
 
@@ -2275,6 +2280,17 @@ def ingest_repo(
             f"  {len(unmarked)} file(s) declare no status while others say `status: approved`, "
             f"so they are held as drafts: {shown}. Add `status: approved` to serve one, "
             "or `status: archived` to keep it for the record.",
+            err=True,
+        )
+    withdrawn = list(getattr(summary, "withdrawn", []) or [])
+    if withdrawn:
+        shown = ", ".join(withdrawn[:5]) + (
+            f" and {len(withdrawn) - 5} more" if len(withdrawn) > 5 else ""
+        )
+        typer.echo(
+            f"  {len(withdrawn)} file(s) say in their own Status that they are superseded or "
+            f"rejected, so they are withheld: {shown}. Put `status: approved` at the top to "
+            "serve one.",
             err=True,
         )
     if warned:

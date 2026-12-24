@@ -208,6 +208,9 @@ class SyncResponse(BaseModel):
     #: Documents the last sync held as drafts that this one serves as approved,
     #: because no document declares `status: approved` any more.
     promoted: list[str] = Field(default_factory=list)
+    #: Documents withheld because their own text says `Status: Superseded`, or
+    #: rejected.
+    withdrawn: list[str] = Field(default_factory=list)
 
 
 # --- Context packing ---

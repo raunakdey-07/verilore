@@ -194,8 +194,9 @@ uv venv --python 3.13 && . .venv/bin/activate && uv pip install -e '.[cli,mcp]'
 
 - **It does not decide what is true.** It records what was written, attributed,
   and quotes it back unchanged; nothing is inferred, summarised or merged.
-- **It reads a status, not a sentence.** A document that says "superseded by ..."
-  only in its text is served until its `status:` says so or a person rejects it.
+- **It reads a status, not a sentence.** `status: superseded` at the top withholds a
+  document, and so does a `Status` line or section in its text. A sentence that says
+  "this was superseded" does not: `verilore reject` does.
 - **`check` is exact, not a reader.** Banned words, wrong or made-up values,
   limits and channel rules. Tone, voice and what a sentence implies stay with a
   reviewer, and its report lists those rules under "Needs a reviewer".
