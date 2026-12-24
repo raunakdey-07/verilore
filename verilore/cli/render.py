@@ -421,6 +421,17 @@ def _in_force(changes, response=None) -> list:
     return list(sides.values())
 
 
+def _never_in_force(claim) -> str:
+    """What a recorded line was, when it was not approved: "(draft, notes/call.md)".
+
+    Without it a proposal and an archived policy read like values that once held.
+    """
+    state = getattr(claim, "info_state", None)
+    if state in (None, "approved"):
+        return ""
+    return f"  ({state}, {getattr(claim, 'path', 'unknown')})"
+
+
 def render_history(response: MemoryResponse) -> str:
     """The supersession chain, oldest first, as a readable progression.
 
@@ -460,7 +471,7 @@ def render_history(response: MemoryResponse) -> str:
         removed = _removed(change, previous)
         if not previous:
             for claim in current:
-                lines.append(f"{stamp}  recorded  {_sentence(claim.claim)}")
+                lines.append(f"{stamp}  recorded  {_sentence(claim.claim)}{_never_in_force(claim)}")
             if not current:
                 lines.append(f"{stamp}  recorded  {change.path}")
         elif change.memory_changed and current:
@@ -476,7 +487,9 @@ def render_history(response: MemoryResponse) -> str:
                     lines.append(f"{stamp}  {_sentence(target.claim)}")
                     lines.append(f"            superseded by  {_sentence(claim.claim)}")
                 else:
-                    lines.append(f"{stamp}  recorded  {_sentence(claim.claim)}")
+                    lines.append(
+                        f"{stamp}  recorded  {_sentence(claim.claim)}{_never_in_force(claim)}"
+                    )
         elif turned := _turned(previous, current):
             for claim in turned:
                 lines.append(f"{stamp}  now {claim.info_state}  {_sentence(claim.claim)}")
