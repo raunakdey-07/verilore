@@ -5,8 +5,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import re
+from pathlib import PurePosixPath
 from typing import Any
 
 import frontmatter
@@ -44,6 +46,17 @@ class FrontmatterWarning:
         self.path = path
         self.line = line
         self.field = field
+
+    @property
+    def hides_the_status(self) -> bool:
+        """Whether the document could be a draft and there is no telling.
+
+        Its lines are then not read. A field that only describes a document, such as a
+        date nobody can read, says nothing about whether to serve it.
+        """
+        return self.code in (self.UNPARSEABLE, self.CLAIMS_NOT_A_LIST) or (
+            self.code == self.INVALID_FIELD and self.field in ("status", "state")
+        )
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -122,6 +135,82 @@ def _known_fields(metadata: dict[str, Any]) -> dict[str, Any]:
     return named
 
 
+#: Fields that describe a document. None of them decides whether it is served.
+_TEXT_FIELDS = ("title", "document_type", "competition", "git_repo", "notebook", "summary")
+_DATE_FORMATS = ("%Y/%m/%d", "%d %B %Y", "%d %b %Y", "%B %d, %Y", "%b %d, %Y", "%B %d %Y")
+
+
+def _day(value: Any) -> datetime.date | None:
+    """The day a `date:` names: a date, a time, or the day written out."""
+    if isinstance(value, datetime.datetime):
+        return value.date()
+    if isinstance(value, datetime.date):
+        return value
+    text = " ".join(str(value).split())
+    if re.match(r"\d{4}-\d\d-\d\d(?:$|[T ])", text):
+        with contextlib.suppress(ValueError):
+            return datetime.date.fromisoformat(text[:10])
+    for form in _DATE_FORMATS:
+        with contextlib.suppress(ValueError):
+            return datetime.datetime.strptime(text, form).date()
+    return None
+
+
+def _readable(metadata: dict[str, Any], body: str, path: str) -> tuple[dict[str, Any], list[str]]:
+    """Frontmatter as other tools write it, in the types used here, and what was not.
+
+    Hugo writes a time under `date`, Obsidian writes no title, Jekyll writes tags as
+    one string, and an editor leaves `summary:` empty. Any of these failed the schema,
+    and a document whose frontmatter failed was archived with none of its lines: its
+    `status: approved` was read, and nothing it said could be found.
+    """
+    out = dict(metadata)
+    unread = []
+    for field in _TEXT_FIELDS:
+        value = out.get(field)
+        if value is None or isinstance(value, (dict, list)) or not str(value).strip():
+            if out.pop(field, None) is not None and value:
+                unread.append(field)
+        else:
+            out[field] = str(value)
+    if out.get("date") is not None:
+        day = _day(out["date"])
+        if day is None:
+            del out["date"]
+            unread.append("date")
+        else:
+            out["date"] = day
+    if "tags" in out:
+        tags = out["tags"]
+        if isinstance(tags, str):
+            tags = [tag for tag in re.split(r"\s*,\s*", tags.strip()) if tag]
+        elif tags is None:
+            tags = []
+        elif not isinstance(tags, (list, tuple)):
+            tags = [] if isinstance(tags, dict) else [tags]
+            if not tags:
+                unread.append("tags")
+        out["tags"] = [str(tag) for tag in tags if tag is not None]
+    for field in ("status", "state"):
+        value = out.get(field)
+        if isinstance(value, list) and len(value) == 1:
+            value = out[field] = value[0]
+        if value is None:
+            out.pop(field, None)
+        elif not isinstance(value, (dict, list)):
+            out[field] = str(value)
+        elif field == "state":
+            unread.append(field)  # The schema says it for `status`.
+    if not out.get("title"):
+        # What the document calls itself, or what its file is called.
+        named = (re.match(r"^#\s+(.+?)\s*#*\s*$", line.strip()) for line in body.splitlines())
+        heading = next((match for match in named if match), None)
+        title = heading.group(1).strip() if heading else PurePosixPath(path).stem
+        if title:
+            out["title"] = title
+    return out, unread
+
+
 def parse_markdown(
     raw: str, *, path: str = "", collect_warnings: bool = False
 ) -> tuple[dict[str, Any], str] | tuple[dict[str, Any], str, list[FrontmatterWarning]]:
@@ -177,18 +266,11 @@ def parse_markdown(
         result = ({}, body)
         return (*result, warnings) if collect_warnings else result
 
-    # Title fallback: a Markdown file may carry YAML frontmatter for other keys
-    # (e.g. `supersedes:`) while naming itself only through its first `# H1`
-    # heading. Treat that heading as the title rather than rejecting the
-    # document with `frontmatter_missing_title`.
-    if not raw_metadata.get("title"):
-        for line in body.splitlines():
-            match = re.match(r"^#\s+(.+?)\s*#*\s*$", line.strip())
-            if match:
-                raw_metadata = dict(raw_metadata)
-                raw_metadata["title"] = match.group(1).strip()
-                break
-
+    raw_metadata, unread = _readable(raw_metadata, body, path)
+    warnings += [
+        FrontmatterWarning(FrontmatterWarning.INVALID_FIELD, path=path, field=field)
+        for field in unread
+    ]
     try:
         validated = FrontmatterSchema(**raw_metadata)
         # Drop keys the author did not write. `model_dump()` materialises every
@@ -199,8 +281,8 @@ def parse_markdown(
         # distinction for every document at once.
         metadata = {k: v for k, v in validated.model_dump().items() if k in raw_metadata}
     except ValidationError as exc:
-        # Preserve legacy permissive behavior -- an unknown or oddly typed field
-        # must not stop a document being archived -- but say that it happened.
+        # `_readable` leaves only a missing title or an unreadable status here.
+        # An oddly typed field must not stop a document being archived, but say it.
         error = exc.errors()[0] if exc.errors() else {}
         location = (error.get("loc") or ("",))[0]
         code = (

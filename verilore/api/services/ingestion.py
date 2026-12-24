@@ -605,7 +605,9 @@ class IngestionService:
         # "you wrote no claims" when the truth is "your claims were discarded".
         # The parser already produced the warning, with a line and a reason code;
         # it was simply never asked for them.
-        metadata, body, frontmatter_warnings = parse_markdown(content, collect_warnings=True)
+        metadata, body, frontmatter_warnings = parse_markdown(
+            content, path=path, collect_warnings=True
+        )
         metadata = markdown_claims.with_stated_status(metadata, body)
         metadata = markdown_claims.with_unmarked_state(metadata, unmarked)
         searchable = markdown_claims.is_searchable(metadata)
@@ -820,7 +822,8 @@ class IngestionService:
             if authored != metadata["claims"]:
                 metadata = {**metadata, "claims": authored}
                 _meta, _archived, claims = memory.validate_source(path, content, metadata, records)
-        if not claims and "claims" not in metadata and not frontmatter_warnings:
+        hidden = any(getattr(w, "hides_the_status", False) for w in frontmatter_warnings)
+        if not claims and "claims" not in metadata and not hidden:
             # Plain Markdown. An ADR, a runbook, a DECISIONS.md: no `claims:`
             # block, and therefore nothing for recall to answer from. The
             # structural reader fills that gap deterministically, with no model
@@ -831,8 +834,9 @@ class IngestionService:
             # block is the author naming their own keys and this has no business
             # producing a second opinion beside it.
             #
-            # And never on a document whose frontmatter did not parse. When that
-            # happens `parse_markdown` hands back the whole raw file as the body,
+            # And never on a document whose frontmatter did not parse, or whose
+            # status could not be read: it may be a draft. When the block fails,
+            # `parse_markdown` hands back the whole raw file as the body,
             # frontmatter included, because there is no way to tell where the
             # block was supposed to end. Reading structure out of that produces
             # claims from the discarded `claims:` block itself -- the author gets
