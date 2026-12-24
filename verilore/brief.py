@@ -340,7 +340,9 @@ def _entries_beside(
             )
     found: dict[str, set[str]] = {}
     for sections in under.values():
-        known = [line for name, lines in sections.items() if name.lower() in names for line in lines]
+        known = [
+            line for name, lines in sections.items() if name.lower() in names for line in lines
+        ]
         if not known:
             continue
         for name, lines in sections.items():
