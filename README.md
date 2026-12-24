@@ -60,10 +60,10 @@ documents that declare one, a file with no status waits for a person.
 
 | Your documents | What it prevents |
 |---|---|
-| **Policies and handbooks** | an assistant quoting last year's refund window, or a proposal nobody approved |
-| **Prices, plans and product facts** | a reply or a page with an old price, or one nobody set |
-| **Decisions and runbooks, for a coding agent** | an agent following a choice you replaced; its own notes wait for your approval ([MCP](docs/mcp.md)) |
-| **Brand rules and campaign copy** | a banned word, a post over its channel's limit, an offer that has ended ([`examples/trailhead`](examples/README.md)) |
+| **Decisions and runbooks, for a coding agent** ([example](examples/README.md#decisions-for-a-coding-agent), [MCP](docs/mcp.md)) | an agent following a decision you replaced, or its own note: that waits for your approval |
+| **Policies, prices and support answers** ([example](examples/README.md#handbook-the-landing-pages-folder)) | a reply quoting last year's refund window, an old price, or a proposal nobody approved |
+| **Protocols and specs that get amended** ([example](examples/README.md#protocol-a-study-and-its-amendment)) | one number from the protocol and another from its amendment, with nobody told |
+| **Brand rules and copy** ([example](examples/README.md#trailhead-brand-rules-and-campaign-copy)) | a banned word, a post over its [channel's limit](docs/integration/channel-rules.md), an offer that has ended |
 
 Two approved documents can still disagree. `verilore review` lists the pairs it
 finds, `review --html` writes them as one page to share, and a person settles them.

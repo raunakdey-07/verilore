@@ -102,14 +102,11 @@ is counted in the last line as "marked must". Drafts, rejected and replaced stat
 never quoted. Use `memory_recall` when you need one fact and its evidence.
 
 `memory_check` is the one to call after writing. Give it the draft, and it returns
-each exact problem with the approved rule it breaks: text a rule bans, emojis,
-exclamation marks or hashtags a rule forbids, a price, date, weight, percentage
-or duration that differs from an approved fact about the same thing or is past a
-limit a rule sets ("not under 48 hours"), and a price,
-percentage or date that no approved line states, and, with `channel`, a draft
-longer or shorter than the channel allows, or with more or fewer hashtags or emojis
-than it asks for ("Hashtags: 5 to 8"). The
-result ends with exactly
+each exact problem with the approved rule it breaks: text a rule bans, a price, date,
+weight, percentage or duration that differs from an approved fact about the same thing
+or is past a limit a rule sets ("not under 48 hours"), and a price, percentage or date
+that no approved line states. For a post or an email, `channel` adds that channel's
+limits ([channel rules](integration/channel-rules.md)). The result ends with exactly
 what to change; an agent makes those changes, nothing else, and checks again.
 Pass `task`, the request the agent was given, so values the person asked for are
 not reported. "No problems found" covers only these exact checks; the rules none
