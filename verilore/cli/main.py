@@ -1097,7 +1097,8 @@ def brief(
     approved in the scope you name. Drafts, rejected and replaced statements are
     left out, and the last line says how many. When the scope holds more than
     fits, everything under --must is kept first, then the lines closest to
-    --task, then rules (never, must, always, do not) that hold for any task.
+    --task, with a sixth of the room for rules (never, must, always, do not)
+    that hold for any task.
     """
     moment = _valid_at_or_exit(valid_at)
     # Passed only when given, so the call is the one it always was without it.

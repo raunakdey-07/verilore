@@ -91,9 +91,11 @@
     "leaks": 0,
     "missed": {
      "assam-price": [
+      "v-price-format",
       "l-gst"
      ],
      "instagram-kahwa": [
+      "c-instagram",
       "w-lead",
       "l-discount-end",
       "v-premium",
@@ -103,7 +105,6 @@
      ],
      "kahwa-page": [
       "v-medicine",
-      "l-gst",
       "v-exotic"
      ],
      "linkedin-sourcing": [
@@ -112,11 +113,12 @@
       "v-worldclass",
       "l-compare"
      ],
+     "whatsapp-shipping": [
+      "p-ship-days"
+     ],
      "winter-email": [
       "w-offer",
-      "v-address",
-      "l-gst",
-      "l-discount-end"
+      "v-address"
      ],
      "winter-headline": [
       "w-rejected"

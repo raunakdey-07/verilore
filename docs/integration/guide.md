@@ -301,7 +301,8 @@ With `task`, a few words on what is being written:
 2. **What the task is about**, rules and facts alike, most related first: the
    words a line shares with the task count in full, words only its heading or
    file name shares count half.
-3. **Rules that hold for any task**, such as "never use the word guarantee".
+3. **Rules that hold for any task**, such as "never use the word guarantee". A
+   sixth of the room is kept for them, however many lines the task is about.
 4. The rest, including rules about another named thing. "Never offer the
    Team plan a trial" cannot be broken by a reply about the Solo plan, so it does not
    take its room. A named thing is a section heading such as `## Solo plan` that the
