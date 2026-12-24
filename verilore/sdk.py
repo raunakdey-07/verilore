@@ -463,6 +463,12 @@ class MemoryClient:
         path. Bypassing it needs no protocol change and no second implementation: the
         same `execute` runs here, in this process, and answers identically.
         """
+        payload = {"op": operation, "request": request.model_dump(mode="json")}
+        reply = self._runtime_reply(payload)
+        return None if reply is None else response_from_runtime(reply)
+
+    def _runtime_reply(self, payload: dict) -> dict | None:
+        """What a running local runtime answers to `payload`; see `_through_runtime`."""
         if not getattr(self._client, "use_runtime", False):
             return None
         from verilore.api.services.retrieval_mode import lexical_requested
@@ -472,10 +478,7 @@ class MemoryClient:
         from verilore.api import runtime as runtime_module
 
         try:
-            reply = runtime_module.call(
-                {"op": operation, "request": request.model_dump(mode="json")},
-                timeout=self._client.timeout,
-            )
+            reply = runtime_module.call(payload, timeout=self._client.timeout)
         except Exception:  # noqa: BLE001 - unreachable runtime means "do it myself"
             # A runtime whose code no longer matches this process is in the same
             # category as an unreachable one -- it must not answer -- but it is
@@ -494,12 +497,36 @@ class MemoryClient:
                 # answer. Discard it and answer here; the next runtime matches.
                 _discard_stale_runtime()
                 return None
+            if error.get("code") == "invalid_value":
+                raise ValueError(error.get("message", "invalid value"))
             raise MemoryClientError(
                 error.get("code", "error"),
                 error.get("message", "memory runtime failed"),
                 int(error.get("status", 1) or 1),
             )
-        return response_from_runtime(reply)
+        return reply
+
+    def _made_by_runtime(self, operation: str, corpus: str | None, options: dict, **fields):
+        """A brief or check made by the running runtime, or None to make it here.
+
+        Only the result crosses the socket; `verilore.api.rendered` says why.
+        """
+        if self._client.base_url is not None or not getattr(self._client, "use_runtime", False):
+            return None
+        from verilore.api.models.memory import MemoryRequest
+        from verilore.api.rendered import restore
+
+        request = MemoryRequest.model_validate({"corpus": self._corpus_name(corpus), **fields})
+        _require_sync()
+        with self._client._as_caller():
+            reply = self._runtime_reply(
+                {
+                    "op": operation,
+                    "request": request.model_dump(mode="json"),
+                    "options": options,
+                }
+            )
+        return None if reply is None else restore(operation, reply["result"])
 
     def _execute(self, operation: str, corpus: str | None, query: str, **fields) -> MemoryResponse:
         from verilore.api.models.memory import MemoryRequest, MemoryResponse
@@ -1227,15 +1254,13 @@ class MemoryClient:
         """
         from verilore.brief import render_brief
 
-        response = self.current(corpus, "", valid_at=valid_at, path_prefix=path_prefix)
-        return render_brief(
-            response,
-            path_prefix=path_prefix,
-            max_chars=max_chars,
-            max_tokens=max_tokens,
-            task=task,
-            must=must,
-        )
+        options = dict(max_chars=max_chars, max_tokens=max_tokens, task=task, must=must)
+        scope = dict(valid_at=valid_at, path_prefix=path_prefix)
+        made = self._made_by_runtime("brief", corpus, options, **scope)
+        if made is not None:
+            return made
+        response = self.current(corpus, "", **scope)
+        return render_brief(response, path_prefix=path_prefix, **options)
 
     def check(
         self,
@@ -1270,11 +1295,13 @@ class MemoryClient:
         """
         from verilore.check import check_draft
 
-        current = self.current(corpus, "", valid_at=valid_at, path_prefix=path_prefix)
         extra = [supported_by] if isinstance(supported_by, str) else list(supported_by)
-        return check_draft(
-            draft, current, channel=channel, unsupported=unsupported, supported_by=extra
-        )
+        options = dict(draft=draft, channel=channel, unsupported=unsupported, supported_by=extra)
+        scope = dict(valid_at=valid_at, path_prefix=path_prefix)
+        made = self._made_by_runtime("check", corpus, options, **scope)
+        if made is not None:
+            return made
+        return check_draft(current=self.current(corpus, "", **scope), **options)
 
     def check_many(
         self,

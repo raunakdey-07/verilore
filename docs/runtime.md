@@ -107,6 +107,10 @@ A command that finds no runtime runs in-process exactly as before and starts one
 the background. The warm-up is triggered by `init` and `remember`, which are already
 fast, so by the time the user reaches for `recall` the model is resident.
 
+A brief and a check are made inside the runtime, and only the result comes back. They
+used to be handed every approved line to work on, which at 25,000 lines took longer
+than not using the runtime at all.
+
 ### Security boundary
 
 - A Unix domain socket, never a TCP port. `$XDG_RUNTIME_DIR/verilore`, or

@@ -971,6 +971,19 @@ async def _dispatch_scoped(operation: str, request: dict, runtime: _Runtime) -> 
             query_id=written.get("query_id"),
         ).model_dump(mode="json")
 
+    from verilore.api import rendered
+
+    if operation in rendered.OPERATIONS:
+        try:
+            return await rendered.render(
+                operation, request.get("request") or {}, request.get("options") or {}
+            )
+        except ValueError as exc:
+            # A limit too small, or two given: the caller's mistake, and the same one.
+            refused = RuntimeError_(str(exc))
+            refused.code = "invalid_value"
+            raise refused from exc
+
     from verilore.api.models.memory import MemoryRequest
     from verilore.api.services.memory_public import execute
 
