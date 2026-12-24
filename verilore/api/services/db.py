@@ -50,14 +50,12 @@ from verilore.api.services.authz import LOCAL_PRINCIPAL, Principal
 from verilore.api.services.db_url import (  # noqa: F401
     async_engine_for,
     async_url,
+    configured_url,
     sync_url,
     with_driver,
 )
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://mpadmin:secret@localhost:5432/verilore",
-)
+DATABASE_URL = configured_url()
 
 ASYNC_DATABASE_URL = async_url(DATABASE_URL)
 

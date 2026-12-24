@@ -18,6 +18,7 @@ URL hands them to it unchanged (`dsn=`), and libpq's meaning is kept:
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
 from typing import Any
@@ -28,9 +29,16 @@ __all__ = [
     "async_engine_for",
     "async_url",
     "async_url_notes",
+    "configured_url",
     "sync_url",
     "with_driver",
 ]
+
+
+def configured_url() -> str:
+    """`DATABASE_URL`, or the local database `verilore init` starts."""
+    return os.getenv("DATABASE_URL", "postgresql://mpadmin:secret@localhost:5432/verilore")
+
 
 #: `postgresql://`, `postgres://` (as Neon and Heroku write it), or either with
 #: a driver: `postgresql+asyncpg://`, `postgresql+psycopg://`, `+psycopg2`.

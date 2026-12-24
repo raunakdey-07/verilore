@@ -1593,7 +1593,6 @@ class Verilore:
         how it was constructed.
         """
         from verilore.api.services.authz import auth_required, resolve_principal
-        from verilore.api.services.db import AsyncSessionLocal
 
         if not auth_required():
             return None
@@ -1603,6 +1602,8 @@ class Verilore:
                 "VERILORE_AUTH_MODE=required; pass api_key= to the client",
                 401,
             )
+
+        from verilore.api.services.db import AsyncSessionLocal
 
         async def _resolve():
             async with AsyncSessionLocal() as db:

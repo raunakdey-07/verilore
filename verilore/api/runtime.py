@@ -63,8 +63,6 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from verilore.api.services.db import principal_scope
-
 #: A runtime with no requests for this long exits. Long enough to cover a working
 #: session of `remember`/`recall`/`explain`, short enough that it is not a process
 #: someone finds next week.
@@ -176,12 +174,15 @@ def database_id_for(url: str) -> str:
 def database_id() -> str:
     """The identity of the database *this process* is attached to.
 
-    The default is imported rather than repeated, so this cannot disagree with
-    `verilore.api.services.db` about what an unset `DATABASE_URL` means.
+    The default is the one `verilore.api.services.db` uses, so the two cannot disagree
+    about what an unset `DATABASE_URL` means. That module is not loaded to ask: a
+    command the runtime answers never connects, and loading it took a third of the time
+    such a command needs.
     """
-    from verilore.api.services.db import DATABASE_URL
+    from verilore.api.services.db_url import configured_url
 
-    return database_id_for(DATABASE_URL)
+    loaded = sys.modules.get("verilore.api.services.db")
+    return database_id_for(loaded.DATABASE_URL if loaded else configured_url())
 
 
 STATES = ("starting", "loading", "ready", "stopping", "failed")
@@ -903,6 +904,8 @@ async def _dispatch(operation: str, request: dict, runtime: _Runtime) -> dict:
     database. In `required` mode a runtime with no credential refuses every
     operation rather than serving them all.
     """
+    from verilore.api.services.db import principal_scope
+
     principal = await _runtime_principal()
     with principal_scope(principal):
         return await _dispatch_scoped(operation, request, runtime)
