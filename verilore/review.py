@@ -41,6 +41,7 @@ import posixpath
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
+from functools import lru_cache
 from typing import Any, Iterable
 
 __all__ = [
@@ -48,6 +49,7 @@ __all__ = [
     "Review",
     "build_review",
     "likely_pairs",
+    "pairs_with",
     "pair_id",
     "render_review",
     "render_review_html",
@@ -84,6 +86,10 @@ _LEAD_INS = frozenset("always never please do don't not only".split())
 #: How much of two lines' combined informative weight they must share.
 NEARLY_SAME = 0.6
 NUMBERS_DIFFER = 0.4
+#: The same for a line that says all the other says and more: "Retries are capped at
+#: 5 with exponential back-off" and "Retries are capped at 8". Of the shorter line's
+#: weight, and only when each line has a number the other does not.
+SHORTER_CONTAINED = 0.8
 POLARITY_DIFFERS = 0.35
 SAME_INSTRUCTION = 0.15
 #: A word in more claims than this says nothing about which two are related,
@@ -101,6 +107,7 @@ def _stem(word: str) -> str:
     return word
 
 
+@lru_cache(maxsize=65536)
 def _terms(text: str) -> frozenset[str]:
     return frozenset(
         _stem(word)
@@ -219,6 +226,97 @@ def _line(claim: Any) -> dict[str, str]:
     }
 
 
+def _compared(
+    a: dict[str, str], b: dict[str, str], words_a: frozenset[str], words_b: frozenset[str], weight
+) -> tuple[list[str], float]:
+    """Why two lines should be compared, and how alike they are. No reason, no pair."""
+    if a["path"] == b["path"] or _template_siblings(a["path"], b["path"]):
+        return [], 0.0
+    label_a, label_b = _label(a["claim"]), _label(b["claim"])
+    if label_a and label_b and label_a != label_b:
+        # Two rows of a table, about two different things.
+        return [], 0.0
+    shared = words_a & words_b
+    if not shared:
+        return [], 0.0
+    common = sum(weight(w) for w in shared)
+    score = common / sum(weight(w) for w in words_a | words_b)
+    reasons: list[str] = []
+    if score >= NEARLY_SAME:
+        reasons.append("nearly the same words")
+    numbers_a, numbers_b = _numbers(a["claim"]), _numbers(b["claim"])
+    if numbers_a and numbers_b and numbers_a != numbers_b:
+        shorter = min(sum(weight(w) for w in words_a), sum(weight(w) for w in words_b))
+        contained = (
+            len(shared) >= 2
+            and common / shorter >= SHORTER_CONTAINED
+            and bool(numbers_a - numbers_b and numbers_b - numbers_a)
+        )
+        if score >= NUMBERS_DIFFER or contained:
+            only_a = ", ".join(sorted(numbers_a - numbers_b)) or "-"
+            only_b = ", ".join(sorted(numbers_b - numbers_a)) or "-"
+            reasons.append(f"different numbers: {only_a} / {only_b}")
+    if bool(_NEGATION.search(a["claim"])) != bool(_NEGATION.search(b["claim"])) and (
+        score >= POLARITY_DIFFERS
+    ):
+        reasons.append('one says "not" and the other does not')
+    verb = _instruction(a["claim"])
+    if not reasons and verb and verb == _instruction(b["claim"]) and score >= SAME_INSTRUCTION:
+        reasons.append("the same instruction with different details")
+    return reasons, score
+
+
+def _weigher(lines: int, frequency: dict[str, int]):
+    # At least a hundred, so a pair is flagged the same way in a five-line scope
+    # as in the whole corpus: with a handful of lines every word is "rare" and
+    # the weights swing. Below a hundred this is close to plain word overlap.
+    total = max(lines, 100)
+
+    def weight(word: str) -> float:
+        return math.log((total + 1) / (frequency.get(word, 0) + 1)) + 1.0
+
+    return weight
+
+
+def pairs_with(claim: Any, claims: Iterable[Any], *, limit: int = 3) -> list[Pair]:
+    """The pairs `likely_pairs` would find with one line in them, most alike first.
+
+    For an answer: comparing every line with every other takes seconds on a large
+    corpus, and one line with the others takes milliseconds. Two lines that say the
+    same thing word for word agree, and are left out.
+    """
+    mine = _line(claim)
+    lines = [_line(other) for other in claims]
+    lines = [line for line in lines if line["claim"] and len(line["claim"].split()) <= MAX_WORDS]
+    if not any(line["id"] == mine["id"] for line in lines):
+        return []
+    words = [_terms(line["claim"]) for line in lines]
+    own = _terms(mine["claim"])
+    frequency = {word: sum(1 for bag in words if word in bag) for word in own}
+    near = {word for word, count in frequency.items() if count <= COMMON_WORD}
+    beside = [at for at, bag in enumerate(words) if not near.isdisjoint(bag)]
+    wanted = frozenset().union(*(words[at] for at in beside)) - own if beside else frozenset()
+    for bag in words:
+        for word in bag & wanted:
+            frequency[word] = frequency.get(word, 0) + 1
+    weight = _weigher(len(lines), frequency)
+
+    def plain(text: str) -> str:
+        return " ".join(re.findall(r"\w+", text.casefold()))
+
+    found = []
+    for at in beside:
+        other = lines[at]
+        if other["id"] == mine["id"] or plain(other["claim"]) == plain(mine["claim"]):
+            continue
+        reasons, score = _compared(mine, other, own, words[at], weight)
+        if reasons:
+            identity = pair_id(mine["id"], other["id"])
+            found.append(Pair(identity, mine, other, tuple(reasons), round(score, 3)))
+    found.sort(key=lambda pair: (-pair.score, pair.id))
+    return found[:limit]
+
+
 def likely_pairs(
     claims: Iterable[Any], *, settled: Iterable[str] = (), limit: int = 200
 ) -> tuple[list[Pair], int]:
@@ -242,13 +340,7 @@ def likely_pairs(
     for bag in words:
         for word in bag:
             frequency[word] = frequency.get(word, 0) + 1
-    # At least a hundred, so a pair is flagged the same way in a five-line scope
-    # as in the whole corpus: with a handful of lines every word is "rare" and
-    # the weights swing. Below a hundred this is close to plain word overlap.
-    total = max(len(lines), 100)
-
-    def weight(word: str) -> float:
-        return math.log((total + 1) / (frequency.get(word, 0) + 1)) + 1.0
+    weight = _weigher(len(lines), frequency)
 
     index: dict[str, list[int]] = {}
     for position, bag in enumerate(words):
@@ -266,32 +358,7 @@ def likely_pairs(
     skipped = 0
     for left, right in sorted(candidates):
         a, b = lines[left], lines[right]
-        if a["path"] == b["path"] or _template_siblings(a["path"], b["path"]):
-            continue
-        label_a, label_b = _label(a["claim"]), _label(b["claim"])
-        if label_a and label_b and label_a != label_b:
-            # Two rows of a table, about two different things.
-            continue
-        shared = words[left] & words[right]
-        union = words[left] | words[right]
-        if not shared:
-            continue
-        score = sum(weight(w) for w in shared) / sum(weight(w) for w in union)
-        reasons: list[str] = []
-        if score >= NEARLY_SAME:
-            reasons.append("nearly the same words")
-        numbers_a, numbers_b = _numbers(a["claim"]), _numbers(b["claim"])
-        if numbers_a and numbers_b and numbers_a != numbers_b and score >= NUMBERS_DIFFER:
-            only_a = ", ".join(sorted(numbers_a - numbers_b)) or "-"
-            only_b = ", ".join(sorted(numbers_b - numbers_a)) or "-"
-            reasons.append(f"different numbers: {only_a} / {only_b}")
-        if bool(_NEGATION.search(a["claim"])) != bool(_NEGATION.search(b["claim"])) and (
-            score >= POLARITY_DIFFERS
-        ):
-            reasons.append('one says "not" and the other does not')
-        verb = _instruction(a["claim"])
-        if not reasons and verb and verb == _instruction(b["claim"]) and score >= SAME_INSTRUCTION:
-            reasons.append("the same instruction with different details")
+        reasons, score = _compared(a, b, words[left], words[right], weight)
         if not reasons:
             continue
         identity = pair_id(a["id"], b["id"])
@@ -521,8 +588,7 @@ def render_review_html(review: Review) -> str:
     if review.drafts:
         items = "".join(f'<li class="item">{_side(draft)}</li>' for draft in review.drafts)
         sections.append(
-            "<h2>Drafts waiting for approval</h2><p class='note'>Not served.</p>"
-            f"<ul>{items}</ul>"
+            f"<h2>Drafts waiting for approval</h2><p class='note'>Not served.</p><ul>{items}</ul>"
         )
     if review.past:
         items = "".join(

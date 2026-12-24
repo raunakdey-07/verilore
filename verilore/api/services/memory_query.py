@@ -497,6 +497,40 @@ def adjudicate(
     result.candidates = candidates
 
 
+def note_disagreements(full: MemoryResponse, result: MemoryResponse) -> None:
+    """Name the approved lines that `review` pairs with a line in the answer.
+
+    A protocol says 48 adults and its amendment says 60. Each is approved, under its
+    own key, so neither is a conflict, and `recall` answered 48 with "clear answer".
+    Where the two state a difference, the verdict is `ambiguous`. Where they only give
+    one instruction with other details, the line is named and the verdict stands.
+    """
+    from verilore.api.models.memory import Disagreement
+    from verilore.review import pairs_with
+
+    if not result.current_memories:
+        return
+    listed: set[frozenset[str]] = set()
+    for claim in result.current_memories[:3]:
+        for pair in pairs_with(claim, full.current_memories):
+            names = frozenset((claim.id, pair.right["id"]))
+            if names in listed:
+                continue
+            listed.add(names)
+            result.disagreements.append(
+                Disagreement(
+                    claim_id=claim.id,
+                    other_id=pair.right["id"],
+                    other_claim=pair.right["claim"],
+                    other_path=pair.right["path"],
+                    reasons=list(pair.reasons),
+                )
+            )
+            stated = any(not reason.startswith("the same instruction") for reason in pair.reasons)
+            if stated and result.match_status == "confident":
+                result.match_status = "ambiguous"
+
+
 def select(
     full: MemoryResponse,
     request: MemoryRequest,
@@ -608,6 +642,7 @@ def select(
             parts=interpreted.topics[1:] if len(interpreted.topics) > 1 else None,
             topic_winners=counters.get("subpart_winners"),
         )
+    note_disagreements(full, result)
     return result
 
 

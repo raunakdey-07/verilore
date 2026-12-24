@@ -448,10 +448,11 @@ def _channels(text: str) -> set[str]:
 
 
 def _values_by_kind(text: str) -> dict[str, set[str]]:
-    from verilore.check import _values
+    from verilore.check import _tallies, _values
 
     found: dict[str, set[str]] = {}
-    for kind, value, _exact in _values(text):
+    counts = [tally for tally in _tallies(text) if tally[0].startswith("count:")]
+    for kind, value, _exact in [*_values(text), *counts]:
         found.setdefault(kind, set()).add(value)
     return found
 

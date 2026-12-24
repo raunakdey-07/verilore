@@ -119,12 +119,16 @@ are listed after it under "Needs a reviewer", and tone and voice are a reviewer'
 
 Every read tool returns the same object, in both `content` and `structuredContent`,
 so a client that parses the text and one that reads the schema see the same answer.
-Four fields are worth an agent's attention:
+Five fields are worth an agent's attention:
 
 `match_status` is `confident`, `ambiguous` or `abstained`. Treat `ambiguous` as an
 instruction to read `candidates` rather than as an error. It means the ranking
 scored two claims too close to separate, which on the dev corpus is a correct
-warning more often than a wrong answer.
+warning more often than a wrong answer. It is also `ambiguous` when another approved
+line says something else.
+
+`disagreements` names those lines: `other_claim`, `other_path` and the reasons, such
+as "different numbers: 48 / 60". Report both; do not choose.
 
 `candidates` carries the top three with `score`, `status`, `claim_ids`,
 `version_ids`, `path` and up to three verbatim `quotes`. The quotes are the point:

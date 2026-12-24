@@ -60,6 +60,19 @@ def _source_line(response: MemoryResponse, claim) -> str:
     return f"{path} @ {claim.version_id[:12]} (claim {claim.id[:12]})"
 
 
+def _near_tie(response: MemoryResponse) -> bool:
+    """Whether the ranking itself could not choose, beside any line that disagrees."""
+    from verilore.api.services.memory_relevance import margin_threshold
+
+    margin = response.match_margin
+    return (
+        response.match_status == "ambiguous"
+        and margin is not None
+        and margin < margin_threshold()
+        and len(response.candidates) > 1
+    )
+
+
 def _confidence_line(response: MemoryResponse) -> list[str]:
     """How far the ranking can be acted on, and what to read if it cannot.
 
@@ -69,6 +82,22 @@ def _confidence_line(response: MemoryResponse) -> list[str]:
     shortlist behind it are part of the answer rather than a debug aid.
     """
     lines: list[str] = []
+    disagreements = getattr(response, "disagreements", None) or []
+    if disagreements:
+        answered = {claim.id: claim for claim in response.current_memories}
+        lines.append("")
+        lines.append("Another approved line may disagree with this answer:")
+        for item in disagreements:
+            if len(answered) > 1 and item.claim_id in answered:
+                lines.append(f"  {_short(answered[item.claim_id].claim, 72)}")
+            lines.append(f"  - {_sentence(item.other_claim)}")
+            lines.append(f"      {item.other_path} ({'; '.join(item.reasons)})")
+        lines.append(
+            "\nNothing here says which is right. `verilore review` lists the pair; reject or\n"
+            "supersede the wrong line to settle it."
+        )
+        if not _near_tie(response):
+            return lines
     if response.match_status == "ambiguous":
         lines.append("")
         if len(response.candidates) > 1:
