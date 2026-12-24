@@ -90,6 +90,9 @@ class CheckResult(Contract):
     findings: list[dict[str, Any]]
     needs_review: list[dict[str, str]]
     rules_from: str = ""
+    #: Numbers about something approved lines cover that no check could settle,
+    #: each with the nearest approved line. A person should read them.
+    not_compared: list[dict[str, Any]] = Field(default_factory=list)
     #: Exactly what to change, for a model fixing its own draft. Empty when `ok`.
     feedback: str = ""
 

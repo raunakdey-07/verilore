@@ -19,7 +19,10 @@ lists the few that decide whether it fits; this is the full list.
   the JSON response. A brief, which is what a prompt gets, takes `max_tokens`.
 - **`check` is exact, not a reader.** It finds banned words and marks, values
   that differ from approved ones, are past a limit or are stated nowhere, and
-  channel limits. Tone, voice, a rule about an action ("Never claim health
+  channel limits. It compares a value when the draft names the subject in enough
+  of the approved line's words. A number it cannot place is listed under "Not
+  compared", beside the nearest approved line, and the check still passes. A wrong
+  word with no number in it ("We deploy on Friday") is not found. Tone, voice, a rule about an action ("Never claim health
   benefits") and what a sentence implies stay with a reviewer; its report lists
   those rules under "Needs a reviewer".
 - **No metadata filters.** Scoping is by corpus and `path_prefix`.
