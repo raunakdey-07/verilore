@@ -152,6 +152,11 @@ class Check:
     #: neither found right nor wrong, each with the approved line nearest to it:
     #: `{"quote", "statement", "start", "end", "claim_id", "claim", "path"}`.
     not_compared: tuple[dict[str, Any], ...] = ()
+    #: The numbers in the draft that one approved line states and another contradicts:
+    #: `{"quote", "statement", "start", "end", "sides": [{"id", "claim", "path"}, ...]}`,
+    #: the side the draft took first. Nobody has said which is right, so they are
+    #: neither a finding nor a clean result.
+    disputed: tuple[dict[str, Any], ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -168,6 +173,7 @@ class Check:
             "needs_review": list(self.untested),
             "rules_from": self.rules_from,
             "not_compared": [dict(item) for item in self.not_compared],
+            "disputed": [dict(item) for item in self.disputed],
         }
 
 
@@ -790,7 +796,7 @@ def _values(sentence: str) -> tuple[tuple[str, str, str], ...]:
     Cached: every remembered line is read for its facts and again for what it is
     about, and the result is a tuple so no caller can change a shared one.
     """
-    if not any(char.isdigit() for char in sentence):
+    if not any(map(str.isdigit, sentence)):
         return ()
     found: list[tuple[str, str, str]] = []
     taken: list[tuple[int, int]] = []
@@ -983,7 +989,7 @@ def _ordinal(kind: str, value: str) -> tuple[float, ...] | None:
 @per_line
 def _ranges(text: str) -> tuple[_Range, ...]:
     """The ranges a text states: "3-5 days", "between 10% and 25%", "5 to 10 November"."""
-    if not any(char.isdigit() for char in text):
+    if not any(map(str.isdigit, text)):
         return ()
     found: list[_Range] = []
     for kind, pattern in _RANGES:
@@ -2066,7 +2072,7 @@ def _tallies(text: str) -> tuple[tuple[str, str, str], ...]:
     Kept apart from `_values`, whose text is cut out of what a line is about: "Trail
     2" and "Trail 3" are two things, and a 2 read as a value would make them one.
     """
-    if not any(char.isdigit() for char in text):
+    if not any(map(str.isdigit, text)):
         return ()
     found: list[tuple[str, str, str]] = []
     # Dates, prices and ranges are read elsewhere, and the 5 of "3-5 days" is no count.
@@ -2650,6 +2656,7 @@ def check_draft(
     """
     # The section a claim sits under names what it is about when the claim does
     # not: "Price: Rs 520 for a 250 g tin." under "Products > Assam Gold".
+    groups = _get(current, "conflicts", []) or []
     sections: dict[str, str] = {}
     headings: dict[str, str] = {}
     for evidence in _get(current, "evidence", []) or []:
@@ -2665,7 +2672,13 @@ def check_draft(
             "path": str(_get(claim, "path", "")),
             "section": sections.get(str(_get(claim, "id", "")), ""),
         }
-        for claim in [*(_get(current, "current_memories", []) or []), *extra_rules]
+        for claim in [
+            *(_get(current, "current_memories", []) or []),
+            # Lines that conflict under one key are approved too, and no longer listed
+            # with the others. Left out, a value neither of them states passed.
+            *(claim for group in groups for claim in _get(group, "claims", []) or []),
+            *extra_rules,
+        ]
     ]
     claims = [claim for claim in claims if claim["claim"]]
     rules_from = fallback_channel(claims, channel)
@@ -2757,7 +2770,115 @@ def check_draft(
         untested=tuple(_nearest_first(draft, _untested(claims, headings, channel))),
         rules_from=rules_from or "",
         not_compared=tuple(_not_compared(draft, claims, settled, list(supported_by), unsupported)),
+        disputed=tuple(
+            _disputed(
+                draft,
+                claims,
+                [[str(_get(c, "id", "")) for c in _get(group, "claims", [])] for group in groups],
+            )
+        ),
     )
+
+
+@per_line
+def _named(text: str) -> frozenset[str]:
+    """What a line is about, its numbers aside."""
+    return _subject(_without(text, _values(text) + _tallies(text)))
+
+
+def _one_says_less(one: str, other: str) -> bool:
+    """Whether two lines name the same thing, one of them perhaps in more words."""
+    mine, theirs = _named(one), _named(other)
+    fewer = min(mine, theirs, key=len)
+    return mine == theirs or len(fewer) >= 2 and fewer <= mine & theirs
+
+
+def _disputed(
+    draft: str, claims: list[dict[str, str]], groups: list[list[str]]
+) -> list[dict[str, Any]]:
+    """The draft's numbers that took one side where approved lines disagree.
+
+    "Samples are stored for 48 hours" was a clean result beside an approved 48 and an
+    approved 60. A brief tells the model not to choose between them, and a reader of
+    the check has to be told that the draft did. `groups` holds the ids of lines that
+    conflict under one key.
+    """
+    from verilore.review import Lines, pairs_with
+
+    def measures(text: str) -> tuple[tuple[str, str, str], ...]:
+        # Two versions are two things ("PostgreSQL 14" may be the one being replaced).
+        return tuple(
+            found for found in _values(text) + _tallies(text) if not found[0].startswith("version:")
+        )
+
+    stated = [(statement, measures(statement)) for statement in _statements(draft)]
+    if not any(numbers for _statement, numbers in stated):
+        return []
+    lines = [(claim, found) for claim in claims if (found := measures(claim["claim"]))]
+    by_id = {claim["id"]: (claim, numbers) for claim, numbers in lines}
+    beside: dict[str, set[str]] = {}
+    for group in groups:
+        for one in group:
+            beside.setdefault(one, set()).update(other for other in group if other != one)
+    found: list[dict[str, Any]] = []
+    listed: set[str] = set()
+    for statement, numbers in stated:
+        own = _subject(_without(statement, numbers))
+        for kind, value, exact in numbers:
+            if exact.casefold() in listed:
+                continue
+            sides = []
+            for claim, theirs in lines:
+                if not any(_same_amount(kind, value, k, v) for k, v, _t in theirs):
+                    continue
+                about = _subject(f"{claim.get('section', '')} {_without(claim['claim'], theirs)}")
+                shared = len(about & own)
+                if shared and shared >= min(2, len(about)):
+                    sides.append((shared, claim))
+            if not sides:
+                continue
+            took = max(sides, key=lambda side: side[0])[1]
+            family = kind.split(":")[0]
+            # The few lines that name the same thing with another number: comparing with
+            # every line took most of a second on a corpus of 25,000.
+            alike = [
+                claim
+                for claim, theirs in lines
+                if any(k.split(":")[0] == family for k, _v, _t in theirs)
+                and not any(_same_amount(kind, value, k, v) for k, v, _t in theirs)
+                # "Backups are kept" and "Logs are kept" each name a thing of their own.
+                # The review lists such a pair for a person; a draft did not take a side.
+                and _one_says_less(took["claim"], claim["claim"])
+            ]
+            against = beside.get(took["id"], set()) | {
+                pair.right["id"] if pair.left["id"] == took["id"] else pair.left["id"]
+                for pair in (pairs_with(took, Lines([took, *alike])) if alike else [])
+                if any(reason.startswith("different numbers") for reason in pair.reasons)
+            }
+            others = [
+                by_id[one][0]
+                for one in sorted(against)
+                if one in by_id
+                and any(k.split(":")[0] == kind.split(":")[0] for k, _v, _t in by_id[one][1])
+                and not any(_same_amount(kind, value, k, v) for k, v, _t in by_id[one][1])
+            ]
+            if not others:
+                continue
+            listed.add(exact.casefold())
+            at = _with_span(draft, Finding("", "", "", "", exact, "", near=statement))
+            found.append(
+                {
+                    "quote": exact,
+                    "statement": statement,
+                    "start": at.start,
+                    "end": at.end,
+                    "sides": [
+                        {"id": side["id"], "claim": side["claim"], "path": side["path"]}
+                        for side in [took, *others]
+                    ],
+                }
+            )
+    return found
 
 
 def _repeats(finding: Finding, claims: list[dict[str, str]]) -> bool:
@@ -2888,11 +3009,30 @@ def _left_to_compare(check: Check) -> list[str]:
     return lines
 
 
+def _sources_disagree(check: Check) -> list[str]:
+    if not check.disputed:
+        return []
+    count = len(check.disputed)
+    lines = [
+        f"Sources disagree: {count} number{'s' if count != 1 else ''} in the draft "
+        f"take{'' if count != 1 else 's'} one side. Settle it with `verilore review`, or "
+        "leave it out."
+    ]
+    for item in check.disputed:
+        lines.append(f'- {item["quote"]}, in "{item["statement"]}"')
+        lines += [f"    approved: {side['claim']}  [{side['path']}]" for side in item["sides"]]
+    return lines
+
+
 def render_check(check: Check) -> str:
     """The result for a person: the findings, then the rules nothing tested."""
     if check.ok:
-        left = len(check.not_compared)
-        but = f", but {left} number{'s' if left != 1 else ''} could not be compared" if left else ""
+        left, sides = len(check.not_compared), len(check.disputed)
+        buts = [
+            *([f"{left} number{'s' if left != 1 else ''} could not be compared"] if left else []),
+            *([f"the sources disagree on {sides} of its numbers"] if sides else []),
+        ]
+        but = f", but {' and '.join(buts)}" if buts else ""
         return "\n".join(
             [
                 f"No problems found against {check.checked} approved lines{but} "
@@ -2902,6 +3042,7 @@ def render_check(check: Check) -> str:
                     if check.rules_from
                     else []
                 ),
+                *_sources_disagree(check),
                 *_left_to_compare(check),
                 *_needs_review(check),
             ]
@@ -2918,7 +3059,9 @@ def render_check(check: Check) -> str:
             )
         else:
             out.append("    rule: none; state it only if a person approves it")
-    return "\n".join(out + _left_to_compare(check) + _needs_review(check))
+    return "\n".join(
+        out + _sources_disagree(check) + _left_to_compare(check) + _needs_review(check)
+    )
 
 
 _CLASS_NAMES = {
