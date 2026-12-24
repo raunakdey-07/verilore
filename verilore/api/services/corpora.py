@@ -17,11 +17,13 @@ one place to get right and exactly one place to test.
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import re
 from typing import Optional
 
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from verilore.api.services.authz import AuthorizationError, require_corpus, require_permission
@@ -30,6 +32,12 @@ from verilore.api.services.db import current_principal
 # The migration-created corpus that holds all pre-corpus documents.
 DEFAULT_CORPUS_ID = "00000000000000000000000000000000000000000000000000000000default"
 DEFAULT_CORPUS_NAME = "default"
+
+#: What an erasure cannot reach, said in every report rather than left to be found out.
+NOT_REMOVED = (
+    "receipts and Memory Packs already exported by a customer, database "
+    "backups and replicas, and any copy the customer stored elsewhere"
+)
 
 _NAME_RE = re.compile(r"[A-Za-z0-9._\-]+")
 
@@ -328,11 +336,66 @@ async def delete_corpus(db: AsyncSession, name: str) -> dict:
         # Stated rather than implied. Receipts are files on customer machines and
         # backups are PostgreSQL's own; neither is reachable from here, and a
         # deletion report that implied otherwise would be worse than none.
-        "not_removed": (
-            "receipts and Memory Packs already exported by a customer, database "
-            "backups and replicas, and any copy the customer stored elsewhere"
-        ),
+        "not_removed": NOT_REMOVED,
     }
+
+
+async def forget_document(db: AsyncSession, name: str, path: str) -> dict:
+    """Erase every version of one document, and leave the rest of the corpus alone.
+
+    For a file that should never have been read: a password, a customer's details.
+    Correcting the file and syncing again hides the line from an answer and keeps it in
+    the history, which is what the archive is for, so removing it is its own operation.
+
+    `similar` names paths like this one when there is no such document. Authorization
+    and the report are `delete_corpus`'s.
+    """
+    corpus = await get_corpus_by_name(db, name)
+    if not corpus:
+        return {"corpus": name, "path": path, "deleted": False, "reason": "corpus_not_found"}
+    require_permission(current_principal(), "manage_corpus", "erase a document")
+    try:
+        report = (
+            await db.execute(
+                text("SELECT mindpalace_erase_document(:cid, :path)"),
+                {"cid": corpus["id"], "path": path},
+            )
+        ).scalar_one()
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) != "42883":
+            raise
+        # A database from before migration 019 has no such function.
+        from verilore.api.services.memory_public import MemoryError
+
+        raise MemoryError(
+            "memory_unavailable", "Memory schema unavailable; apply migrations", 503
+        ) from exc
+    await db.commit()
+    out = {
+        "corpus": name,
+        "path": path,
+        "deleted": bool(report["deleted"]),
+        "reason": report.get("reason"),
+        "removed": report.get("removed", {}),
+        "not_removed": NOT_REMOVED,
+    }
+    if not out["deleted"]:
+        paths = (
+            await db.execute(
+                text("SELECT path FROM memory_documents WHERE corpus_id = :cid"),
+                {"cid": corpus["id"]},
+            )
+        ).scalars()
+        out["similar"] = _similar_paths(path, list(paths))
+    return out
+
+
+def _similar_paths(path: str, known: list[str], limit: int = 5) -> list[str]:
+    """The paths a person who typed `path` may have meant, the same file name first."""
+    name = path.replace("\\", "/").rsplit("/", 1)[-1].casefold()
+    same = sorted(one for one in known if one.rsplit("/", 1)[-1].casefold() == name)
+    near = difflib.get_close_matches(path, [one for one in known if one not in same], limit)
+    return [*same, *near][:limit]
 
 
 async def corpus_stats(db: AsyncSession, name: str) -> Optional[dict]:

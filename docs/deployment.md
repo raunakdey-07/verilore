@@ -392,7 +392,10 @@ dependency order, the live projection, and every credential's grant to that
 corpus. It returns a report of table names and row counts, and nothing else —
 no claim text, no path, no content of any kind.
 
-It does **not** remove a receipt or Memory Pack the customer already exported, a
+`verilore corpus forget <name> <path>` removes every version of one document and
+leaves the rest, for a file that should never have been read.
+
+Neither removes a receipt or Memory Pack the customer already exported, a
 database backup or replica, or a copy their own application stored. There is no
 cryptographic erasure: rows are deleted, not shredded, so a backup taken before
 the deletion still contains them until it expires. Set your backup retention
