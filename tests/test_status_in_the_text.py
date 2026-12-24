@@ -57,12 +57,12 @@ Chosen option: "RabbitMQ", because it is simple to run.
         ("# Queue\n\n## Status\n\nReplaced by ADR 4\n", "superseded"),
         ("# Queue\n\n## Status\n\nRejected\n", "rejected"),
         # Still in force, or not said by a Status.
-        ("# Queue\n\n## Status\n\nAccepted\n\nSupersedes [1](0001.md)\n", None),
+        ("# Queue\n\n## Status\n\nAccepted\n\nSupersedes [1](0001.md)\n", "approved"),
         ("# Queue\n\n## Status\n\nSuperseded in part by ADR 4\n", None),
         ("# Queue\n\n## Status\n\nDeprecated APIs are listed below.\n", None),
         ("# Queue\n\n- This was superseded in 2024.\n", None),
         ("# Queue\n\nThe status is superseded.\n", None),
-        ("# Queue\n\n## Status\n\nProposed\n", None),
+        ("# Queue\n\n## Status\n\nProposed\n", "draft"),
         # A template's choices, code, a comment, and a field of one item in a list.
         ("# Title\n\n* Status: [proposed, rejected, deprecated]\n", None),
         ("# Title\n\n* Status: rejected | accepted | superseded by [5](5.md)\n", None),
