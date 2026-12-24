@@ -213,6 +213,18 @@ chunk, with real character offsets. Nothing is summarised, reworded or merged.
 Status: Accepted
 ```
 
+**A nested item is its own claim, read with the item above it.** "Uploads:" with
+"Free users get 5 GB." and "Pro users get 100 GB." under it gives two claims:
+"Uploads: Free users get 5 GB." and "Uploads: Pro users get 100 GB.". A short item
+with others under it, such as "Uploads:", only names them. One that states something
+is a claim too.
+
+**What is not decided is not approved.** An unticked task (`- [ ]`), a line that
+starts with TODO, TBD, TBC, TBA or FIXME, a field whose whole value is one of them,
+and everything nested under such a line are drafts: `review` lists them and no brief
+has them. A ticked task is read without its box. Struck-out text (`~~like this~~`) is
+not read, and neither is a list item that only asks a question.
+
 A table row is one claim per row, read against its header: `| Instagram | 150
 characters | 3 |` under `| Channel | Length | Hashtags |` is "Instagram: Length:
 150 characters; Hashtags: 3". The pipes at the two ends of a row can be left out,

@@ -115,8 +115,23 @@ _PROSE_UNQUOTABLE_HINT = (
 )
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
-_BULLET = re.compile(r"^[-*+]\s+(?!\[[ xX]\])(.+)$")
-_NUMBERED = re.compile(r"^\d{1,3}[.)]\s+(.+)$")
+#: One item of a list, at any depth: its indent, the box of a task, and its text.
+_ITEM = re.compile(
+    r"^(?P<indent>[ \t]*)(?:[-*+]|\d{1,3}[.)])\s+(?:\[(?P<box>[ xX])\]\s+)?(?P<text>\S.*)$"
+)
+#: Nothing but links: "[Design](#design)", "[Modules]".
+_ONLY_LINKS = re.compile(r"^(?:\W*\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])?)+\W*$")
+#: What nobody has decided yet: a line that starts with TODO or TBD, and a field whose
+#: whole value is one ("Region: TBD").
+_UNDECIDED = re.compile(
+    r"^\W*(?:TODO|TBD|TBC|TBA|FIXME)\b"
+    r"|^[^:.]{1,60}:\s*(?:TODO|TBD|TBC|TBA|(?i:to be (?:decided|confirmed|announced)))\W*$"
+)
+#: Struck-out text, and inline code, where two tildes are only two tildes.
+_STRUCK = re.compile(
+    r"(?P<code>`[^`\n]*`)|~~(?=\S).+?(?<=\S)~~|<(?P<tag>del|s|strike)>.*?</(?P=tag)>",
+    re.DOTALL | re.IGNORECASE,
+)
 _FIELD = re.compile(r"^(?P<key>[A-Za-z][A-Za-z0-9 _-]{0,40}):\s*(?P<value>\S.*)$")
 _RULE = re.compile(r"^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$")
 _FENCE = re.compile(r"^\s{0,3}(?:```|~~~)")
@@ -393,6 +408,45 @@ def _iter_lines(body: str):
             yield number, line
 
 
+def _struck(text: str) -> list[tuple[int, int]]:
+    """Where the struck-out parts of a text are."""
+    if "~~" not in text and "<" not in text:
+        return []
+    return [match.span() for match in _STRUCK.finditer(text) if match.group("code") is None]
+
+
+def _unstruck(text: str) -> str:
+    """A text without what its writer struck out, unchanged when nothing was."""
+    spans = _struck(text)
+    for start, end in reversed(spans):
+        text = text[:start] + " " + text[end:]
+    if not spans:
+        return text
+    kept = " ".join(text.split())
+    kept = re.sub(r"\s+([.,;:!?)])", r"\1", kept).strip(" ,;:")
+    return kept if re.search(r"\w", kept) else ""
+
+
+def _indent(line: str) -> int:
+    """The width of a line's indentation, a tab reaching the next multiple of four."""
+    width = 0
+    for character in line:
+        if character == " ":
+            width += 1
+        elif character == "\t":
+            width += 4 - width % 4
+        else:
+            break
+    return width
+
+
+def _under(parents: list[str], text: str) -> str:
+    """A nested item read with the items above it: "Uploads: Free users get 5 GB."."""
+    for parent in reversed([parent for parent in parents if parent]):
+        text = f"{parent} {text}" if parent[-1:] in ".:!?" else f"{parent}: {text}"
+    return text
+
+
 def _scan(body: str):
     """Yield `(line_number, line, kind)` for every physical line of the body.
 
@@ -410,6 +464,8 @@ def _scan(body: str):
     lines = body.splitlines()
     in_fence = False
     fence_marker = ""
+    # Four spaces make code, except under a list item, where they make a nested one.
+    in_list = in_nested = False
     index = 0
     while index < len(lines):
         line = lines[index]
@@ -448,11 +504,20 @@ def _scan(body: str):
             yield number, line, "block"
             index += 1
             continue
+        item = _ITEM.match(line)
+        deep = line.startswith("    ") or line.startswith("\t")
+        if deep and in_list and (item or (in_nested and line.strip())):
+            in_nested = True
+            yield number, line, "prose"
+            index += 1
+            continue
         # Four leading spaces is an indented code block.
-        if line.startswith("    ") or line.startswith("\t"):
+        if deep:
             yield number, line, "block"
             index += 1
             continue
+        in_nested = bool(item and item.group("indent"))
+        in_list = bool(item) or (in_list and (not line.strip() or line[:1].isspace()))
         if _HEADING.match(line):
             yield number, line, "heading"
             index += 1
@@ -475,7 +540,7 @@ def _starts_statement(line: str, current: list[tuple[int, str]] | None) -> bool:
     field would cut the bullet in half and throw away the rest of the
     sentence. An indented line under a bullet belongs to that bullet.
     """
-    if _BULLET.match(line) or _NUMBERED.match(line):
+    if _ITEM.match(line):
         return True
     if not _FIELD.match(line.strip()):
         return False
@@ -486,7 +551,7 @@ def _starts_statement(line: str, current: list[tuple[int, str]] | None) -> bool:
 
 def _is_list_line(line: str) -> bool:
     """Whether this line is a bullet or a numbered item."""
-    return bool(_BULLET.match(line) or _NUMBERED.match(line))
+    return bool(_ITEM.match(line))
 
 
 def _closes_a_sentence(line: str) -> bool:
@@ -499,13 +564,13 @@ def _closes_a_sentence(line: str) -> bool:
 
 def _is_list_item(lines: list[tuple[int, str]]) -> bool:
     """Whether this statement is a bullet or a numbered item."""
-    return bool(_BULLET.match(lines[0][1]) or _NUMBERED.match(lines[0][1]))
+    return bool(_ITEM.match(lines[0][1]))
 
 
 def _is_field_statement(lines: list[tuple[int, str]]) -> bool:
     """Whether this statement is a `Key: Value` field."""
     first = lines[0][1]
-    if _BULLET.match(first) or _NUMBERED.match(first):
+    if _ITEM.match(first):
         return False
     return bool(_FIELD.match(first.strip()))
 
@@ -588,12 +653,10 @@ def _statement(lines: list[tuple[int, str]]) -> tuple[str, str, str] | None:
     not shaped like one.
     """
     first = lines[0][1]
-    bullet = _BULLET.match(first)
-    numbered = _NUMBERED.match(first)
+    item = _ITEM.match(first)
     field = None
-    if bullet or numbered:
-        match = bullet or numbered
-        offset = match.start(1)
+    if item:
+        offset = item.start("text")
     else:
         field = _FIELD.match(first.strip())
         if not field:
@@ -717,7 +780,7 @@ def _paragraph_line(raw: str) -> bool:
         return False
     if stripped.startswith(">"):
         return False
-    if _BULLET.match(raw) or _NUMBERED.match(raw):
+    if _ITEM.match(raw):
         return False
     return True
 
@@ -752,7 +815,12 @@ def prose_mode(value: Any = None) -> tuple[str, str | None]:
 
 
 def extract(
-    body: str, chunks: list[dict], *, path: str = "", prose: Any = None
+    body: str,
+    chunks: list[dict],
+    *,
+    path: str = "",
+    prose: Any = None,
+    readings: list[tuple[str, str]] | None = None,
 ) -> tuple[list[dict], list[dict]]:
     """Return `(claims, warnings)` for a Markdown body.
 
@@ -766,7 +834,7 @@ def extract(
     brand's voice and a campaign's message are written as sentences, and a
     reader that keeps only the bullets beside them loses the lines that matter
     most without saying so. `prose` is the document's own `prose:` frontmatter
-    value; see `prose_mode`.
+    value; see `prose_mode`. `readings` collects what `list_readings` returns.
     """
     mode, unknown_mode = prose_mode(prose)
     haystacks = [c.get("text") or "" for c in chunks]
@@ -779,6 +847,20 @@ def extract(
 
     pending: list[tuple[int, str]] = []
     pending_path = ""
+    # The list items above the current line, outermost first. Each is given its text
+    # and state when it closes, which is before any item under it does.
+    above: list[dict[str, Any]] = []
+    scanned = list(_scan(_HTML_COMMENT.sub("", body)))
+    # The items with an item under them, by line number.
+    has_nested: set[int] = set()
+    last_item: tuple[int, int] | None = None
+    for number, raw, kind in scanned:
+        if kind == "prose" and _ITEM.match(raw):
+            if last_item and _indent(raw) > last_item[1]:
+                has_nested.add(last_item[0])
+            last_item = (number, _indent(raw))
+        elif kind != "prose" or (raw.strip() and not raw[:1].isspace() and last_item is None):
+            last_item = None
     # Paragraphs: runs of prose lines that no statement claimed, each with the
     # heading path it sits under, so a paragraph below "## Draft" is a draft.
     paragraphs: list[tuple[str, list[str]]] = []
@@ -798,10 +880,56 @@ def extract(
             return
         lines = pending
         pending = []
+        is_item = _is_list_item(lines)
         statement = _statement(lines)
         if statement is None:
             return
         text, value, raw = statement
+        state = "draft" if _UNDECIDED.match(value if is_item else text.strip()) else None
+        if is_item:
+            item = above[-1]
+            parents = above[:-1]
+            own = _unstruck(value)
+            if _ITEM.match(lines[0][1]).group("box") == " ":
+                state = "draft"
+            if not own and lines[0][0] in has_nested:
+                # What is under a struck-out line may be struck out with it.
+                state = "draft"
+            for parent in parents:
+                state = state or parent["state"]
+            item.update(text=own, state=state)
+            if not own or _QUESTION_END.search(own) and len(_sentences(own)) == 1:
+                # Struck out, or a question, which states nothing.
+                return
+            if (parents or lines[0][0] in has_nested) and _ONLY_LINKS.match(own):
+                # A table of contents, one entry in another.
+                return
+            if lines[0][0] in has_nested and (
+                own.endswith(":")
+                or (not _TERMINATED.search(own) and len(own.split()) < MIN_UNTERMINATED_WORDS)
+            ):
+                # "Uploads:" names what is under it and states nothing itself.
+                return
+            read = _under([parent["text"] for parent in parents], own)
+            if len(read) > QUOTE_LIMIT and len(parents) > 1:
+                read = _under([parents[-1]["text"]], own)
+            if read != " ".join(text.split()):
+                # The chunker writes this reading beside the line (`list_readings`),
+                # because the archive takes no claim whose wording is not in its chunk.
+                if readings is not None:
+                    readings.append((_limit_quote(raw), read))
+                if any(raw in hay and read in " ".join(hay.split()) for hay in haystacks):
+                    text, value = read, own
+                elif own != value:
+                    return
+        elif _struck(text):
+            text = value = _unstruck(text)
+            if text and readings is not None:
+                readings.append((_limit_quote(raw), text))
+            if not text or not any(
+                raw in hay and text in " ".join(hay.split()) for hay in haystacks
+            ):
+                return
         if not _declarative(text):
             return
         # Two identical statements under one heading are one statement written
@@ -837,11 +965,11 @@ def extract(
             "provenance_state": "direct_claim",
         }
         claim_state = _heading_path_state(pending_path)
-        if claim_state is not None:
-            claim["info_state"] = claim_state
+        if claim_state is not None or state is not None:
+            claim["info_state"] = _most_restrictive(claim_state or state, state or claim_state)
         claims.append(claim)
 
-    for number, raw, kind in _scan(_HTML_COMMENT.sub("", body)):
+    for number, raw, kind in scanned:
         opens = kind == "prose" and bool(raw.strip()) and _starts_statement(raw, pending)
         if opens and paragraph and not _is_list_line(raw) and not _closes_a_sentence(paragraph[-1]):
             # A `word: rest` line in the middle of a sentence is the sentence
@@ -852,6 +980,7 @@ def extract(
             close_paragraph()
         if kind == "heading":
             close()
+            above = []
             heading = _HEADING.match(raw)
             level = len(heading.group(1))
             title = heading.group(2).strip()
@@ -889,6 +1018,13 @@ def extract(
             continue
         if opens:
             close()
+            if _ITEM.match(raw):
+                depth = _indent(raw)
+                while above and above[-1]["indent"] >= depth:
+                    above.pop()
+                above.append({"indent": depth, "text": "", "state": None})
+            else:
+                above = []
             pending = [(number, raw)]
             pending_path = " > ".join(title for _level, title in headings)
             continue
@@ -912,6 +1048,8 @@ def extract(
                 continue
         # A prose line no statement claimed: part of a paragraph. A quote is
         # somebody else's words, so it ends a paragraph and joins none.
+        if not raw[:1].isspace():
+            above = []
         if _paragraph_line(raw):
             if not paragraph:
                 paragraph_path = " > ".join(title for _level, title in headings)
@@ -995,7 +1133,7 @@ _PROSE_SIGNAL = re.compile(
 
 #: Where a sentence ends: a full stop, an exclamation or question mark (ASCII
 #: or full-width) or a danda, then any closing quote or bracket, then space.
-_SENTENCE_END = re.compile(r"([.!?\u0964\uff01\uff1f]+[\"'\u201d\u2019)\]]*)(\s+)")
+_SENTENCE_END = re.compile(r"([.!?\u0964\uff01\uff1f]+[\"'\u201d\u2019~)\]]*)(\s+)")
 _QUESTION_END = re.compile(r"[?\uff1f][\"'\u201d\u2019)\]*_]*$")
 _TERMINATED = re.compile(r"[.!\u0964\uff01][\"'\u201d\u2019)\]*_]*$")
 #: A full stop after one of these does not end a sentence.
@@ -1069,7 +1207,18 @@ def _prose_claims(
     """
     skipped = unquotable = 0
     for heading_path, lines in paragraphs:
-        for sentence in _sentences("\n".join(lines)):
+        written = "\n".join(lines)
+        struck = _struck(written)
+        at = 0
+        for sentence in _sentences(written):
+            at = written.find(sentence, at)
+            until = at + len(sentence)
+            if any(start < until and at < end for start, end in struck):
+                # Struck out, whole or in part. What is left of a sentence is not a
+                # sentence its writer wrote.
+                at = until
+                continue
+            at = until
             if not _reads_as_statement(sentence):
                 continue
             if mode == "rules" and not _PROSE_SIGNAL.search(sentence):
@@ -1100,10 +1249,32 @@ def _prose_claims(
                 "provenance_state": "direct_claim",
             }
             state = _heading_path_state(heading_path)
+            if _UNDECIDED.match(text):
+                state = _most_restrictive(state or "draft", "draft")
             if state is not None:
                 claim["info_state"] = state
             claims.append(claim)
     return skipped, unquotable
+
+
+#: A list item that may be read otherwise than it is written: nested, or struck out.
+_READ_DIFFERENTLY = re.compile(
+    r"^[ \t]+(?:[-*+]|\d{1,3}[.)])\s|~~|<(?:del|s|strike)>", re.MULTILINE | re.IGNORECASE
+)
+
+
+def list_readings(content: str) -> list[tuple[str, str]]:
+    """`(line, how it is read)` for the list items not read as they are written.
+
+    A nested item is read with the item above it, and an item without its struck-out
+    words. The chunker puts each reading beside its line, as it does for the rows of a
+    table: the archive keeps no claim whose own wording is not in its chunk.
+    """
+    if not _READ_DIFFERENTLY.search(content):
+        return []
+    readings: list[tuple[str, str]] = []
+    extract(content, [{"text": content}], prose="off", readings=readings)
+    return readings
 
 
 _STATE_RANK = {
