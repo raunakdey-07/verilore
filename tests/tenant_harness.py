@@ -505,6 +505,27 @@ def apply_as_runtime(async_url: str):
     return create_async_engine(async_url, poolclass=AsyncAdaptedQueuePool, pool_size=2)
 
 
+def connect_the_sdk_as_runtime(monkeypatch) -> None:
+    """Point the product at the runtime role, with an engine shaped like its own.
+
+    `Verilore` runs each call on an event loop of its own, and the product's engine
+    keeps no connection between them. The pooled engine above does: the second call
+    got a connection whose loop was gone, and closing it failed.
+    """
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    from verilore.api.services import db
+
+    engine = create_async_engine(runtime_url(), poolclass=NullPool)
+    monkeypatch.setattr(db, "async_engine", engine)
+    monkeypatch.setattr(
+        db,
+        "AsyncSessionLocal",
+        async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False),
+    )
+
+
 def admin_session_factory():
     from verilore.api.services.db import AsyncSessionLocal
 

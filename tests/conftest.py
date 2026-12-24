@@ -144,6 +144,15 @@ def pytest_sessionstart(session) -> None:
     session.config._verilore_session_db = os.environ["DATABASE_URL"]  # noqa: SLF001
 
 
+@pytest.fixture(autouse=True)
+def _logging_as_it_was():
+    """No test leaves a log handler, a level or a silenced logger to the next one."""
+    from logging_guard import logging_as_it_was
+
+    with logging_as_it_was():
+        yield
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     """With `VERILORE_TEST_OFFLINE=1`, a test that failed only because the

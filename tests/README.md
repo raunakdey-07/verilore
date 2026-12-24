@@ -2,7 +2,15 @@
 
 `pytest -q -rs` from the repository root is the whole suite, and `pytest -q -n 4 --dist
 loadfile` is the same in a fraction of the time: each worker builds a database of its
-own. Keep `loadfile`, because module fixtures start servers and rotate secrets. This file is about
+own. Keep `loadfile`, because module fixtures start servers and rotate secrets.
+
+Which files share a worker changes from run to run, so a test must leave its process
+as it found it. `conftest.py` puts the loggers back after every test
+(`logging_guard.py`), a wheel is built from a copy of the checkout (`clean_build.py`),
+and an environment variable goes through `monkeypatch`. Read a command's `--json` from
+`result.stdout`: `result.output` has the log lines in it too.
+
+The rest of this file is about
 the two environment variables that decide **which database it runs against**,
 because they do not name the same database and nothing in a passing run used to
 say so.

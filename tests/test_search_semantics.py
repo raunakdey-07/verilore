@@ -124,29 +124,6 @@ async def _seed_corpus():
         yield
 
 
-@pytest.fixture(autouse=True)
-def _fresh_engine_per_test():
-    """Dispose the shared async engine around each test.
-
-    asyncpg connections are bound to their creating event loop; pytest-asyncio
-    gives each test a fresh loop, so pooled connections from a previous test's
-    loop raise 'another operation is in progress'.
-    """
-    import asyncio
-
-    from verilore.api.services.db import async_engine
-
-    try:
-        asyncio.run(async_engine.dispose())
-    except Exception:
-        pass
-    yield
-    try:
-        asyncio.run(async_engine.dispose())
-    except Exception:
-        pass
-
-
 @pytest.fixture()
 def embedder():
     from verilore.api.services.embedder import Embedder
@@ -254,20 +231,20 @@ async def test_document_type_filter_excludes_other_types(embedder):
             hybrid=True,
             document_type="project",
         )
-    assert results
-    assert all(r.source_document_type == "project" for r in results)
+        assert results
+        assert all(r.source_document_type == "project" for r in results)
 
-    # A document type that exists in the enum but not in any corpus document
-    # must yield zero results regardless of corpus contents.
-    none_results = await svc.search(
-        embedder.embed_single(q),
-        query_text=q,
-        k=10,
-        hybrid=True,
-        document_type=(
-            "paper" if not any(r.source_document_type == "paper" for r in results) else "kaggle"
-        ),
-    )
+        # A document type that exists in the enum but not in any corpus document
+        # must yield zero results regardless of corpus contents.
+        none_results = await svc.search(
+            embedder.embed_single(q),
+            query_text=q,
+            k=10,
+            hybrid=True,
+            document_type=(
+                "paper" if not any(r.source_document_type == "paper" for r in results) else "kaggle"
+            ),
+        )
     # Only assert emptiness if we picked a type absent from the corpus;
     # otherwise fall back to checking type consistency instead.
     if none_results:
@@ -288,12 +265,12 @@ async def test_tag_filter_excludes_nonmatching(embedder):
         results = await svc.search(
             embedder.embed_single(q), query_text=q, k=10, hybrid=True, tags=["finance"]
         )
-    assert results
-    assert all("finance" in r.tags for r in results)
+        assert results
+        assert all("finance" in r.tags for r in results)
 
-    nomatch = await svc.search(
-        embedder.embed_single(q), query_text=q, k=10, hybrid=True, tags=["no-such-tag"]
-    )
+        nomatch = await svc.search(
+            embedder.embed_single(q), query_text=q, k=10, hybrid=True, tags=["no-such-tag"]
+        )
     assert nomatch == []
 
 

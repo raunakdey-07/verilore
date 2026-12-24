@@ -235,7 +235,7 @@ def test_the_cli_prints_writes_the_page_and_strict_exits_one(monkeypatch, tmp_pa
         "<!doctype html>"
     )
     as_json = runner.invoke(cli.app, ["review", "--corpus", "kaveri", "--json"])
-    assert json.loads(as_json.output)["pairs"][0]["reasons"]
+    assert json.loads(as_json.stdout)["pairs"][0]["reasons"]
     assert runner.invoke(cli.app, ["review", "--corpus", "kaveri", "--strict"]).exit_code == 1
 
 

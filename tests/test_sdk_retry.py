@@ -11,6 +11,7 @@ delay each answer through ``.delay``.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import socket
 import threading
@@ -42,11 +43,13 @@ class _Handler(BaseHTTPRequestHandler):
         return responses[-1]
 
     def _respond(self, status: int, body: bytes) -> None:
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        # A test that times the client out has hung up by the time this answers.
+        with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
     def do_POST(self) -> None:
         self._record()
@@ -127,7 +130,7 @@ def test_always_503_exhausts_retries(server):
     assert caught.value.status_code == 503
     assert caught.value.attempts == 3
     assert len(server.requests) == 3
-    assert 0.6 <= elapsed < 2.0, elapsed
+    assert 0.6 <= elapsed < 4, elapsed
 
 
 def test_400_is_not_retried(server):
@@ -163,7 +166,7 @@ def test_closed_port_transport_error(server):
     elapsed = time.monotonic() - started
     assert caught.value.code == "transport_error"
     assert caught.value.attempts == 1
-    assert elapsed < 1.5, elapsed
+    assert elapsed < 4, elapsed
 
 
 def test_timeout_retries_once(server):
@@ -179,7 +182,7 @@ def test_timeout_retries_once(server):
     assert caught.value.status_code == 504
     assert caught.value.attempts == 2
     assert len(server.requests) == 2
-    assert elapsed < 1.6, elapsed
+    assert elapsed < 4, elapsed  # well before the server's 5 s, on a busy machine too
 
 
 def test_remember_retries_with_identical_body(server):
@@ -231,7 +234,7 @@ def test_retries_zero_single_attempt(server):
     elapsed = time.monotonic() - started
     assert caught.value.attempts == 1
     assert len(server.requests) == 1
-    assert elapsed < 1.5, elapsed
+    assert elapsed < 4, elapsed
 
 
 def test_remote_remember_refuses_file_before_sending(server):

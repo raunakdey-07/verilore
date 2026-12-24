@@ -423,7 +423,7 @@ def test_the_cli_prints_the_text_and_json_carries_the_ids(monkeypatch):
 
     as_json = runner.invoke(cli.app, [*args, "--json"])
     assert as_json.exit_code == 0, as_json.output
-    body = json.loads(as_json.output)
+    body = json.loads(as_json.stdout)
     assert set(body) == {
         "text",
         "corpus",

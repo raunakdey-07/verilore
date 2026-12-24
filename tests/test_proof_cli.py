@@ -17,6 +17,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from clean_build import build_wheel
 
 from verilore.pack import MemoryPack
 from verilore.proof import build_proof
@@ -500,17 +501,7 @@ def wheel(tmp_path_factory) -> Path:
     gitignored, so nothing keeps it in step with the tree, and testing a stale
     artifact is the very mistake this test exists to catch.
     """
-    out = tmp_path_factory.mktemp("wheel")
-    result = subprocess.run(
-        [sys.executable, "-m", "build", "--wheel", "--outdir", str(out)],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, f"wheel build failed:\n{result.stdout}\n{result.stderr}"
-    built = sorted(out.glob("*.whl"))
-    assert built, "the build produced no wheel"
-    return built[-1]
+    return build_wheel(tmp_path_factory.mktemp("wheel"))
 
 
 def test_built_wheel_contains_the_standalone_modules(wheel):
