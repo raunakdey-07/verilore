@@ -1098,7 +1098,7 @@ jobs:
         run: |
           test -x /tmp/wheelenv/bin/verilore-mcp
           /tmp/wheelenv/bin/python - <<'PY'
-          import json, subprocess, sys
+          import json, os, subprocess, sys
 
           REQUESTS = [
               {"jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -1108,25 +1108,34 @@ jobs:
               {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
           ]
 
-          server = subprocess.Popen(
-              ["/tmp/wheelenv/bin/verilore-mcp"],
-              stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-              stderr=subprocess.DEVNULL, text=True, bufsize=1,
-          )
-          replies = {}
-          try:
-              for request in REQUESTS:
-                  server.stdin.write(json.dumps(request) + "\n")
-                  server.stdin.flush()
-                  if "id" not in request:
-                      continue  # a notification draws no reply
-                  line = server.stdout.readline()
-                  assert line, "the MCP server closed stdout without answering"
-                  replies[json.loads(line)["id"]] = json.loads(line)
-          finally:
-              server.kill()
-              server.wait(timeout=30)
+          def session(offered):
+              server = subprocess.Popen(
+                  ["/tmp/wheelenv/bin/verilore-mcp"],
+                  stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                  stderr=subprocess.DEVNULL, text=True, bufsize=1,
+                  env={**os.environ, "VERILORE_MCP_TOOLS": offered},
+              )
+              replies = {}
+              try:
+                  for request in REQUESTS:
+                      server.stdin.write(json.dumps(request) + "\n")
+                      server.stdin.flush()
+                      if "id" not in request:
+                          continue  # a notification draws no reply
+                      line = server.stdout.readline()
+                      assert line, "the MCP server closed stdout without answering"
+                      replies[json.loads(line)["id"]] = json.loads(line)
+              finally:
+                  server.kill()
+                  server.wait(timeout=30)
+              return replies
 
+          # What a client that sets nothing is offered.
+          offered = {t["name"] for t in session("")[2]["result"]["tools"]}
+          assert offered == {"memory_brief", "memory_check", "memory_recall",
+                             "memory_history", "memory_remember", "list_corpora"}, offered
+
+          replies = session("all")
           init = replies[1]["result"]
           assert init["serverInfo"]["name"] == "verilore", init
           tools = replies[2]["result"]["tools"]

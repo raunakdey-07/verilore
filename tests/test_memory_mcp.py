@@ -50,7 +50,9 @@ async def test_tools_are_async_typed_and_preserve_legacy_tools():
     # separately so an agent can ask "why should I trust this?" and discover the
     # answer without knowing the opt-in flag. `memory_query` is the v0.8.0 name
     # for `memory_recall` and is kept so existing agents keep working.
-    explained = (*OPERATIONS, "recall", "query", "explain")
+    # `memory_recall` and `memory_history` are flat since #380 and are pinned in
+    # tests/test_mcp_small_surface.py; the nested form still reaches the same service.
+    explained = (*(o for o in OPERATIONS if o != "history"), "query", "explain")
     # `memory_remember` is deliberately outside this family: it takes flat
     # arguments -- statement, corpus, key, file -- rather than a MemoryRequest,
     # because a write has no query, no budget and no intent. Asserting the whole
@@ -59,7 +61,14 @@ async def test_tools_are_async_typed_and_preserve_legacy_tools():
     # be dropped, and so that a new tool still fails here. `memory_brief` is flat
     # for a different reason: it returns text for a prompt, not the response
     # object, so it takes the two things a brief needs and nothing else.
-    flat_writes = {"memory_remember", "memory_revalidate", "memory_brief", "memory_check"}
+    flat_writes = {
+        "memory_remember",
+        "memory_revalidate",
+        "memory_brief",
+        "memory_check",
+        "memory_recall",
+        "memory_history",
+    }
     family = {name for name in tools if name.startswith("memory_")} - flat_writes
     assert family == {tool_name(operation) for operation in explained}
     assert flat_writes <= tools.keys()
@@ -139,8 +148,13 @@ async def test_tool_dispatches_typed_request_and_returns_json(service, operation
     ],
 )
 async def test_invalid_tool_input_never_reaches_service(service, operation, body):
-    with pytest.raises(ToolError):
-        await mcp_server.mcp.call_tool(tool_name(operation), {"request": body})
+    if operation == "history":
+        # Read by the tool itself, so the refusal is a result the model can act on.
+        result = await mcp_server.mcp.call_tool(tool_name(operation), {"request": body})
+        assert result.is_error and "invalid_request" in result.content[0].text
+    else:
+        with pytest.raises(ToolError):
+            await mcp_server.mcp.call_tool(tool_name(operation), {"request": body})
     service.execute.assert_not_called()
 
 

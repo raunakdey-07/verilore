@@ -41,19 +41,20 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Callable
 from contextlib import contextmanager
-from typing import Annotated
+from typing import Annotated, Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
-from verilore.api.models.memory import MemoryRequest, MemoryWire
+from verilore.api.models.memory import MemoryRequest, MemoryResponse, MemoryWire
 from verilore import __version__
 from verilore.sdk import Verilore
 
 #: What a model connected to this server should do, in the order it should do
 #: it. Sent once, at connection; a weak model follows a short procedure more
-#: reliably than it infers one from nineteen tool descriptions.
+#: reliably than it infers one from the tool descriptions.
 INSTRUCTIONS = """\
 Verilore holds a team's approved memory: rules and facts with their sources.
 To write something: call memory_brief with the corpus and a `task` describing
@@ -67,11 +68,15 @@ date that memory does not state."""
 # the server introduced itself as version "".
 mcp = MCPServer("verilore", instructions=INSTRUCTIONS, version=__version__)
 
-#: Tool sets a deployment can expose instead of all of them, by
-#: `VERILORE_MCP_TOOLS`. `writer` is for an assistant that writes and answers
-#: from memory: a small model offered nineteen tools picks the wrong one.
+#: Tool sets a deployment can choose by `VERILORE_MCP_TOOLS`. `default` is the
+#: product's one job: read what is approved, check a draft against it, answer with
+#: the source, propose a change, and see what a line said before. Offered all
+#: nineteen tools a small model picks the wrong one, and every model pays for
+#: their descriptions before it asks anything.
+_WRITER = ("memory_brief", "memory_check", "memory_recall", "memory_remember", "list_corpora")
 TOOL_PROFILES = {
-    "writer": ("memory_brief", "memory_check", "memory_recall", "memory_remember", "list_corpora"),
+    "default": (*_WRITER, "memory_history"),
+    "writer": _WRITER,
 }
 
 # One client per corpus name, cached; Verilore handles corpus creation.
@@ -198,57 +203,21 @@ def memory_remember(
     valid_from: str | None = None,
     valid_until: str | None = None,
 ) -> CallToolResult:
-    """Record one statement as authoritative memory, with exact-substring evidence.
+    """Save one statement, as a draft that a person approves.
 
-    The arguments mirror the SDK's `remember(statement, corpus=, key=, file=)`
-    and the call goes through that same function, so an agent and a script cannot
-    write memory differently.
+    Pass state="approved" only when the person you work for told you to record
+    it as approved; a draft is not served by memory_brief or memory_recall.
 
-    Without `file`, the evidence for the claim is the statement itself: it proves
-    what you were told, not that it is true. With `file`, the statement must
-    appear verbatim in that file, and the file must be inside
-    VERILORE_INGEST_ROOTS.
+    `key` names the subject: the same key with new text replaces the old line,
+    and history keeps it. To replace a line saved elsewhere, pass
+    `supersedes_claim_id` (the claim id memory_recall prints, or a phrase from the
+    line) or `topic_key`. Set `valid_until` ("2026-11-06", the first day it is no
+    longer true) for an offer, a deadline or a season's price. `scope` files it
+    under a folder such as "campaigns/spring". `file` quotes a file instead: the
+    statement must appear in it word for word.
 
-    Idempotent: submitting an identical statement again returns the same
-    version_id with event UNCHANGED. Submitting the same `key` with new text
-    supersedes the previous value.
-
-    `supersedes_claim_id` retires one claim, wherever it lives: the full id, any
-    unique prefix of it as `memory_recall` prints it, or a phrase from the claim's
-    own text. A 64-character lowercase-hex string is an id, a shorter hex string is
-    a prefix, and anything else is a phrase matched on content words -- so the
-    agent holding "the primary datastore is PostgreSQL 15" does not have to copy an
-    id out of a previous result. `topic_key` retires whatever is currently active
-    under that key, so ADR-002 can replace ADR-001 without either file being
-    edited. Either argument is refused, not guessed at, when it does not resolve to
-    exactly one live claim, and a phrase that matches two is refused with their
-    ids in the message.
-
-    ``valid_until`` is the first moment the statement stops being true, as a
-    date ("2026-11-06") or an ISO time with its zone; after it the statement is
-    not served. Set it for anything that ends: an offer, a deadline, a price
-    for a season. ``valid_from`` is when it starts.
-
-    ``state`` is the decision state of the claim: "draft" (the default here),
-    "approved" or "rejected". A statement you save is a proposal: it is stored
-    with its evidence and is NOT served by brief, current or pack until a person
-    approves it. Pass ``state="approved"`` only when the person you are working
-    for told you to record this as approved. With ``state="rejected"`` the same
-    key can be withdrawn without a replacement statement; history keeps every
-    version.
-
-    ``scope`` is an optional relative folder the document is filed under, e.g.
-    "campaigns/spring". With scope the stored claim key is ``"<scope>/<key>"``; the
-    same key in two scopes is two documents, so they never supersede or conflict,
-    and topic_key is scoped the same way.
-
-    When the result carries `related_active_claims`, the corpus already holds
-    claims that read like this one. It does not know whether they contradict,
-    duplicate or should be replaced: pass `supersedes_claim_id` to settle it.
-
-    Takes no credential. The caller's identity is the one
-    VERILORE_MCP_CREDENTIAL resolves to, and that identity needs write access
-    to the corpus.
+    If the result has `related_active_claims`, similar lines exist already: tell
+    the person, do not choose for them.
     """
     from verilore.api.services.authz import AuthorizationError
     from verilore.api.services.ingest_paths import IngestPathRefused, require_permitted
@@ -433,7 +402,12 @@ _READ_MEMORY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWor
 WRITE_OPERATIONS = frozenset({"snapshot"})
 
 
-async def _execute_memory(operation: str, request: MemoryRequest) -> CallToolResult:
+async def _execute_memory(
+    operation: str,
+    request: MemoryRequest,
+    *,
+    render: Callable[[str, MemoryResponse], str] | None = None,
+) -> CallToolResult:
     from verilore.api.services.authz import AuthorizationError, require_corpus
     from verilore.api.services.db import current_principal, principal_scope
     from verilore.api.services.memory_public import MemoryError, execute
@@ -452,6 +426,9 @@ async def _execute_memory(operation: str, request: MemoryRequest) -> CallToolRes
             content=[TextContent(type="text", text=json.dumps({"detail": detail}))],
             structuredContent={"detail": detail},
         )
+    if render is not None:
+        text = render(operation, response)
+        return CallToolResult(content=[TextContent(type="text", text=text)])
     # `public_dict`, not `model_dump`: the digest omits the retrieval diagnostics on
     # purpose, and both blocks here are what an agent reads. A client that ignores
     # `structuredContent` and parses the text -- which is most of them -- would
@@ -463,20 +440,74 @@ async def _execute_memory(operation: str, request: MemoryRequest) -> CallToolRes
     )
 
 
-@mcp.tool(annotations=_READ_MEMORY, structured_output=True)
-async def memory_recall(request: MemoryRequest) -> MemoryToolResult:
-    """Answer a question from memory.
+async def _ask(
+    operation: str,
+    question: str | None,
+    corpus: str | None,
+    path_prefix: str | list[str] | None,
+    valid_at: str | None,
+    full: bool,
+    request: dict[str, Any] | None,
+) -> CallToolResult:
+    """Run a question given as plain arguments, or in the `request` older clients nest."""
+    from pydantic import ValidationError
 
-    Returns the current authoritative memory for the question, each with its
-    claim text, source document and version, and status. This is the tool to reach
-    for first.
+    from verilore.api.models.writing import parse_valid_at
 
-    It never invents an answer. If the corpus does not cover the question, the
-    result is empty and `constraints` says so.
+    try:
+        if request is not None:
+            asked = MemoryRequest(**request)
+        elif not (question or "").strip() or not corpus:
+            return _refusal(
+                "invalid_request",
+                "pass `question` and `corpus`; list_corpora names the corpora",
+            )
+        else:
+            asked = MemoryRequest(
+                query=question,
+                corpus=corpus,
+                path_prefix=path_prefix,
+                valid_at=parse_valid_at(valid_at),
+            )
+    except ValidationError as exc:  # a ValueError too, but it prints what was sent
+        wrong = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
+        return _refusal("invalid_request", wrong)
+    except ValueError as exc:
+        return _refusal("invalid_request", str(exc))
+    # The nested form is how clients asked before, and they read the whole object.
+    if full or request is not None:
+        return await _execute_memory(operation, asked)
+    return await _execute_memory(operation, asked, render=_plain)
 
-    For "why should I believe that?", use `memory_explain`.
+
+def _plain(operation: str, response: MemoryResponse) -> str:
+    """An answer as `verilore recall` prints it, about a tenth of the full object."""
+    from verilore.cli.render import render_history, render_recall
+
+    if operation == "history":
+        return render_history(response)
+    text = render_recall(response)
+    return text.split("\n\nAsk for the basis with:")[0]
+
+
+@mcp.tool(annotations=_READ_MEMORY)
+async def memory_recall(
+    question: str | None = None,
+    corpus: str | None = None,
+    path_prefix: str | list[str] | None = None,
+    valid_at: str | None = None,
+    full: bool = False,
+    request: dict[str, Any] | None = None,
+) -> CallToolResult:
+    """Answer a question from memory: the approved line, its document and its date.
+
+    When nothing covers the question it says so: tell the person you do not know.
+    When it says that another line disagrees or that it cannot choose, report both
+    lines. `path_prefix` keeps to some folders, `valid_at` asks about a moment, and
+    `full` returns every id, score and quote as JSON.
+    `request` is the nested form older clients send.
     """
-    return await _execute_memory("query", request)
+    return await _ask("query", question, corpus, path_prefix, valid_at, full, request)
 
 
 @mcp.tool(annotations=_READ_MEMORY, structured_output=True)
@@ -516,10 +547,19 @@ async def memory_current(request: MemoryRequest) -> MemoryToolResult:
     return await _execute_memory("current", request)
 
 
-@mcp.tool(annotations=_READ_MEMORY, structured_output=True)
-async def memory_history(request: MemoryRequest) -> MemoryToolResult:
-    """Read historical memories, preserving status and evidence attribution."""
-    return await _execute_memory("history", request)
+@mcp.tool(annotations=_READ_MEMORY)
+async def memory_history(
+    question: str | None = None,
+    corpus: str | None = None,
+    path_prefix: str | list[str] | None = None,
+    full: bool = False,
+    request: dict[str, Any] | None = None,
+) -> CallToolResult:
+    """What memory said about something before, what replaced it, and what holds now.
+
+    `full` and `request` are as in memory_recall.
+    """
+    return await _ask("history", question, corpus, path_prefix, None, full, request)
 
 
 @mcp.tool(annotations=_READ_MEMORY, structured_output=True)
@@ -599,17 +639,14 @@ async def memory_brief(
     except ValueError as exc:
         return json.dumps({"detail": {"code": "invalid_request", "message": str(exc)}})
     request = MemoryRequest(corpus=corpus, path_prefix=path_prefix, valid_at=moment)
-    result = await _execute_memory("current", request)
-    if result.is_error:
-        return result.content[0].text
-    try:
+
+    def lines(_operation: str, current: MemoryResponse) -> str:
         return render_brief(
-            result.structured_content,
-            path_prefix=path_prefix,
-            max_chars=max_chars,
-            task=task,
-            must=must,
+            current, path_prefix=path_prefix, max_chars=max_chars, task=task, must=must
         ).text
+
+    try:
+        return (await _execute_memory("current", request, render=lines)).content[0].text
     except ValueError as exc:
         return json.dumps({"detail": {"code": "invalid_request", "message": str(exc)}})
 
@@ -647,15 +684,14 @@ async def memory_check(
     except ValueError as exc:
         return json.dumps({"detail": {"code": "invalid_request", "message": str(exc)}})
     request = MemoryRequest(corpus=corpus, path_prefix=path_prefix, valid_at=moment)
-    result = await _execute_memory("current", request)
-    if result.is_error:
-        return result.content[0].text
-    checked = check_draft(
-        draft, result.structured_content, channel=channel, supported_by=[task] if task else []
-    )
-    if checked.ok:
-        return render_check(checked)
-    return f"{render_check(checked)}\n\n{render_feedback(checked)}"
+
+    def findings(_operation: str, current: MemoryResponse) -> str:
+        checked = check_draft(draft, current, channel=channel, supported_by=[task] if task else [])
+        if checked.ok:
+            return render_check(checked)
+        return f"{render_check(checked)}\n\n{render_feedback(checked)}"
+
+    return (await _execute_memory("current", request, render=findings)).content[0].text
 
 
 def _load_artifact(value):
@@ -800,11 +836,10 @@ Environment:
   DATABASE_URL                 PostgreSQL with pgvector. Required.
   VERILORE_INGEST_ROOTS     directories `sync` and `memory_remember(file=)`
       may read. `none` disables both.
-  VERILORE_MCP_TOOLS       which tools to offer: `all` (default), `writer`
-      (memory_brief, memory_check, memory_recall, memory_remember,
-      list_corpora: for an assistant that writes from memory; small models
-      choose better from five tools than from nineteen), or tool names
-      separated by commas.
+  VERILORE_MCP_TOOLS       which tools to offer. Unset: memory_brief,
+      memory_check, memory_recall, memory_history, memory_remember and
+      list_corpora. `writer` leaves out memory_history, `all` offers all
+      nineteen, and tool names separated by commas offer those.
 
 Client configuration (stdio):
   { "command": "verilore-mcp",
@@ -822,13 +857,13 @@ To check it is alive without a client:
 def apply_tool_profile(value: str | None) -> list[str]:
     """Keep only the tools `value` names; returns the tools left.
 
-    `value` is empty or `all` (every tool), a profile name (`writer`), or a
+    `value` is empty (the `default` set), `all` (every tool), a profile name, or a
     comma-separated list of tool names. A name that is not a tool is refused,
     so a typo cannot quietly leave an assistant with no way to read memory.
     """
     available = [tool.name for tool in mcp._tool_manager.list_tools()]
-    wanted = (value or "").strip()
-    if not wanted or wanted == "all":
+    wanted = (value or "").strip() or "default"
+    if wanted == "all":
         return available
     keep = (
         set(TOOL_PROFILES[wanted])

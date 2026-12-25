@@ -84,16 +84,16 @@ def test_opencodes_command_is_an_argument_array():
 
 
 @pytest.mark.parametrize("qid", ["memory_recall", "memory_history"])
-def test_the_argument_examples_name_request_and_corpus(qid):
-    text = DOC.read_text()
-    assert f'"name": "{qid}"' in text
-    for raw, body in blocks():
-        if raw and f'"{qid}"' in raw:
-            request = raw[raw.index(f'"{qid}"') :]
-            assert '"request"' in request
-            assert '"corpus"' in request
-            return
-    pytest.fail(f"no example for {qid} in {DOC}")
+def test_the_example_arguments_are_ones_the_tool_takes(qid):
+    import asyncio
+
+    import verilore.mcp_server as mcp_server
+
+    tools = {t.name: t for t in asyncio.run(mcp_server.mcp.list_tools())}
+    taken = tools[qid].input_schema["properties"]
+    example = next(body for _raw, body in blocks() if "arguments" in body)
+    assert set(example["arguments"]) == {"question", "corpus"} <= set(taken)
+    assert f"`{qid}`" in DOC.read_text()
 
 
 def test_every_tool_the_document_advertises_actually_exists():
@@ -106,15 +106,17 @@ def test_every_tool_the_document_advertises_actually_exists():
     tools = tools.tools if hasattr(tools, "tools") else tools
     live = {t.name for t in tools}
     text = DOC.read_text()
-    section = text[text.index("Nineteen tools are advertised") :]
+    section = text[text.index("**Six tools are offered**") :]
     section = section[: section.index("## What comes back")]
     named = set(re.findall(r"`(memory_\w+|list_corpora|search|sync|context)`", section))
     assert named, "no tool names found in the advertisement paragraph"
     missing = named - live
     assert not missing, f"documented but not served: {sorted(missing)}"
     assert len(live) == 19, sorted(live)
+    assert named == live, f"served but not documented: {sorted(live - named)}"
+    assert set(mcp_server.TOOL_PROFILES["default"]) <= named
     # Every read tool's schema must carry the diagnostics the doc describes.
-    recall = next(t for t in tools if t.name == "memory_recall")
+    recall = next(t for t in tools if t.name == "memory_query")
     properties = (recall.output_schema or {}).get("properties", {})
     for field in ("match_status", "match_margin", "candidates"):
         assert field in properties, sorted(properties)

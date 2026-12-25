@@ -76,19 +76,20 @@ whether it connected. `opencode mcp list` in OpenCode, or Settings, AI, MCP
 Servers in Zed, and a failed server usually means a `command` that is not on the
 path the client sees.
 
-Nineteen tools are advertised. `memory_brief`, `memory_check`, `memory_recall`,
-`memory_query`, `memory_explain`, `memory_current`, `memory_history`, `memory_changes`,
-`memory_evidence`, `memory_as_of`, `memory_replay`, `memory_pack`, `memory_snapshot`,
-`memory_remember`, `memory_revalidate`, `list_corpora`, `search`, `sync` and `context`.
+**Six tools are offered**, which is the whole job: `memory_brief` (what is approved),
+`memory_check` (does this draft agree with it), `memory_recall` (one answer, with its
+source), `memory_history` (what a line said before), `memory_remember` (propose a
+line) and `list_corpora`. They cost a model under 3,000 tokens to read, once.
+At connection the server also says what to do: brief before writing, check after,
+recall to answer, "I do not know" when memory is silent, and no price, percentage or
+date that memory does not state.
 
-**For an assistant that writes from memory, offer five.** A small model given
-nineteen tools picks the wrong one. With `"VERILORE_MCP_TOOLS": "writer"` in the
-server's `env`, it is offered `memory_brief`, `memory_check`, `memory_recall`,
-`memory_remember` and `list_corpora`, and nothing else; a comma-separated list of
-tool names works too, and a name that is not a tool stops the server with the
-list of real ones. Whatever is offered, the server tells the model at connection
-what to do: brief before writing, check after, recall to answer, "I do not know"
-when memory is silent, and no price, percentage or date that memory does not state.
+Thirteen more are there for `"VERILORE_MCP_TOOLS": "all"` in the server's `env`:
+`memory_query`, `memory_explain`, `memory_current`, `memory_changes`,
+`memory_evidence`, `memory_as_of`, `memory_replay`, `memory_pack`, `memory_snapshot`,
+`memory_revalidate`, `search`, `sync` and `context`. A comma-separated list of names
+offers those, `writer` is the six without `memory_history`, and a name that is not a
+tool stops the server with the list of real ones.
 
 `memory_brief` is the one to call first. It asks no question: it returns every
 current, approved claim in a corpus, or in the folders named by `path_prefix`, as
@@ -117,9 +118,10 @@ are listed after it under "Needs a reviewer", and tone and voice are a reviewer'
 
 ## What comes back
 
-Every read tool returns the same object, in both `content` and `structuredContent`,
-so a client that parses the text and one that reads the schema see the same answer.
-Five fields are worth an agent's attention:
+`memory_recall` and `memory_history` answer in the short form the command line prints:
+the line, its document and version, its date, and whether the answer is clear. With
+`"full": true`, and from every other read tool, the whole object comes back, in both
+`content` and `structuredContent`. Five fields are worth an agent's attention:
 
 `match_status` is `confident`, `ambiguous` or `abstained`. Treat `ambiguous` as an
 instruction to read `candidates` rather than as an error. It means the ranking
@@ -156,27 +158,16 @@ a broken server, and `file=` cannot be combined with `state` or `scope`.
 `query_id` appears on both reads and writes, and is what `verilore feedback`
 grades.
 
-## The two argument mistakes
-
-`request` and `request.corpus` are both required, and the query goes in
-`request.query`:
+## How to ask
 
 ```json
 {
   "name": "memory_recall",
-  "arguments": { "request": { "corpus": "default", "query": "Which datastore?" } }
+  "arguments": { "question": "Which datastore?", "corpus": "default" }
 }
 ```
 
-Passing `{"question": "..."}` fails with `request Field required`. Asking
-`memory_history` in prose works:
-
-```json
-{
-  "name": "memory_history",
-  "arguments": { "request": { "corpus": "default", "query": "What is the primary datastore?" } }
-}
-```
-
-It returns the same timeline as asking for `primary datastore`, because a question
-is not a claim and the question words are stripped before matching.
+`memory_history` takes the same two. The nested form,
+`{"request": {"corpus": "default", "query": "Which datastore?"}}`, still works on both
+and returns the whole object, as it did. The tools offered only with `all` take the
+nested form and nothing else.

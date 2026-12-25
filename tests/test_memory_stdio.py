@@ -20,7 +20,7 @@ async def test_memory_tools_over_stdio():
         command=sys.executable,
         args=["-m", "verilore.mcp_server"],
         cwd=Path(__file__).resolve().parents[1],
-        env={**os.environ, "HF_HUB_OFFLINE": "1"},
+        env={**os.environ, "HF_HUB_OFFLINE": "1", "VERILORE_MCP_TOOLS": "all"},
     )
     async with asyncio.timeout(30):
         async with stdio_client(params) as (reader, writer):
@@ -53,3 +53,24 @@ async def test_memory_tools_over_stdio():
                     "memory_pack", {"request": {"corpus": corpus, "budget": -1}}
                 )
                 assert invalid.is_error
+
+
+@pytest.mark.skipif(not os.getenv("DATABASE_URL"), reason="requires migrated DATABASE_URL")
+async def test_a_client_that_sets_nothing_is_offered_the_six_and_can_ask():
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "verilore.mcp_server"],
+        cwd=Path(__file__).resolve().parents[1],
+        env={k: v for k, v in os.environ.items() if k != "VERILORE_MCP_TOOLS"}
+        | {"VERILORE_LEXICAL": "1"},
+    )
+    async with asyncio.timeout(30):
+        async with stdio_client(params) as (reader, writer):
+            async with ClientSession(reader, writer) as session:
+                await session.initialize()
+                assert len((await session.list_tools()).tools) == 6
+                asked = await session.call_tool(
+                    "memory_recall", {"question": "Which datastore?", "corpus": "not-there"}
+                )
+                assert asked.is_error
+                assert asked.structured_content["detail"]["code"] == "corpus_not_found"
