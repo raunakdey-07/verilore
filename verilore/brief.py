@@ -20,7 +20,9 @@ decides what to keep, in an order anyone can predict:
    ranked by the words they share with the task, their heading and their
    file; then rules that hold for any task; then the rest. A rule is a line
    that says never, must, always or do not, or sits under a heading such as
-   "Never" or "Legal".
+   "Never" or "Legal". However many lines the task is about, a sixth of the
+   room is kept for those rules: a post about the Pro plan has 500 lines to
+   quote and is still bound by "never promise a delivery date".
 3. Without a task, rules, then the rest, in the order the documents list them.
 
 Each line in that order is kept if it still fits, and the last line counts
@@ -72,6 +74,11 @@ __all__ = [
 
 #: Room for roughly sixty one-line rules. About 1,500 tokens of English.
 DEFAULT_MAX_CHARS = 6000
+
+#: One part in this many of the room is for rules that hold for any task, before the lines
+#: the task is about. Without it a brief for "a post about the Pro plan" was a list of
+#: features, and none of the four rules every post has to keep.
+RULES_SHARE = 6
 
 #: Below this there is no room for the header, one line and the footer.
 MIN_MAX_CHARS = 400
@@ -547,8 +554,9 @@ def render_brief(
     never ends mid-sentence, and it never drops lines silently.
 
     What is kept when not everything fits: every line under a path in `must`
-    first, then rules (`is_rule`), then the lines most related to `task`, then
-    the rest in document order. Each line in that order is kept if it still
+    first; then, with a `task`, the lines most related to it, with a sixth of
+    the room kept for rules (`is_rule`) that hold for any task; then the other
+    rules, and the rest in document order. Each line in that order is kept if it still
     fits, so a short line after a long one that did not fit is still kept. A
     line under `must` that does not fit is counted in `omitted_must`, and the
     last line says so. A line whose `valid_until` has passed is left out and
@@ -629,6 +637,12 @@ def render_brief(
         entry["about"] = _about(entry, subjects)
         entry["shown"] = _shown(entry, subjects)
 
+    where = f', scope {" + ".join(scope)}' if scope else ""
+    header = [
+        f'Approved memory for "{corpus}"{where}.',
+        "Every line below is current and approved. Drafts, rejected and replaced "
+        "statements are not included. Do not contradict these lines.",
+    ]
     # The order lines are offered room in. Not the order they are printed in.
     if task:
         relevance = _scores(task, entries)
@@ -636,7 +650,8 @@ def render_brief(
 
         def rank(entry: dict[str, Any]) -> tuple:
             """Lines under `must`; then lines the task is about, most related
-            first; then rules that hold for any task; then the rest. A rule
+            first; then rules that hold for any task (some of them come sooner,
+            see `RULES_SHARE`); then the rest. A rule
             about another named thing ("never tag a competitor on Instagram",
             for an email) is "the rest": it cannot be broken by this task."""
             score = relevance[entry["position"]]
@@ -651,18 +666,23 @@ def render_brief(
                 band = 3
             return (band, -score, not entry["rule"], entry["position"])
 
-        offered = sorted(entries, key=rank)
+        ranked = sorted((rank(entry), entry["position"]) for entry in entries)
+        required = [entries[at] for order, at in ranked if order[0] == 0]
+        room = (limit - size("\n".join(header))) // RULES_SHARE
+        sooner, others = [], []
+        for order, at in ranked[len(required) :]:
+            need = size(entries[at]["shown"]) + 3 if order[0] == 2 else 0
+            if need and need <= room:
+                room -= need
+                sooner.append(entries[at])
+            else:
+                others.append(entries[at])
+        offered = [*required, *sooner, *others]
     else:
         offered = sorted(
             entries, key=lambda entry: (not entry["must"], not entry["rule"], entry["position"])
         )
 
-    where = f', scope {" + ".join(scope)}' if scope else ""
-    header = [
-        f'Approved memory for "{corpus}"{where}.',
-        "Every line below is current and approved. Drafts, rejected and replaced "
-        "statements are not included. Do not contradict these lines.",
-    ]
     conflict_lines: list[str] = []
     if conflicts:
         conflict_lines = ["", "Sources disagree on these. Do not pick a side; say they disagree:"]

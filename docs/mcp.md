@@ -95,8 +95,8 @@ tool stops the server with the list of real ones.
 current, approved claim in a corpus, or in the folders named by `path_prefix`, as
 plain text lines under the file they come from, sized for a prompt (`max_chars`,
 6,000 by default). Pass `task`, a few words on what is about to be written, and
-when not everything fits it keeps the lines closest to the task, then rules that hold
-for any task;
+when not everything fits it keeps the lines closest to the task, and a sixth of the
+room for rules that hold for any task;
 `must` names folders or files whose lines are kept before anything else; one that does not fit
 is counted in the last line as "marked must". Drafts, rejected and replaced statements are counted in its last line and
 never quoted. Use `memory_recall` when you need one fact and its evidence.

@@ -23,6 +23,6 @@ one line of the context states it. Leaks are lines that must not be served.
 
 ## What the brief missed
 
-- 250 tokens: instagram-kahwa: w-lead, l-discount-end, v-premium, v-exotic, v-medicine, v-voice; winter-email: w-offer, v-address, l-gst, l-discount-end; assam-price: l-gst; linkedin-sourcing: v-exotic, v-premium, v-worldclass, l-compare; winter-headline: w-rejected; kahwa-page: v-medicine, l-gst, v-exotic.
+- 250 tokens: instagram-kahwa: c-instagram, w-lead, l-discount-end, v-premium, v-exotic, v-medicine, v-voice; winter-email: w-offer, v-address; whatsapp-shipping: p-ship-days; assam-price: v-price-format, l-gst; linkedin-sourcing: v-exotic, v-premium, v-worldclass, l-compare; winter-headline: w-rejected; kahwa-page: v-medicine, v-exotic.
 - 500 tokens: instagram-kahwa: v-exotic, v-voice; winter-headline: w-rejected.
 - 1000 tokens: winter-headline: w-rejected.
