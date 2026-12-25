@@ -153,11 +153,12 @@ def _uses_default_local_credentials() -> bool:
     )
 
 
-def _container_clis_available() -> bool:
+def _init_can_start_a_database() -> bool:
     try:
+        from verilore.cli import bundled_postgres
         from verilore.cli import postgres as _postgres
 
-        return bool(_postgres._container_clis())
+        return bundled_postgres.unavailable() is None or bool(_postgres._container_clis())
     except Exception:  # noqa: BLE001
         return True
 
@@ -280,7 +281,7 @@ def explain(exc: Exception) -> Advice:
     # SDK re-raises it untouched because a driver's exception is not a service
     # error.
     if _is_database_connection_error(exc):
-        if not _container_clis_available():
+        if not _init_can_start_a_database():
             try:
                 from verilore.cli import postgres as _postgres
 

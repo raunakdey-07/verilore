@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Raunak Dey
 
-"""Local PostgreSQL (podman/docker) recovery helpers for the CLI."""
+"""The local PostgreSQL the CLI uses: Verilore's own, or one in Podman or Docker."""
 
 from __future__ import annotations
 
@@ -566,6 +566,17 @@ def ensure_local_postgres(
                 )
             )
         return True
+    from verilore.cli import bundled_postgres
+
+    if bundled_postgres.serves(host, port):
+        # Stopped by a restart of the machine, as a container would be.
+        try:
+            bundled_postgres.start()
+        except bundled_postgres.Failed as exc:
+            raise _record_error(
+                ProvisioningError(str(exc), engine="bundled", hint=_bundled_hint())
+            ) from exc
+        return True
     if not _container_clis():
         raise _record_error(
             ProvisioningError(
@@ -581,6 +592,34 @@ def ensure_local_postgres(
         if provision_local_postgres(timeout=timeout, first_run=is_first_run()):
             return True
     return tcp_open(host, port, timeout=0.5)
+
+
+def _bundled_hint() -> str:
+    from verilore.cli import bundled_postgres
+
+    return f"read {bundled_postgres.log_path()}, then run: verilore init"
+
+
+def create_bundled() -> str | None:
+    """Create Verilore's own PostgreSQL, when this is a first setup. Its URL, or None.
+
+    None when it cannot run here, and when there is already a database to use: something
+    answering at the default address, or a container of ours in any state.
+    """
+    from verilore.cli import bundled_postgres
+    from verilore.cli.config import DEFAULT_LOCAL_DATABASE_URL
+
+    if bundled_postgres.unavailable():
+        return None
+    host, port = db_host_port(DEFAULT_LOCAL_DATABASE_URL)
+    if db_ready(host, port) or any(_is_ours(one) for one in list_containers()):
+        return None
+    try:
+        return bundled_postgres.create()
+    except bundled_postgres.Failed as exc:
+        raise _record_error(
+            ProvisioningError(str(exc), engine="bundled", hint=_bundled_hint())
+        ) from exc
 
 
 def _is_ours(container: dict) -> bool:
@@ -606,9 +645,13 @@ def is_first_run() -> bool:
 
 def missing_runtime_remediation_hint() -> str:
     """The install command for this system, as one line."""
+    from verilore.cli import bundled_postgres
+
     cmd = runtime_install_command()
+    why = bundled_postgres.unavailable()
     return (
-        "No container engine (podman or docker) was found on PATH.\n"
+        (f"Verilore's own PostgreSQL cannot be used: {why}.\n" if why else "")
+        + "No container engine (podman or docker) was found on PATH.\n"
         f"Install one: {cmd}\n"
         "Then re-run: verilore init"
     )

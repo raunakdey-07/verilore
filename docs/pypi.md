@@ -22,11 +22,11 @@ Verilore runs on macOS and Linux, and on Windows through WSL 2, with Python 3.11
 to 3.14 (3.13 at most on an Intel Mac). uv downloads 3.13 if you do not have it,
 which also covers a system whose own Python is newer, such as Fedora 45's 3.15
 (Fedora's uv downloads only when asked: run `uv python install 3.13` first).
-It needs PostgreSQL 15 or newer with pgvector: with Podman or Docker installed,
-`verilore init` starts one for you, and to use one you already run, pass
-`verilore init --database-url ...`.
+`verilore init` creates its own PostgreSQL in `~/.verilore`, so there is no database
+or container engine to install. To use a PostgreSQL 15 or newer with pgvector that
+you already run, pass `verilore init --database-url ...`.
 [Your system](https://github.com/raunakdey-07/verilore/blob/main/docs/quickstart.md#your-system)
-says how to get uv and Podman on each.
+says how to get uv on each.
 
 ## Quickstart
 

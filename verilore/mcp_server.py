@@ -882,6 +882,21 @@ def apply_tool_profile(value: str | None) -> list[str]:
     return [name for name in available if name in keep]
 
 
+def _start_local_database() -> None:
+    """Start the PostgreSQL `verilore init` created, if a restart of the machine stopped it.
+
+    An agent may be the first to need it that day. Anything that goes wrong here is
+    reported by the first tool call, which says what to run.
+    """
+    from verilore.cli import bundled_postgres, postgres
+
+    try:
+        if bundled_postgres.serves(*postgres.db_host_port()):
+            bundled_postgres.start()
+    except Exception:  # noqa: BLE001 - the tools say the database is unavailable
+        pass
+
+
 def main() -> None:
     import asyncio
     import os
@@ -908,6 +923,7 @@ def main() -> None:
     from verilore.cli.config import apply_to_environ
 
     apply_to_environ()
+    _start_local_database()
     from verilore.api.services import read_cache
 
     read_cache.on_unless_told()

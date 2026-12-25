@@ -1364,15 +1364,16 @@ jobs:
           echo "::error::the image did not become ready"
           exit 1
 
-  # The laptop path on Podman (ubuntu-latest ships podman): a bare `verilore init`
-  # provisions the database, the three documented commands run, and a second init
-  # is a no-op. The five-minute-path job keeps covering the Docker checkout.
+  # The laptop path: a bare `verilore init` creates the database, the three documented
+  # commands run, and a second init is a no-op. First with the PostgreSQL that comes
+  # with the package, then on Podman (ubuntu-latest ships it), which is still there for
+  # who asks. The five-minute-path job keeps covering the Docker checkout.
   # Stops/disables docker so the engine podman/docker detection has to find the
   # Podman one, exactly like a Fedora laptop would. No `services:` block: the
   # job must prove `init` provisions its own database, not that a database
   # somebody else started is already there.
   laptop-path:
-    name: Laptop path on Podman
+    name: Laptop path
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -1399,6 +1400,24 @@ jobs:
           wheel=$(ls "$GITHUB_WORKSPACE"/dist/*.whl)
           "$RUNNER_TEMP/laptop-venv/bin/pip" install "$wheel"
           "$RUNNER_TEMP/laptop-venv/bin/verilore" --help > /dev/null
+
+      - name: The documented laptop path, with nothing installed and nothing exported
+        run: |
+          set -euo pipefail
+          verilore="$RUNNER_TEMP/laptop-venv/bin/verilore"
+          export VERILORE_DATA_DIR="$RUNNER_TEMP/own-data" VERILORE_RUNTIME=0
+          unset DATABASE_URL VERILORE_RUNTIME_PASSWORD VERILORE_CURSOR_SECRET VERILORE_INGEST_ROOTS
+          # No engine to find, as on a laptop that never had one.
+          bare() { env PATH=/nonexistent "$verilore" "$@"; }
+          bare init | tee /tmp/init.txt
+          grep -q '^Created a local PostgreSQL in' /tmp/init.txt
+          bare ingest-repo docs/adr --corpus project
+          bare recall "What is the primary datastore?" --corpus project
+          # It comes back by itself, as it has to after a restart of the machine.
+          bare database stop
+          bare recall "What is the primary datastore?" --corpus project
+          bare doctor
+          bare database stop
 
       # The bare Docker-less path: stop and disable docker, confirm podman is the
       # only engine on PATH, then run the three documented commands with no
@@ -1428,6 +1447,7 @@ jobs:
           export PATH="$RUNNER_TEMP/laptop-venv/bin:$PATH"
           export VERILORE_DATA_DIR="$RUNNER_TEMP/laptop-data"
           export VERILORE_RUNTIME=0
+          export VERILORE_LOCAL_DATABASE=container
           # Unset everything a laptop would not have: no DATABASE_URL, no
           # VERILORE_* secrets, no cursor secret, no ingest roots.
           unset DATABASE_URL VERILORE_RUNTIME_PASSWORD VERILORE_CURSOR_SECRET VERILORE_INGEST_ROOTS
@@ -1602,12 +1622,8 @@ jobs:
           DATABASE_URL: postgresql://mpadmin:secret@postgres:5432/verilore
         run: bash scripts/ci/install_and_run.sh dist
 
-  # macOS, Apple silicon and Intel, with the same script, against PostgreSQL
-  # from Postgres.app: a Universal build that bundles pgvector, so both chips
-  # get the same database without compiling one (Homebrew has no Intel bottles
-  # for postgresql@17 or pgvector). GitHub's macOS runners have no container
-  # engine, so `init --database-url` with a database already running is what
-  # this proves; creating the container is proved by "Laptop path on Podman".
+  # macOS, Apple silicon and Intel, with the same script and no database: these runners
+  # have no container engine, so `init` has to create its own, as on a person's Mac.
   # Intel Macs stop at Python 3.13: onnxruntime has no Intel-Mac wheel for 3.14.
   macos:
     name: Installs on macOS (${{ matrix.chip }}, Python ${{ matrix.python }})
@@ -1636,30 +1652,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
-      - name: PostgreSQL with pgvector, from Postgres.app
-        env:
-          # Pinned by version and digest: a changed file fails here, not later.
-          PGAPP_URL: https://github.com/PostgresApp/PostgresApp/releases/download/v2.9.6/Postgres-2.9.6-17.dmg
-          PGAPP_SHA256: b38bb00b8c8702a568270aab85995c550f7f93d1503b818efdc5ff9a519b7168
-        run: |
-          set -euo pipefail
-          dmg="$RUNNER_TEMP/Postgres.dmg"
-          curl -fsSL --retry 3 -o "$dmg" "$PGAPP_URL"
-          echo "$PGAPP_SHA256  $dmg" | shasum -a 256 -c -
-          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/pgapp" "$dmg" > /dev/null
-          # Its libraries are linked at /Applications/Postgres.app, where a person puts it.
-          cp -R "$RUNNER_TEMP/pgapp/Postgres.app" /Applications/
-          hdiutil detach "$RUNNER_TEMP/pgapp" > /dev/null
-          bin=/Applications/Postgres.app/Contents/Versions/17/bin
-          "$bin/initdb" -D "$RUNNER_TEMP/pgdata" -U "$(whoami)" -A trust -E UTF8 > /dev/null
-          "$bin/pg_ctl" -D "$RUNNER_TEMP/pgdata" -l "$RUNNER_TEMP/postgres.log" -o "-p 5432" -w start
-          "$bin/createdb" -h localhost -p 5432 verilore
-
       - name: Install as the quickstart says, then run the first commands
-        # No user and no password: the connecting user is the Mac's own, as with
-        # Postgres.app on a person's Mac.
-        env:
-          DATABASE_URL: postgresql://localhost:5432/verilore
         run: bash scripts/ci/install_and_run.sh dist
 
   ci-gate:

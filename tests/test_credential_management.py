@@ -1010,6 +1010,17 @@ def test_no_request_serving_surface_reads_a_raw_file():
             "reads /proc/cpuinfo, which is the machine's own processor list and "
             "not caller input. It decides how many threads the ONNX session uses"
         ),
+        ("verilore/cli/bundled_postgres.py", "url"): (
+            "the address of the local database `init` created, from a file it wrote in "
+            "the 0700 folder that holds the data"
+        ),
+        ("verilore/cli/bundled_postgres.py", "create"): (
+            "writes its own settings and address; nothing here names a path"
+        ),
+        ("verilore/cli/bundled_postgres.py", "start"): "the local database's own log",
+        ("verilore/cli/bundled_postgres.py", "_same_major"): (
+            "the PostgreSQL version its own data folder states"
+        ),
         ("verilore/cli/postgres.py", "_read_proc_version"): (
             "reads /proc/version to detect WSL2; machine's own kernel string, " "not caller input"
         ),

@@ -1,0 +1,272 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raunak Dey
+
+"""A local PostgreSQL with pgvector, from pip, so `verilore init` needs no container.
+
+The first thing a new user met was "install Podman". The `pixeltable-pgserver` wheel holds
+PostgreSQL's own programs and pgvector for Linux and macOS. Verilore uses only those
+programs, never that package's Python: its server stops with the process that started it,
+and this one has to outlive every command.
+
+The data is in `~/.verilore/postgres`, readable by its owner only. The server listens on
+127.0.0.1 with a password made at random when the data is created, which `init` records
+in the config file. A container set up by an earlier version goes on being used.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import secrets
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from urllib.parse import urlparse
+
+USER = "mpadmin"
+DATABASE = "verilore"
+
+#: `VERILORE_LOCAL_DATABASE=container` makes `init` use Podman or Docker instead.
+CHOICE = "VERILORE_LOCAL_DATABASE"
+
+#: Where the first free port is looked for. Not 5432: a PostgreSQL the system installed is
+#: often there, and "port 5432 is taken" was the second thing a new user met.
+PORTS = range(5480, 5500)
+
+
+class Failed(Exception):
+    """The server could not be created or started. The text says why."""
+
+
+def _programs() -> Path | None:
+    spec = importlib.util.find_spec("pixeltable_pgserver")
+    if spec is None or not spec.origin:
+        return None
+    folder = Path(spec.origin).parent / "pginstall" / "bin"
+    return folder if (folder / "initdb").exists() and (folder / "pg_ctl").exists() else None
+
+
+def unavailable() -> str | None:
+    """Why this machine cannot use it, or None when it can."""
+    if os.getenv(CHOICE, "").strip().lower() == "container":
+        return f"{CHOICE}=container"
+    if _programs() is None:
+        return "there is no PostgreSQL package for this system"
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        return "PostgreSQL does not run as root"
+    return None
+
+
+def data_dir() -> Path:
+    from verilore.cli import config
+
+    return config.data_dir() / "postgres"
+
+
+def log_path() -> Path:
+    return data_dir().parent / "postgres.log"
+
+
+def exists() -> bool:
+    return (data_dir() / "PG_VERSION").exists()
+
+
+def url() -> str | None:
+    """The address the data was set up with. Kept beside it, in a folder only its owner
+    can read, so a lost config file does not lose the password."""
+    try:
+        return (data_dir() / "verilore.url").read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
+
+
+def serves(host: str, asked: int) -> bool:
+    """Whether a local address is this server's."""
+    ours = url()
+    return bool(ours) and host in {"localhost", "127.0.0.1"} and urlparse(ours).port == asked
+
+
+def _run(
+    program: str, *args: str, password: str = "", quiet: bool = False
+) -> subprocess.CompletedProcess:
+    folder = _programs()
+    if folder is None:
+        raise Failed("the PostgreSQL package is not installed: reinstall Verilore")
+    # Someone's own PGHOST or PGDATA would send these commands to another server.
+    env = {name: value for name, value in os.environ.items() if not name.startswith("PG")}
+    env["LC_ALL"] = "C"
+    if password:
+        env["PGPASSWORD"] = password
+    # The server inherits what `pg_ctl` holds, and a pipe it never closes would keep
+    # this command waiting for ever.
+    output = subprocess.DEVNULL if quiet else subprocess.PIPE
+    return subprocess.run(
+        [str(folder / program), *args],
+        stdin=subprocess.DEVNULL,
+        stdout=output,
+        stderr=output,
+        text=True,
+        env=env,
+        timeout=120,
+    )
+
+
+def _free_port() -> int:
+    for candidate in PORTS:
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", candidate))
+            except OSError:
+                continue
+            return candidate
+    raise Failed(f"every port from {PORTS.start} to {PORTS.stop - 1} is in use")
+
+
+def create() -> str:
+    """Create the data, start the server, and return its URL. The same one if it exists."""
+    here = data_dir()
+    if exists() and (made := url()):
+        start()
+        return made
+    if here.exists():
+        raise Failed(f"{here} exists and is not a database Verilore created: move it away")
+    here.parent.mkdir(parents=True, exist_ok=True)
+    password = secrets.token_urlsafe(24)
+    # Built beside its place and moved there whole, so that an interrupted `init` leaves
+    # nothing a second one would take for a database.
+    building = Path(tempfile.mkdtemp(prefix="postgres-", dir=here.parent))
+    try:
+        secret = building / "password"
+        secret.write_text(password + "\n", encoding="utf-8")
+        data = building / "data"
+        for characters in ("C.UTF-8", "en_US.UTF-8", "C"):
+            shutil.rmtree(data, ignore_errors=True)
+            made = _run(
+                "initdb",
+                "--pgdata",
+                str(data),
+                "--username",
+                USER,
+                "--pwfile",
+                str(secret),
+                "--auth",
+                "scram-sha-256",
+                "--encoding",
+                "UTF8",
+                # Bytes, so an update of the system's sort order cannot break an index.
+                "--lc-collate=C",
+                f"--lc-ctype={characters}",
+            )
+            if made.returncode == 0:
+                break
+        else:
+            raise Failed(_last_lines(made.stderr))
+        chosen = _free_port()
+        with open(data / "postgresql.conf", "a", encoding="utf-8") as settings:
+            settings.write(
+                "\n# Written by `verilore init`.\n"
+                "listen_addresses = '127.0.0.1'\n"
+                f"port = {chosen}\n"
+                # The folder's path can be longer than a socket's name may be.
+                "unix_socket_directories = ''\n"
+                "log_error_verbosity = terse\n"
+            )
+        address = f"postgresql://{USER}:{password}@127.0.0.1:{chosen}/{DATABASE}"
+        (data / "verilore.url").write_text(address + "\n", encoding="utf-8")
+        data.rename(here)
+    finally:
+        shutil.rmtree(building, ignore_errors=True)
+    try:
+        start()
+        made = _run(
+            "createdb",
+            "--host=127.0.0.1",
+            f"--port={chosen}",
+            f"--username={USER}",
+            "--no-password",
+            DATABASE,
+            password=password,
+        )
+        if made.returncode != 0:
+            raise Failed(_last_lines(made.stderr))
+    except Failed:
+        # Nothing is in it yet, and the password would be lost.
+        stop()
+        shutil.rmtree(here, ignore_errors=True)
+        raise
+    return address
+
+
+def running() -> bool:
+    return exists() and _run("pg_ctl", "status", "--pgdata", str(data_dir())).returncode == 0
+
+
+def _answers() -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", urlparse(url() or "").port or 0), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def start() -> None:
+    """Start the server if it is not running."""
+    here = data_dir()
+    ends = time.monotonic() + 10
+    # Another command may be starting it, and one that crashed can keep its process id for
+    # a moment. Neither answers yet, and neither can be started over.
+    while running():
+        if _answers():
+            return
+        if time.monotonic() > ends:
+            raise Failed(f"the server in {here} is running and does not answer")
+        time.sleep(0.1)
+    _same_major()
+    started = _run(
+        "pg_ctl",
+        "start",
+        "--wait",
+        "--timeout=60",
+        "--silent",
+        "--pgdata",
+        str(here),
+        "--log",
+        str(log_path()),
+        quiet=True,
+    )
+    # Two commands can start it at once, and the second one is told it failed.
+    if started.returncode != 0 and not running():
+        try:
+            said = _last_lines(log_path().read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            said = ""
+        raise Failed(said or "pg_ctl could not start the server")
+
+
+def stop() -> bool:
+    """Stop the server. False when it was not running."""
+    if not running():
+        return False
+    ended = _run("pg_ctl", "stop", "--wait", "--mode=fast", "--pgdata", str(data_dir()))
+    if ended.returncode != 0:
+        raise Failed(_last_lines(ended.stderr))
+    return True
+
+
+def _same_major() -> None:
+    """PostgreSQL reads only data written by its own major version."""
+    written = (data_dir() / "PG_VERSION").read_text(encoding="utf-8").strip()
+    program = _run("postgres", "--version").stdout.split()
+    here = program[2].split(".")[0] if len(program) > 2 else ""
+    if here and here != written:
+        raise Failed(
+            f"the data in {data_dir()} was written by PostgreSQL {written} and this Verilore "
+            f"has {here}. Install the Verilore you had before; docs/deployment.md says more"
+        )
+
+
+def _last_lines(text: str | None, count: int = 5) -> str:
+    return "\n".join([line for line in (text or "").splitlines() if line.strip()][-count:])

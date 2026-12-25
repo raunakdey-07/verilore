@@ -11,9 +11,9 @@ too, with a Python from 3.11 to 3.14.
 uv tool install --python 3.13 verilore
 ```
 
-**2. Set up.** With Podman or Docker installed, this starts a local PostgreSQL,
-applies the schema, creates the corpus `default` and records the database for
-every later command. Running it again changes nothing.
+**2. Set up.** This creates a PostgreSQL of its own in `~/.verilore`, applies the
+schema, creates the corpus `default` and records the database for every later
+command. There is nothing else to install. Running it again changes nothing.
 
 ```bash
 verilore init
@@ -31,43 +31,43 @@ it works offline. To never download it, set `VERILORE_LEXICAL=1` before step 3
 — see [runtime.md](runtime.md#model-free-lexical-mode).
 
 Nothing needs exporting: `init` records the database in
-`~/.verilore/config.toml` and every command reads it. The container it creates
-is `verilore-postgres`, listening on 127.0.0.1:5432 only, with its data in the
-`verilore-pgdata` volume. To use a PostgreSQL you already run, run
+`~/.verilore/config.toml` and every command reads it. The database is in
+`~/.verilore/postgres`, readable by you only, and listens on 127.0.0.1 with a
+password made for it. The first command that needs it after a restart starts it
+again; `verilore database status` says where it is and `verilore database stop`
+stops it. To use a PostgreSQL you already run, run
 `verilore init --database-url postgresql://...` once instead. When something is
 wrong, `verilore doctor` checks each piece in order and says which one failed.
 
 ## Your system
 
-Verilore runs on macOS and Linux, and on Windows through WSL 2. Step 1 needs uv
-and step 2 needs Podman (or Docker); this is how each system gets them. CI
-installs Verilore on every system in the table and runs `init`, `remember` and
-`recall` there.
+Verilore runs on macOS and Linux, and on Windows through WSL 2. Step 1 needs uv;
+this is how each system gets it. CI installs Verilore on every system in the table
+and runs `init`, `remember` and `recall` there.
 
-| System | uv, for step 1 | Podman, for step 2 |
-|---|---|---|
-| macOS, Apple silicon | `brew install uv` | `brew install podman && podman machine init && podman machine start` |
-| macOS, Intel | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | Docker Desktop, or Podman's installer from podman.io, then `podman machine init && podman machine start` |
-| Ubuntu, WSL | `sudo apt install pipx && pipx ensurepath && pipx install uv` | `sudo apt update && sudo apt install -y podman` |
-| Debian | `sudo apt install pipx && pipx ensurepath && pipx install uv` | `sudo apt update && sudo apt install -y podman` |
-| Fedora | `sudo dnf install uv && uv python install 3.13` | `sudo dnf install -y podman` |
-| Arch | `sudo pacman -S uv` | `sudo pacman -S podman` |
+| System | uv |
+|---|---|
+| macOS, Apple silicon | `brew install uv` |
+| macOS, Intel | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| Ubuntu, WSL | `sudo apt install pipx && pipx ensurepath && pipx install uv` |
+| Debian | `sudo apt install pipx && pipx ensurepath && pipx install uv` |
+| Fedora | `sudo dnf install uv && uv python install 3.13` |
+| Arch | `sudo pacman -S uv` |
 
 After `pipx ensurepath` or uv's installer, open a new terminal so `uv` is on your
 PATH. Fedora's uv package downloads a Python only when asked, so the Fedora row
-asks for 3.13 once. Homebrew no longer builds Intel bottles for every update, so on an Intel
-Mac it may compile from source; uv's installer and Podman's own avoid that.
+asks for 3.13 once. Homebrew no longer builds Intel bottles for every update, so on
+an Intel Mac it may compile from source; uv's installer avoids that.
 
 - **Python.** Verilore runs on Python 3.11 to 3.14, and on Intel Macs 3.11 to
   3.13 (onnxruntime publishes nothing newer for them). `--python 3.13` in step 1
   covers both, and a system whose own Python is newer, such as Fedora 45 with 3.15.
-- **Docker instead of Podman** works everywhere: Docker Desktop on macOS, and on
-  Windows with WSL integration turned on for your distribution.
-- **No container engine?** Point Verilore at a PostgreSQL with pgvector you
-  already run: `verilore init --database-url postgresql://...`. On a Mac,
-  Postgres.app includes pgvector: run `createdb verilore` with its command-line
-  tools, then `verilore init --database-url postgresql://localhost:5432/verilore`.
-  That is how CI runs the macOS jobs.
+- **A container instead.** `VERILORE_LOCAL_DATABASE=container verilore init` uses
+  Podman or Docker, whichever you have: the container `verilore-postgres` on
+  127.0.0.1:5432, with its data in the `verilore-pgdata` volume. One that an earlier
+  Verilore created goes on being used.
+- **Root.** PostgreSQL does not run as root. Run Verilore as an ordinary user, or
+  point it at a PostgreSQL with pgvector: `verilore init --database-url postgresql://...`.
 - **WSL.** Run every command inside your Linux distribution (Ubuntu by default),
   not in PowerShell. Windows outside WSL is not supported.
 - **64-bit ARM Linux** (a Raspberry Pi 5, an ARM server, WSL on Windows on ARM)

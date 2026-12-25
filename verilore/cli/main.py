@@ -43,6 +43,7 @@ COMMANDS = {
         "ingest",
         "search",
         "reindex",
+        "database",
         "runtime",
         "serve",
         "credential",
@@ -189,6 +190,42 @@ def _global_options(
 eval_app = typer.Typer(name="eval", help="Evaluation commands")
 app.add_typer(eval_app)
 
+database_app = typer.Typer(
+    name="database",
+    help="Verilore's own local PostgreSQL: whether it runs, and stopping it.",
+    no_args_is_help=True,
+)
+app.add_typer(database_app)
+
+
+@database_app.command("status")
+def database_status() -> None:
+    """Say where the local database is, and whether it is running."""
+    from verilore.cli import bundled_postgres
+
+    if not bundled_postgres.exists():
+        typer.echo("Verilore has not created a database here. See: verilore doctor")
+        return
+    state = "running" if bundled_postgres.running() else "stopped"
+    address = (bundled_postgres.url() or "").rpartition("@")[2]
+    typer.echo(f"{state}: {address}")
+    typer.echo(f"  data: {bundled_postgres.data_dir()}")
+    typer.echo(f"  log:  {bundled_postgres.log_path()}")
+
+
+@database_app.command("stop")
+def database_stop() -> None:
+    """Stop it. The next command that needs it starts it again."""
+    from verilore.cli import bundled_postgres
+
+    try:
+        stopped = bundled_postgres.exists() and bundled_postgres.stop()
+    except bundled_postgres.Failed as exc:
+        _fail(exc, False)
+        return
+    typer.echo("Stopped." if stopped else "It was not running.")
+
+
 # The default corpus. A newcomer should not have to understand multi-tenant
 # corpus scoping to record their first memory; `--corpus` remains for scoping.
 DEFAULT_CORPUS = "default"
@@ -265,6 +302,22 @@ def _fail(exc: Exception, verbose: bool, debug: bool = False) -> None:
     # semantic value so JSON maps remain honest.
     code = advice.status if advice.status in (1, 2) else 1
     raise typer.Exit(code=code)
+
+
+def _provisioning_failed(exc, debug: bool) -> None:
+    """Print the engine's own words, the why and the fix, in the one error format."""
+    from verilore.cli.errors import render
+
+    typer.echo(
+        render(_device_provision_advice(exc), exc, verbose=_debug_requested(debug)),
+        err=True,
+    )
+    if _debug_requested(debug):
+        import sys
+        import traceback
+
+        traceback.print_exception(type(exc), exc, exc.__traceback__, file=sys.stderr)
+    raise typer.Exit(code=1) from exc
 
 
 def _device_provision_advice(exc):
@@ -433,6 +486,9 @@ def _apply_migrations() -> _MigrationResult:
     config.set_main_option("script_location", str(directory))
     if database_url := os.environ.get("DATABASE_URL"):
         config.set_main_option("sqlalchemy.url", database_url.replace("+asyncpg", ""))
+    # alembic.ini asks for a line per migration, twenty of them on a first `init`. Without
+    # its `[loggers]` section `env.py` leaves logging alone.
+    config.config_file_name = None
     try:
         command.upgrade(config, "head")
     except Exception as exc:  # noqa: BLE001 - reported, not raised
@@ -468,7 +524,7 @@ def doctor(
 
     if report:
         engine = next(
-            (c["detail"] for c in checks if c["name"] == "container engine" and c["detail"]),
+            (c["detail"] for c in checks if c["name"] == "local database" and c["detail"]),
             _doctor_engine(),
         )
         typer.echo(
@@ -573,9 +629,7 @@ def init(
     if database_url:
         os.environ["DATABASE_URL"] = database_url
 
-    from sqlalchemy import text
-    from verilore.api.services.db import session_scope
-    from verilore.cli import postgres
+    from verilore.cli import bundled_postgres, postgres
     from verilore.cli import config as local_config
 
     # Resolve configuration flag > env > config file > built-in. The flag wins
@@ -584,7 +638,24 @@ def init(
     effective_url = local_config.resolve(
         "DATABASE_URL", local_config.DEFAULT_LOCAL_DATABASE_URL, flag=effective_flag
     )
+    # Nobody has named a database: the file has none, or the default an `init` that found
+    # no container engine left there.
+    if (
+        effective_url == local_config.DEFAULT_LOCAL_DATABASE_URL
+        and effective_flag is None
+        and not local_config.exported("DATABASE_URL")
+    ):
+        try:
+            effective_flag = postgres.create_bundled()
+        except postgres.ProvisioningError as exc:
+            _provisioning_failed(exc, debug)
+        if effective_flag:
+            effective_url = effective_flag
+            typer.echo(f"Created a local PostgreSQL in {bundled_postgres.data_dir()}.")
     os.environ["DATABASE_URL"] = effective_url
+    # Imported here and not above: the module reads the address once, as it loads.
+    from sqlalchemy import text
+    from verilore.api.services.db import session_scope
 
     # Persist the resolved URL and any generated secret *before* provisioning,
     # so the file exists even when the database cannot be started. A second
@@ -614,20 +685,7 @@ def init(
             ),
         )
     except postgres.ProvisioningError as exc:
-        # Provisioning failed: print the engine's own words (the detail), the
-        # why, and the fix, in the one error format. No silent failure.
-        from verilore.cli.errors import render
-
-        typer.echo(
-            render(_device_provision_advice(exc), exc, verbose=_debug_requested(debug)),
-            err=True,
-        )
-        if _debug_requested(debug):
-            import sys
-            import traceback
-
-            traceback.print_exception(type(exc), exc, exc.__traceback__, file=sys.stderr)
-        raise typer.Exit(code=1) from exc
+        _provisioning_failed(exc, debug)
     except Exception as exc:  # noqa: BLE001 - everything else is reported too
         typer.echo(
             "Verilore could not start the local database.\n"

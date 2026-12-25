@@ -255,7 +255,7 @@ def test_operating_systems_claimed_are_the_ones_ci_installs_on():
 
 
 def test_every_platform_the_quickstart_names_is_installed_on_in_ci():
-    """docs/quickstart.md tells each system how to get uv and a container engine;
+    """docs/quickstart.md tells each system how to get uv;
     each one it names is a CI job that installs the wheel there and runs it."""
     quickstart = (ROOT / "docs" / "quickstart.md").read_text(encoding="utf-8")
     section = quickstart.split("## Your system", 1)[1].split("\n## ", 1)[0]

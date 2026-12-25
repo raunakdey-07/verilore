@@ -75,8 +75,8 @@ def check_config() -> tuple[bool, str, str]:
 
 
 def check_engine() -> tuple[bool, str, str]:
-    """A container engine exists, unless DATABASE_URL points elsewhere."""
-    from verilore.cli import postgres
+    """Something here can run the database, unless DATABASE_URL points elsewhere."""
+    from verilore.cli import bundled_postgres, postgres
 
     url = os.getenv("DATABASE_URL", "")
     if url:
@@ -84,7 +84,11 @@ def check_engine() -> tuple[bool, str, str]:
         host = parsed.hostname or ""
         if host not in {"localhost", "127.0.0.1", "::1"}:
             return True, "not needed: DATABASE_URL points elsewhere", ""
+        if parsed.port and bundled_postgres.serves(host, parsed.port):
+            return True, f"Verilore's own, in {bundled_postgres.data_dir()}", ""
     clis = postgres._container_clis()
+    if not clis and bundled_postgres.unavailable() is None:
+        return True, "Verilore's own PostgreSQL: verilore init creates it", ""
     if not clis:
         return False, "", postgres.missing_runtime_remediation_hint()
     lines = []
@@ -321,8 +325,8 @@ CHECKS: list[tuple[str, str, tuple[str, ...]]] = [
     ("python >= 3.11", "check_python", ()),
     ("package version", "check_package_version", ()),
     ("config file", "check_config", ()),
-    ("container engine", "check_engine", ()),
-    ("database reachable", "check_database_reachable", ("container engine",)),
+    ("local database", "check_engine", ()),
+    ("database reachable", "check_database_reachable", ("local database",)),
     ("credentials accepted", "check_credentials", ("database reachable",)),
     ("pgvector extension", "check_pgvector", ("database reachable", "credentials accepted")),
     ("schema at head", "check_schema_at_head", ("database reachable", "credentials accepted")),

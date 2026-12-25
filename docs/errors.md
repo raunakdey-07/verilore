@@ -11,12 +11,13 @@ Something wrong? Run `verilore doctor`. It prints one check per line as `PASS`,
 `FAIL` (with the fix) or `SKIP`, and exits 1 when anything failed. The five
 failures nobody escapes are:
 
-1. **No container engine.** Neither Podman nor Docker is on `PATH`. Fix:
-   `verilore init` will tell you the install command for your distro (or run
-   `sudo dnf install -y podman` on Fedora / `sudo apt update && sudo apt install
-   -y podman` on Debian/Ubuntu, then `verilore init`).
-2. **Port taken.** Something else is already listening on 5432 and it is not
-   PostgreSQL. Fix: stop it, or point Verilore elsewhere:
+1. **No database can be created.** `verilore init` creates its own PostgreSQL, which
+   does not run as root and exists for 64-bit Intel and ARM only. Fix: run it as an
+   ordinary user. In a container that has only root, or on another processor, use
+   Podman or Docker (`init` prints the install command for your system), or a
+   PostgreSQL you run: `verilore init --database-url ...`.
+2. **Port taken.** With a container, something else is already listening on 5432 and it
+   is not PostgreSQL. Verilore's own picks a free port when it is created. Fix: stop it, or point Verilore elsewhere:
    `verilore init --database-url postgresql://<user>:<pass>@127.0.0.1:<port>/verilore`.
 3. **Wrong password.** Something on the port is PostgreSQL but refuses the
    login, often a distribution's own PostgreSQL. Fix: check the URL in
