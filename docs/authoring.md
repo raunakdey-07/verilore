@@ -225,16 +225,12 @@ and everything nested under such a line are drafts: `review` lists them and no b
 has them. A ticked task is read without its box. Struck-out text (`~~like this~~`) is
 not read, and neither is a list item that only asks a question.
 
-A table row is one claim per row, read against its header: `| Instagram | 150
-characters | 3 |` under `| Channel | Length | Hashtags |` is "Instagram: Length:
-150 characters; Hashtags: 3". The pipes at the two ends of a row can be left out,
-as Markdown allows, when the header and the dashes under it have the same number
-of cells.
-
-A channel table is also what `check` counts a draft against. Write a limit so it
-reads as one: a `Length` column (`150 characters`, `120 words`), and `3 at most`
-or `none` under `Hashtags` or `Emojis`. A plain number under `Hashtags` is a
-count, not a limit, and is not checked.
+A table row is one claim per row, read against its header: `| Solo | $9 | 5 GB |`
+under `| Plan | Price a month | Storage |` is "Solo: Price a month: $9; Storage: 5
+GB". The pipes at the two ends of a row can be left out, as Markdown allows, when the
+header and the dashes under it have the same number of cells. A table of channels and
+their limits is also what `check` counts a post against
+([channel rules](integration/channel-rules.md)).
 
 **A decision's own Status is read.** When the document has no `status:` in its
 frontmatter and its own Status says it is superseded, deprecated, obsolete, archived,

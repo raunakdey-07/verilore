@@ -7,7 +7,7 @@ shell command in the guide must appear verbatim in .github/workflows/ci.yml
 or the README quickstart, and this test checks that.
 
 The live server is module-scoped (tests/live_server.py); VERILORE_URL,
-BRAND_MEMORY_KEY and BRAND_CORPUS are set from the fixture before the blocks run.
+VERILORE_KEY and VERILORE_CORPUS are set from the fixture before the blocks run.
 """
 
 from __future__ import annotations
@@ -43,8 +43,8 @@ def test_guide_python_blocks_run(live_server, monkeypatch):  # noqa: F811
     assert blocks, "the guide must contain python blocks"
 
     monkeypatch.setenv("VERILORE_URL", live_server.url)
-    monkeypatch.setenv("BRAND_MEMORY_KEY", live_server.keys["acme"])
-    monkeypatch.setenv("BRAND_CORPUS", live_server.corpora["acme"])
+    monkeypatch.setenv("VERILORE_KEY", live_server.keys["acme"])
+    monkeypatch.setenv("VERILORE_CORPUS", live_server.corpora["acme"])
 
     namespace: dict[str, object] = {}
     for i, block in enumerate(blocks, start=1):

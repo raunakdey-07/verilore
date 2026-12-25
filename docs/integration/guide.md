@@ -1,13 +1,15 @@
-# Integration guide: Verilore in a content-generation app
+# Integration guide: Verilore in your app
 
-Wire Verilore into a FastAPI app using only this document. Every `python`
+Wire Verilore into an app whose model writes for people, using only this document.
+The app here drafts replies to customers from a company's policies; the calls are the
+same for a coding agent's decisions or a study's protocol. Every `python`
 block below runs in CI against a live server (`tests/test_integration_guide_examples.py`);
 no block is illustrative prose.
 
 Conventions used throughout:
 
 - `VERILORE_URL` is the server base URL (for example `http://verilore.internal:8000`)
-- `BRAND_MEMORY_KEY` is the server-side bearer credential for the brand in question
+- `VERILORE_KEY` is the server-side bearer credential for the corpus in question
 - All `python` blocks run in one shared namespace, in file order, so later blocks
   may use names defined earlier.
 
@@ -42,7 +44,7 @@ verilore credential issue my-app --corpus default
 Your app imports the client from the same package, so add `verilore` to the
 app's own dependencies (its `requirements.txt` or `pyproject.toml`). Then give
 the app three environment variables: `VERILORE_URL=http://127.0.0.1:8000`,
-`BRAND_CORPUS=default`, and `BRAND_MEMORY_KEY` set to that secret. The app reads
+`VERILORE_CORPUS=default`, and `VERILORE_KEY` set to that secret. The app reads
 them from the environment, never from code or a checked-in file:
 
 ```python
@@ -50,11 +52,11 @@ import os
 from verilore import Verilore
 
 client = Verilore(
-    os.environ["BRAND_CORPUS"],
+    os.environ["VERILORE_CORPUS"],
     base_url=os.environ["VERILORE_URL"],
-    api_key=os.environ["BRAND_MEMORY_KEY"],
+    api_key=os.environ["VERILORE_KEY"],
 )
-print(client.memory.current(query="tone"))
+print(client.memory.current(query="refund"))
 ```
 
 For a shared server rather than a laptop — one deployment for a team, with
@@ -78,7 +80,7 @@ from verilore import Verilore, VeriloreError
 try:
     # A key the server refuses, so the handler below is the thing being shown.
     Verilore(base_url=os.environ["VERILORE_URL"], api_key="not-a-real-key").memory.current(
-        query="tone", corpus=os.environ["BRAND_CORPUS"]
+        query="refund", corpus=os.environ["VERILORE_CORPUS"]
     )
 except VeriloreError as exc:
     logging.warning(
@@ -147,81 +149,83 @@ Point your app at the server:
 import os
 
 VERILORE_URL = os.environ["VERILORE_URL"]
-BRAND_MEMORY_KEY = os.environ["BRAND_MEMORY_KEY"]
+VERILORE_KEY = os.environ["VERILORE_KEY"]
 client_url = VERILORE_URL
 ```
 
 ---
 
-## 3. Credentials: one per brand, server-side only
+## 3. Credentials: one per corpus, server-side only
 
-Issue one read_write credential per brand. Credentials are bearer secrets: they
-grant access to exactly the corpora listed at issue time, and nothing else.
+Issue one read_write credential per corpus an app may write to. Credentials are bearer
+secrets: they grant access to exactly the corpora listed at issue time, and nothing else.
 
 ```python
 # The credential is read from the environment. It is never sent to a browser
 # and never appears in a response body.
-print("credential length:", len(BRAND_MEMORY_KEY))
+print("credential length:", len(VERILORE_KEY))
 ```
 
-Create a credential for a new brand with the operator command (the maintenance
+Create a corpus and its credential with the operator command (the maintenance
 role, not the app):
 
 ```bash
-verilore corpus create trailhead
-verilore credential issue trailhead-backend --corpus trailhead --role read_write
+verilore corpus create northwind
+verilore credential issue northwind-backend --corpus northwind --role read_write
 ```
 
 Hold the secret server-side, in the same environment that serves the app. A
-credential that reaches a browser is a credential that can read that brand's
+credential that reaches a browser is a credential that can read that company's
 memory.
 
 ---
 
-## 4. Layout: one corpus per brand, folders per campaign
+## 4. Layout: one corpus per company, folders for what a task needs
 
-**One corpus per brand.** A corpus is the tenant isolation boundary: a credential
-for corpus `trailhead` cannot read corpus `globex`, regardless of what path you
-ask for.
+**One corpus per company** (or per customer of yours). A corpus is the tenant isolation
+boundary: a credential for corpus `northwind` cannot read corpus `globex`, regardless of
+what path you ask for.
 
-**Brand-wide documents live under `brand/`.** Product specs, voice guides,
-do-not-use rules — anything every campaign draws on.
+**What holds everywhere lives in one folder**, here `policies/`: rules, prices, limits,
+anything every reply draws on.
 
-**One folder per campaign under `campaigns/<id>/`.** Launch dates, offer facts,
-campaign headlines. Siblings never see each other's facts.
+**What holds in one case has its own folder**, here one per region under
+`regions/<id>/`. A read that names `policies` and `regions/eu` never sees the terms of
+`regions/us`. Projects, products, studies or campaigns divide the same way.
 
 **Remembered decisions use `scope`:** the stored frame the decision belongs to
-(for example `campaigns/spring`). With scope, the stored claim key is
+(for example `regions/eu`). With scope, the stored claim key is
 `"<scope>/<key>"`, so the same key in two scopes is two documents that never
 supersede or conflict.
 
 ```python
-# Ingest the brand kit and both campaign briefs through the REST ingest route.
+# Ingest the policies and both regions' terms through the REST ingest route.
 import httpx
 
 def ingest(content: str, path: str):
     resp = httpx.post(
         f"{client_url}/api/ingest/file",
-        json={"content": content, "path": path, "corpus": os.environ["BRAND_CORPUS"]},
-        headers={"Authorization": f"Bearer {BRAND_MEMORY_KEY}"},
+        json={"content": content, "path": path, "corpus": os.environ["VERILORE_CORPUS"]},
+        headers={"Authorization": f"Bearer {VERILORE_KEY}"},
     )
     resp.raise_for_status()
     return resp
 
-brand_guide = (
-    "---\nstatus: approved\n---\n\n# Trailhead brand guide\n\n## Voice\n\n"
-    "- Our voice is warm, plain and confident.\n\n## Do not use\n\n"
-    '- Never use the word "curated" in copy.\n- Never promise free shipping in ads.\n\n'
-    "## Brainstorming\n\n- Maybe try a playful pirate theme someday.\n"
+policies = (
+    "---\nstatus: approved\n---\n\n# Refund policy\n\n"
+    "- Refunds are paid within 5 business days.\n\n## Do not write\n\n"
+    '- Never use the word "guarantee" in a reply.\n'
+    "- Never promise a refund before the payments team has checked the order.\n\n"
+    "## Brainstorming\n\n- Maybe try a 90 day refund window someday.\n"
 )
-brand_specs = "# Trailhead product specs\n\n- The Trailhead 2 bike weighs 9.8 kilograms.\n"
-spring_brief = "# Campaign brief\n\n## Facts\n\n- The spring launch date is 14 March 2027.\n"
-autumn_brief = "# Campaign brief\n\n## Facts\n\n- The autumn launch date is 9 September 2027.\n"
+plans = "# Plans\n\n- The Team plan costs $20 a month for each person.\n"
+eu_terms = "# Terms\n\n## Refunds\n\n- Customers in the EU have 14 days to ask for a refund.\n"
+us_terms = "# Terms\n\n## Refunds\n\n- Customers in the US have 30 days to ask for a refund.\n"
 
-ingest(brand_guide, "brand/guide.md")
-ingest(brand_specs, "brand/specs.md")
-ingest(spring_brief, "campaigns/spring/brief.md")
-ingest(autumn_brief, "campaigns/autumn/brief.md")
+ingest(policies, "policies/refunds.md")
+ingest(plans, "policies/plans.md")
+ingest(eu_terms, "regions/eu/terms.md")
+ingest(us_terms, "regions/us/terms.md")
 ```
 
 ---
@@ -235,32 +239,32 @@ come from the document's headings, list items and `Key: Value` lines; each is
 quoted back from the file byte for byte.
 
 ```python
-resp = ingest("# Trailhead product specs\n\n- The Trailhead 2 bike weighs 9.8 kilograms.\n", "brand/specs.md")
+resp = ingest(plans, "policies/plans.md")
 assert resp.status_code == 200, resp.text
 ```
 
 ### Pack before generation — always with `path_prefix`
 
-`pack(query="", budget=..., path_prefix=["brand", "campaigns/<id>"])` returns
+`pack(query="", budget=..., path_prefix=["policies", "regions/<id>"])` returns
 the generation context: the current approved claims in scope, with evidence and
 provenance. **Always pass a `path_prefix`** — without it, the pack sees the whole
-corpus, including sibling campaigns and unapproved drafts.
+corpus, including the terms of every other region.
 
 ```python
 from verilore import Verilore
 
 mp = Verilore(
-    os.environ["BRAND_CORPUS"],
+    os.environ["VERILORE_CORPUS"],
     base_url=client_url,
-    api_key=BRAND_MEMORY_KEY,
+    api_key=VERILORE_KEY,
     timeout=3,
     retries=1,
 )
 
-pack = mp.memory.pack(query="", budget=16000, path_prefix=["brand", "campaigns/spring"])
+pack = mp.memory.pack(query="", budget=16000, path_prefix=["policies", "regions/eu"])
 current_claims = [c.claim for c in pack.current_memories]
-assert any("warm, plain and confident" in c for c in current_claims), current_claims
-assert any("14 March 2027" in c for c in current_claims), current_claims
+assert any("within 5 business days" in c for c in current_claims), current_claims
+assert any("14 days" in c for c in current_claims), current_claims
 ```
 
 ### Brief for the prompt
@@ -272,13 +276,13 @@ brief asks no question, so there is no wording to get wrong, and its last line
 counts what was withheld.
 
 ```python
-brief = mp.memory.brief(path_prefix=["brand", "campaigns/spring"])
-assert "- Our voice is warm, plain and confident." in brief.text.splitlines()
-assert "brand/guide.md" in brief.text.splitlines()
-assert "14 March 2027" in brief.text
-assert "autumn" not in brief.text.lower()
+brief = mp.memory.brief(path_prefix=["policies", "regions/eu"])
+assert "- Refunds are paid within 5 business days." in brief.text.splitlines()
+assert "policies/refunds.md" in brief.text.splitlines()
+assert "14 days" in brief.text
+assert "30 days" not in brief.text  # another region's terms
 assert set(brief.claim_ids) == {c.id for c in pack.current_memories}
-prompt = f"{brief.text}\n\nWrite an Instagram caption for the spring launch."
+prompt = f"{brief.text}\n\nReply to a customer in the EU who asks for a refund."
 print(f"brief chars: {len(brief.text)}, pack chars: {len(pack.canonical_json())}")
 ```
 
@@ -297,27 +301,27 @@ With `task`, a few words on what is being written:
 2. **What the task is about**, rules and facts alike, most related first: the
    words a line shares with the task count in full, words only its heading or
    file name shares count half.
-3. **Rules that hold for any task**, such as "never use the word premium".
-4. The rest, including rules about another named thing. "Never tag a competitor
-   on Instagram" cannot be broken by an email, so it does not take an email's
-   room. A named thing is a section heading such as `## Instagram` or
-   `## Assam Gold` that the kit also names inside a sentence.
+3. **Rules that hold for any task**, such as "never use the word guarantee".
+4. The rest, including rules about another named thing. "Never offer the
+   Team plan a trial" cannot be broken by a reply about the Solo plan, so it does not
+   take its room. A named thing is a section heading such as `## Solo plan` that the
+   documents also name inside a sentence.
 
 A line that leaves out what its section names is printed with it:
-`Price: Rs 520 for a 250 g tin.` under `## Assam Gold` reads
-`Assam Gold: Price: Rs 520 for a 250 g tin.` On the hard benchmark kit, eight
+`Price: $9 a month.` under `## Solo plan` reads
+`Solo plan: Price: $9 a month.` On the hard benchmark kit, eight
 tasks at 500 tokens, the brief carries 44 of 47 applicable rules and nothing
 that must not be served ([measures](../../benchmarks/governed_context/hard/measures.md)).
 
 ```python
 tight = mp.memory.brief(
-    path_prefix=["brand", "campaigns/spring"],
-    must=["brand/guide.md"],
-    task="Instagram caption for the spring launch",
-    max_tokens=120,
+    path_prefix=["policies", "regions/eu"],
+    must=["policies/refunds.md"],
+    task="Reply about a refund in the EU",
+    max_tokens=140,
 )
-assert tight.approx_tokens <= 120
-assert "- Our voice is warm, plain and confident." in tight.text.splitlines()
+assert tight.approx_tokens <= 140
+assert "- Refunds are paid within 5 business days." in tight.text.splitlines()
 assert tight.omitted_rules == 0, "a rule was cut: narrow the scope or raise the limit"
 assert tight.omitted_must == 0, "a required line did not fit: raise max_tokens"
 ```
@@ -327,8 +331,8 @@ them were rules, and `brief.omitted_must` how many were under `must`. The last
 two should be zero; when `omitted_must` is not, the brief's last line says so
 ("including 2 marked must") and `verilore brief` warns on its error stream. A
 line that does not fit is passed over, so a shorter line after it is still kept. The ranking shares words, not
-meaning: "tweet" does not find a line about "X posts". Put what must always be
-there under `must`, and name the channel in the task the way the kit names it.
+meaning: "money back" does not find a line about "refunds". Put what must always be
+there under `must`, and name things in the task the way the documents name them.
 A line whose `valid_until` has passed is left out and counted in `brief.expired`.
 
 ### Write with your model, checked
@@ -343,38 +347,37 @@ those findings.
 ```python
 def my_model(prompt):
     # Your call: OpenRouter, a local model, anything that returns text.
-    return "Ride light this spring with the Trailhead 2."
+    return "You have 14 days to ask for a refund, and it is paid within 5 business days."
 
 written = mp.memory.write(
-    "Instagram caption for the spring launch",
+    "Reply to a customer in the EU who asks for a refund",
     my_model,
-    path_prefix=["brand", "campaigns/spring"],
-    channel="Instagram",
+    path_prefix=["policies", "regions/eu"],
 )
 print(written.draft)
 for finding in written.check.findings:  # empty when written.ok
     print(finding.detail)
-assert 1 <= len(written.attempts) <= 2
+assert written.ok and len(written.attempts) == 1
 ```
 
 The prompt tells the model to use only the approved lines and to state no price,
 percentage or date they do not state; `verilore.write.compose` builds it, if you
 would rather call your model yourself. `retries` (default 1, at most 3) is how
 many second chances a draft gets. Values the task states count as approved, so
-"announce 20% off" may say 20%. A draft that still has findings is returned with
+"offer 20% off" may say 20%. A draft that still has findings is returned with
 them, for a person: the loop never hides a problem it could not fix.
 
 ### Remember decisions and corrections
 
 `remember(statement, key=..., scope=..., state=...)` records a decision as
-authoritative memory. `scope` files it under the campaign folder. `state` is
+authoritative memory. `scope` files it under a folder. `state` is
 the reviewer's verdict: `"approved"`, `"draft"` or `"rejected"`.
 
 ```python
 r = mp.memory.remember(
-    statement="Headline: Ride Into Spring",
-    key="spring.headline",
-    scope="campaigns/spring",
+    statement="EU customers can return hardware by post.",
+    key="returns.hardware",
+    scope="regions/eu",
     state="approved",
 )
 assert r.event in ("NEW", "UNCHANGED"), r.event
@@ -383,14 +386,14 @@ assert r.event in ("NEW", "UNCHANGED"), r.event
 A correction supersedes the named claim:
 
 ```python
-voice_id = next(
-    c.id for c in pack.current_memories if "warm, plain and confident" in c.claim
+paid_id = next(
+    c.id for c in pack.current_memories if "within 5 business days" in c.claim
 )
 r2 = mp.memory.remember(
-    statement="Our voice is warm, plain and direct.",
-    key="brand.voice",
-    scope="brand",
-    supersedes_claim_id=voice_id,
+    statement="Refunds are paid within 3 business days.",
+    key="refunds.paid",
+    scope="policies",
+    supersedes_claim_id=paid_id,
     state="approved",  # a person approved it; on a server, no state means draft
 )
 assert r2.event == "NEW", r2.event
@@ -402,9 +405,9 @@ assert r2.event == "NEW", r2.event
 review UI. With `include_states`, a reviewer can opt non-approved states back in.
 
 ```python
-cur = mp.memory.current(query="", path_prefix=["brand", "campaigns/spring"])
+cur = mp.memory.current(query="", path_prefix=["policies", "regions/eu"])
 review_claims = [c.claim for c in cur.current_memories]
-assert any("warm, plain and direct" in c for c in review_claims), review_claims
+assert any("within 3 business days" in c for c in review_claims), review_claims
 ```
 
 ### History and evidence for audit
@@ -415,10 +418,10 @@ assert any("warm, plain and direct" in c for c in review_claims), review_claims
 ```python
 h = mp.memory.history(query="", path=r2.path)
 prev_claims = [c.claim for change in h.changes for c in change.previous]
-assert any("warm, plain and confident" in c for c in prev_claims), prev_claims
+assert any("within 5 business days" in c for c in prev_claims), prev_claims
 
-ev = mp.memory.evidence(voice_id, query="")
-assert any(c.id == voice_id for c in ev.historical_memories), (
+ev = mp.memory.evidence(paid_id, query="")
+assert any(c.id == paid_id for c in ev.historical_memories), (
     "evidence must name the superseded claim"
 )
 ```
@@ -433,12 +436,12 @@ is withheld from `brief`, `pack` and `current` by default.
 
 **A file with no status.** In a folder sync where any document says `status:
 approved`, a document that says nothing is held as a draft: the team marked what
-it approved, and old notes beside the brand kit were not among them. The sync
+it approved, and old notes beside the policies were not among them. The sync
 names each one (`SyncSummary.unmarked`, and a line from `verilore ingest-repo`),
 and `review` lists its lines as waiting. Mark one `status: approved` to serve it,
 or `status: archived` to keep it for the record. A folder that marks nothing
 approved serves what it holds, as before. Still pass `path_prefix` for the
-folders a task needs: the scope is what keeps one campaign out of another's
+folders a task needs: the scope is what keeps one region's terms out of another's
 brief.
 
 **One file at a time.** `POST /api/ingest/file` and `verilore ingest` see one
@@ -447,7 +450,7 @@ sync would hold it differently: a file with no status beside approved ones, and
 the corpus's first approved file beside stored ones with none. The response's
 `warnings` name it, and `verilore ingest` prints `[WARN]`. Send
 `"hold_unmarked": true` to hold the first as a sync does. It is not the default in
-v0.12, because an integration that posts a kit one file at a time would serve
+v0.12, because an integration that posts a folder one file at a time would serve
 less than it did. A sync that lets a held note go, because the last approved file
 was archived or moved, says `[WARN]` and names each note it serves again
 (`SyncSummary.promoted`).
@@ -476,16 +479,16 @@ out, and the suggestion waits in `review` until someone approves it.
 `include_states` names states the caller wants to see anyway. `withheld_counts`
 reports how many were held back, per state.
 
-**Lines that end.** A campaign's offer and deadline stop being true on a date.
-Put `valid_until: 2026-11-06` in the brief's frontmatter, or pass
+**Lines that end.** An offer, a deadline or a yearly price stops being true on a date.
+Put `valid_until: 2026-11-06` in the document's frontmatter, or pass
 `valid_until="2026-11-06"` to `remember`, and from that moment the line is not
 served; `expired_count` and the brief's last line count it. `valid_until` is
 the first moment the line is no longer true, as a date (midnight UTC) or a time
 with its zone ([details](../authoring.md#when-a-line-stops-being-true)).
 
 **Review before a model reads it.** Verilore detects a conflict only when two
-claims share a key, and lines from two documents never do: "Use Indian English
-spelling" in the rules and "Use American spelling" in old notes are both served.
+claims share a key, and lines from two documents never do: "The study enrols 48
+adults" in a protocol and "The study enrols 60 adults" in its amendment are both served.
 `review` finds such pairs for a person, with the drafts waiting for approval and
 the keyed conflicts, and resolves nothing. A pair is two approved lines from
 different documents that share a subject and differ in a way it can name: two
@@ -501,17 +504,17 @@ state a difference.
 ```python
 from verilore.review import render_review, render_review_html
 
-review = mp.memory.review(path_prefix=["brand", "campaigns/spring"])
+review = mp.memory.review(path_prefix=["policies", "regions/eu"])
 print(render_review(review))
 assert review.open_items == (
     len(review.pairs) + len(review.drafts) + len(review.conflicts) + len(review.past)
 )
-page = render_review_html(review)  # one self-contained page for a brand owner
+page = render_review_html(review)  # one self-contained page to share
 ```
 
 `review.past` lists approved lines whose latest full date has passed ("Orders
 close on 5 November 2026"). They are still served: only a `valid_until` ends a
-line, and a campaign brief rarely has one. Give an ended one `valid_until:` in
+line, and few documents have one. Give an ended one `valid_until:` in
 its front matter, or reject it; a line that is history ("opened its first café on
 12 June 1998") can stay, its claim id passed in `review(settled=[...])`.
 
@@ -540,8 +543,8 @@ thing, or nearly the same line with "not" in one) are `brief.disagreements`, and
 the brief prints them apart from its other lines, under one telling the model not
 to choose between them; the header tells it to follow every other line. A pair
 flagged only for sharing its words, two bans, a rule and its exception, two
-products or channels, and the same instruction with other details ("Use Indian
-English spelling", "Use American spelling") stay in the list: words cannot tell
+products, and the same instruction with other details ("Use British
+spelling", "Use American spelling") stay in the list: words cannot tell
 the last from details that go together, so `review` is where it is settled. When one
 line of a disagreement is under `must`, that line holds: the other is left out,
 counted in `brief.overruled` and in the last line. Settle a pair by rejecting
@@ -550,8 +553,7 @@ in `review(settled=[...])`.
 
 **Check the draft before a person reads it.** The brief controls what a model
 is given; `check` looks at what it wrote. It reports each exact problem with the
-approved rule it breaks: text a rule bans (`Never use the word "premium"`),
-emojis, exclamation marks or hashtags a rule forbids, a price, date, weight,
+approved rule it breaks: text a rule bans (`Never use the word "guarantee"`), a price, date, weight,
 percentage or duration that differs from an approved fact about the same thing,
 and a price, percentage or duration past a limit a rule sets: under "Do not
 promise delivery in under 48 hours", a draft that says "delivered in 24 hours"
@@ -562,11 +564,11 @@ A banned term is found however its words are joined: `"world-class"` also bans
 discounts", which names a topic, is listed for a reviewer.
 
 ```python
-draft = "Ride into spring with free shipping on every order!"
-result = mp.memory.check(draft, path_prefix=["brand", "campaigns/spring"], channel="Instagram")
+draft = "We guarantee your refund within 10 business days."
+result = mp.memory.check(draft, path_prefix=["policies", "regions/eu"])
 for finding in result.findings:
     print(finding.detail, "->", finding.claim_id)
-assert result.checked >= 1
+assert {finding.kind for finding in result.findings} == {"banned", "number"}
 ```
 
 **A value nothing approved states is made up.** A price, percentage or date in
@@ -593,9 +595,9 @@ compared.
 
 ```python
 made_up = mp.memory.check(
-    "Spring launch: 30% off everything.",
-    path_prefix=["brand", "campaigns/spring"],
-    supported_by="Write the spring launch caption",
+    "We can offer you 30% off the Team plan.",
+    path_prefix=["policies", "regions/eu"],
+    supported_by="Reply to a customer who asks for a discount",
 )
 assert [f.kind for f in made_up.findings] == ["unsupported"], made_up.as_dict()
 from verilore.check import render_feedback
@@ -607,19 +609,13 @@ print(render_feedback(made_up))  # one exact instruction per finding, for a mode
 remove this word, replace this value with that one, remove a value nothing
 states. `result.ok` is true when there is nothing to report, which covers only
 these exact checks: tone, voice and what a line implies stay with the reviewer.
-`result.untested` lists the approved rules no exact check can test ("Never claim
-health benefits", "Use Indian English spelling"), and the report prints them
+`result.untested` lists the approved rules no exact check can test ("Never promise a
+refund before the payments team has checked the order"), and the report prints them
 under "Needs a reviewer", so a clean result is not read as "every rule passed";
-`--json` carries them as `needs_review`. A
-ban written for one channel ("Never use hashtags on LinkedIn", or "in emails") is
-skipped when `channel` names another. With `channel`, the channel's own limits
-are counted too: a row such as `Instagram: Length: 150 characters; Hashtags: 3 at
-most`, or a sentence such as "Keep LinkedIn posts under 120 words", makes a longer
-draft, or one with more hashtags or emojis, a finding of kind `limit`. A range
-("Hashtags: 5 to 8", "Length: 100–150 characters", "between 80 and 120 words")
-or a minimum ("at least 3 hashtags") counts the other way too: a draft with too
-few is a finding, and the instruction says to add. `verilore check draft.txt` does the same from a file or
-from standard input (`-`) and exits 1 on a finding, so it can gate a pipeline;
+`--json` carries them as `needs_review`.
+
+`verilore check draft.txt` does the same from a file or from standard input (`-`) and
+exits 1 on a finding, so it can gate a pipeline;
 `--feedback` prints the instruction instead of the report, `--task` names the
 request, `--allow-unsupported` turns off the made-up value check, and `--valid-at` checks against a later moment (`verilore brief` takes it too). Over MCP,
 `memory_check` returns the report and the instruction, so an agent can fix its
@@ -628,81 +624,77 @@ own draft before anyone sees it.
 **Over HTTP.** `POST /api/memory/brief`, `POST /api/memory/check` and `POST
 /api/memory/check/batch` are the same calls for an app that does not run Python,
 behind the same credential and scope as every other memory route. The batch
-reads memory once for all its drafts (at most 16), so one draft per channel costs
+reads memory once for all its drafts (at most 16), so a page of drafts costs
 one read. A check returns `feedback`, the instruction for the model, beside the
 findings. `valid_at` on any of them (a date, or a time with its zone) gives the
 lines approved at that moment: a draft for a launch next week is checked against
 the offer that starts then, not today's.
 
 ```python
-headers = {"Authorization": f"Bearer {BRAND_MEMORY_KEY}"}
-spring = {"corpus": os.environ["BRAND_CORPUS"], "path_prefix": ["brand", "campaigns/spring"]}
+headers = {"Authorization": f"Bearer {VERILORE_KEY}"}
+eu = {"corpus": os.environ["VERILORE_CORPUS"], "path_prefix": ["policies", "regions/eu"]}
 
 http_brief = httpx.post(
     f"{client_url}/api/memory/brief",
     headers=headers,
-    json={**spring, "task": "Instagram caption for the spring launch", "max_tokens": 500},
+    json={**eu, "task": "Reply about a refund in the EU", "max_tokens": 500},
 )
 assert http_brief.status_code == 200, http_brief.text
-assert "14 March 2027" in http_brief.json()["text"]
+assert "14 days" in http_brief.json()["text"]
 
 http_checks = httpx.post(
     f"{client_url}/api/memory/check/batch",
     headers=headers,
     json={
-        **spring,
+        **eu,
         "items": [
-            {"draft": "Our curated spring range lands soon.", "channel": "Instagram"},
-            {"draft": "Our spring range lands soon.", "channel": "email"},
+            {"draft": "We guarantee an answer today."},
+            {"draft": "We will answer today."},
         ],
     },
 )
 assert http_checks.status_code == 200, http_checks.text
 results = http_checks.json()["results"]
 assert [r["ok"] for r in results] == [False, True], results
-print(results[0]["feedback"])  # what to change in the Instagram draft
+print(results[0]["feedback"])  # what to change in the first draft
 ```
 
 **What reads as a ban.** A prohibition (never, do not, avoid, no, retire, stop
-using) followed by quoted text, by "the word X", by examples after "such as"
-that start with a capital, by an emoji or an emoji's name ("the wand emoji"), or
-by emojis, exclamation marks or hashtags. "Never more than one exclamation mark
-at a time" bans two in a row. "Write email, not e-mail" bans the other spelling,
-and only the capitals when they are the difference ("Write Mailchimp, not
-MailChimp"); "Write prices as Rs 520, never as ₹520.00 or INR 520" bans a price
-written with ₹ or INR. A banned word's plural counts. A kit line such as "When a
-channel is not listed here, follow the email rules" makes a draft for a channel
-no line names (`channel="TikTok"`) follow the email lines, and `result.rules_from`
-says so.
+using) followed by quoted text, by "the word X", or by examples after "such as"
+that start with a capital. "Write email, not e-mail" bans the other spelling,
+and only the capitals when they are the difference ("Write PostgreSQL, not
+Postgresql"); "Write prices as $9, never as 9 USD" bans a price written with USD. A
+banned word's plural counts. Rules for posts and emails (a channel's length, hashtags,
+emoji and exclamation marks) are on [their own page](channel-rules.md).
 
 ```python
-default_pack = mp.memory.pack(query="", budget=16000, path_prefix=["brand", "campaigns/spring"])
+default_pack = mp.memory.pack(query="", budget=16000, path_prefix=["policies", "regions/eu"])
 assert (default_pack.withheld_counts or {}).get("draft", 0) >= 1, default_pack.withheld_counts
-assert not any("pirate" in c.claim for c in default_pack.current_memories), (
+assert not any("90 day" in c.claim for c in default_pack.current_memories), (
     "draft brainstorming must be withheld"
 )
 
 # The withdraw path: a remembered rule is withdrawn by remembering the same key
 # and scope with state="rejected".
 r_rule = mp.memory.remember(
-    statement="Never mention competitors by name.",
-    key="brand.rule.competitors",
-    scope="brand",
+    statement="Never quote a competitor's price.",
+    key="replies.competitors",
+    scope="policies",
     state="approved",
 )
 assert r_rule.event == "NEW", r_rule.event
 
 r_withdraw = mp.memory.remember(
-    statement="Never mention competitors by name.",
-    key="brand.rule.competitors",
-    scope="brand",
+    statement="Never quote a competitor's price.",
+    key="replies.competitors",
+    scope="policies",
     state="rejected",
 )
 assert r_withdraw.event == "MODIFIED", r_withdraw.event
 
-p_after = mp.memory.pack(query="", budget=16000, path_prefix=["brand", "campaigns/spring"])
+p_after = mp.memory.pack(query="", budget=16000, path_prefix=["policies", "regions/eu"])
 assert not any(
-    "Never mention competitors by name" in c.claim for c in p_after.current_memories
+    "Never quote a competitor" in c.claim for c in p_after.current_memories
 ), "withdrawn rule must not be current"
 assert (p_after.withheld_counts or {}).get("rejected", 0) >= 1, p_after.withheld_counts
 ```
@@ -711,30 +703,29 @@ assert (p_after.withheld_counts or {}).get("rejected", 0) >= 1, p_after.withheld
 
 ```python
 audit = mp.memory.pack(
-    query="", budget=16000, path_prefix=["brand", "campaigns/spring"], include_states=["rejected"]
+    query="", budget=16000, path_prefix=["policies", "regions/eu"], include_states=["rejected"]
 )
 found = next(
-    (c for c in audit.current_memories if "Never mention competitors" in c.claim),
+    (c for c in audit.current_memories if "Never quote a competitor" in c.claim),
     None,
 )
 assert found is not None, "rejected claim must be visible with include_states"
 assert found.info_state == "rejected", found.info_state
 ```
 
-### Writing a brand kit Verilore can read
+### Writing documents Verilore can read
 
 Write it the way you already do. Bullets, `Field: value` lines and table rows
 are each one statement; a wrapped bullet is read whole, from its first line to
 the last line of the wrap, and the break is preserved in the evidence.
 
-Paragraphs are read too, in every document, one sentence at a time. A voice
-guide written as prose and the message paragraph under a campaign's bullets
-both become memory. A question, a lead-in that ends in a colon and a line of
+Paragraphs are read too, in every document, one sentence at a time. A policy
+written as prose and the paragraph under a list both become memory. A question, a lead-in that ends in a colon and a line of
 one or two words state nothing and are left out. A paragraph under a heading
 such as `## Draft` or `## Rejected` takes that state, like the bullets beside it.
-Copy a model must not imitate goes under `## Not like this` or `## Bad examples`
+Text a model must not imitate goes under `## Not like this` or `## Bad examples`
 (or `## Examples to avoid`, `## Don't write like this`): it is stored as rejected
-and never reaches a brief. Copy under `## Write like this` is an approved line.
+and never reaches a brief. Text under `## Write like this` is approved.
 
 Every sentence counts, so narrative notes add lines nobody meant as rules. A
 document can say how its prose is read, in its frontmatter:
@@ -748,24 +739,24 @@ document can say how its prose is read, in its frontmatter:
 `VERILORE_PROSE` sets the same thing for a whole server; a document's own
 `prose:` wins. The ingest response's `warnings` lists what was skipped.
 
-A kit that arrives as Word, PowerPoint or PDF files does not need converting by
-hand: `verilore ingest-repo ./kit` and `vl.sync("./kit")` read them beside the
+Word, PowerPoint and PDF files do not need converting by
+hand: `verilore ingest-repo ./handbook` and `vl.sync("./handbook")` read them beside the
 Markdown, and a sidecar such as `rules.pdf.yaml` gives a file the frontmatter it
 cannot carry (`status: draft`, `valid_until`). A scanned PDF is reported, not
 stored empty. See [authoring](../authoring.md#word-powerpoint-and-pdf-files).
 
 ```markdown
-# Spring 2027 brand kit
+# Support handbook, 2027
 
-## Voice
+## Refunds
 
-- Our voice is warm, plain and confident.
-- We never shout or use slang
-  in any of our launch copy.
+- Refunds are paid within 5 business days.
+- We never ask a customer for a card number
+  in a reply or on the phone.
 
-## Product facts
+## Plans
 
-Weight: 9.8 kilograms
+Solo plan: $9 a month
 ```
 
 ---
@@ -774,27 +765,27 @@ Weight: 9.8 kilograms
 
 Configure the client with `timeout=3, retries=1` on the generation path. On
 `MemoryClientError`, generate without memory, log it, and tell the reviewer
-"brand memory unavailable".
+"approved memory unavailable".
 
 ```python
 from verilore import MemoryClientError
 
 gen_client = Verilore(
-    os.environ["BRAND_CORPUS"],
+    os.environ["VERILORE_CORPUS"],
     base_url=client_url,
-    api_key=BRAND_MEMORY_KEY,
+    api_key=VERILORE_KEY,
     timeout=3,
     retries=1,
 )
 
 try:
     gen_pack = gen_client.memory.pack(
-        query="", budget=16000, path_prefix=["brand", "campaigns/spring"]
+        query="", budget=16000, path_prefix=["policies", "regions/eu"]
     )
     context_text = "\n".join(c.claim for c in gen_pack.current_memories)
     memory_available = True
 except MemoryClientError as exc:
-    print(f"brand memory unavailable: {exc.code} ({exc.status_code})")
+    print(f"approved memory unavailable: {exc.code} ({exc.status_code})")
     context_text = ""
     memory_available = False
 
@@ -816,7 +807,7 @@ claim costs about **1,500 characters** of response JSON (its id, version id, pat
 timestamps, and evidence fields), while the claim sentence itself is about 60
 characters.
 
-Measured claims-per-budget on a 5-claim brand kit (`path_prefix` scoped pack),
+Measured claims-per-budget on a corpus of 5 claims (`path_prefix` scoped pack),
 CI run 41902031212:
 
 | Budget | Current claims kept | Changes | Truncated | JSON chars |
@@ -826,7 +817,7 @@ CI run 41902031212:
 | 16000 | 5 of 5 | 3 | no | 10821 |
 
 Starting budget: `1,500 × (number of rules and facts the generation needs) + 500`,
-never below 8000. For a brand kit of 5 claims, that is 8000; at 8000 the pack
+never below 8000. For 5 claims, that is 8000; at 8000 the pack
 fits all current claims but drops all change entries (hence `truncated: true`).
 Use 16000 when you also want the change history in the same call.
 
@@ -855,7 +846,7 @@ assert recommended_budget(5) == 8000
 assert recommended_budget(11) == 17000
 
 # The prompt is built from claim texts only.
-pack4 = mp.memory.pack(query="", budget=16000, path_prefix=["brand", "campaigns/spring"])
+pack4 = mp.memory.pack(query="", budget=16000, path_prefix=["policies", "regions/eu"])
 prompt_text = "\n".join(c.claim for c in pack4.current_memories)
 assert prompt_text, "prompt must be built from claim texts"
 print(f"prompt chars: {len(prompt_text)}")
@@ -897,7 +888,7 @@ magnitude below the bound.
 - **A pack's budget is characters.** `budget` is a character count of the JSON
   response. The brief, which is what the prompt gets, takes `max_tokens`.
 - **`check` is exact, not a reader.** Banned words and marks, values that differ,
-  are past a limit or are stated nowhere, and channel limits. Tone, voice, a rule
+  are past a limit or are stated nowhere, and [channel limits](channel-rules.md). Tone, voice, a rule
   about an action and what a sentence implies stay with the approver, and the
   report lists those rules under "Needs a reviewer".
 - **No metadata filters.** Scoping is by corpus and `path_prefix`; there is no

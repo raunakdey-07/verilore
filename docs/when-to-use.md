@@ -4,6 +4,21 @@ One page, for somebody deciding whether to install this rather than read the res
 of the documentation. Every number here is measured; the command that produced
 each one is named.
 
+## The one job
+
+Keep a model on the version of your documents that is in force, and catch what it writes
+that contradicts it. Everything Verilore does serves one of these steps:
+
+1. **Read** the folder you already keep, and keep every version of it.
+2. **Settle** what is a draft and where two documents disagree. A person does that.
+3. **Hand over** the approved lines a task needs, or one answer with its source.
+4. **Check** what the model wrote against them, and name the line it breaks.
+
+It is good at documents that change and state things: decisions and runbooks, policies
+and prices, protocols and specs, brand rules. It is not a chatbot, not a store for what a
+user said in a conversation, and not a search engine for a pile of text where being
+roughly right is enough.
+
 ## Use it when the answer has to be right, and the cost of being wrong is real
 
 The property Verilore is built around is that it declines. On 157 questions
