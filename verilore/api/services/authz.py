@@ -38,10 +38,22 @@ import hmac
 import os
 import secrets
 from dataclasses import dataclass
-from typing import Iterable, Literal
+from typing import TYPE_CHECKING, Iterable, Literal
 
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+
+def text(statement: str):
+    """`sqlalchemy.text`, loaded by the first query rather than by the import.
+
+    Every command asks this module whether credentials are required, and one that the
+    background process answers never makes a query.
+    """
+    from sqlalchemy import text as sql
+
+    return sql(statement)
+
 
 #: The two supported modes. Anything else is a configuration error and fails
 #: closed rather than falling back to the permissive one.
