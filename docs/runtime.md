@@ -109,6 +109,10 @@ every command that reads (`recall`, `brief`, `check`, `review`, `explain`, `hist
 `receipt`), after it has printed its answer. It starts none under `VERILORE_LEXICAL=1`,
 which has no model to keep, or where credentials are required and the runtime has none.
 
+A brief and a check are made inside the runtime, and only the result comes back. They
+used to be handed every approved line to work on, which at 25,000 lines took longer
+than not using the runtime at all.
+
 ### Security boundary
 
 - A Unix domain socket, never a TCP port. `$XDG_RUNTIME_DIR/verilore`, or
