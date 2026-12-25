@@ -22,9 +22,10 @@ lists the few that decide whether it fits; this is the full list.
   channel limits. It compares a value when the draft names the subject in enough
   of the approved line's words. A number it cannot place is listed under "Not
   compared", beside the nearest approved line, and the check still passes. A wrong
-  word with no number in it ("We deploy on Friday") is not found. Tone, voice, a rule about an action ("Never claim health
-  benefits") and what a sentence implies stay with a reviewer; its report lists
-  those rules under "Needs a reviewer".
+  word with no number in it ("We deploy on Friday") is found only where approved memory
+  once said it and a newer line replaced it. Tone, voice, a rule about an action ("Never
+  claim health benefits") and what a sentence implies stay with a reviewer; its report
+  lists those rules under "Needs a reviewer".
 - **The model reads English.** A question written mostly in another script (Hindi,
   Bengali, Tamil, Arabic, Cyrillic) is matched on its words instead, against lines
   in that script. It finds a line that uses the question's words and says it found

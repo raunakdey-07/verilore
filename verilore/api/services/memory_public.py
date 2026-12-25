@@ -20,6 +20,7 @@ from verilore.api.models.memory import (
     Evidence,
     MemoryRequest,
     MemoryResponse,
+    Replaced,
     Snapshot,
     Source,
     State,
@@ -728,7 +729,30 @@ def _projected(versions, request, operation, state, saved=None):
         _scope_conflicts(result, _prefixes(request))
     if operation in {"current", "pack"}:
         _withhold(result, request.include_states)
+    if operation == "current":
+        result.replaced = _replaced(versions, result)
     return result
+
+
+def _replaced(versions, result) -> list[Replaced]:
+    """Every line the ones in force replaced, however many times over."""
+    archived = {
+        claim["id"]: (claim["claim"], claim.get("supersedes_id"))
+        for version in versions
+        for claim in version["claims"]
+    }
+    in_force = {" ".join(claim.claim.split()).casefold() for claim in result.current_memories}
+    found = []
+    for claim in result.current_memories:
+        before, passed = claim.supersedes_id, set()
+        while before in archived and before not in passed:
+            passed.add(before)
+            was, earlier = archived[before]
+            plain = " ".join(was.split())
+            if plain.casefold() not in in_force:
+                found.append(Replaced(was=plain, now_id=claim.id))
+            before = earlier
+    return list({(one.was, one.now_id): one for one in found}.values())
 
 
 def _resolved(versions, request, state, saved=None, *, changes: bool):
