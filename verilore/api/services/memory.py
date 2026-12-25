@@ -39,6 +39,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from verilore.api.services import similarity
+from verilore.words import words
 
 
 class ClaimValidationError(ValueError):
@@ -1478,17 +1479,14 @@ def _query_result(versions, query_text, valid_at=None, *, lineage: bool = False)
 
     def haystack(claim):
         return frozenset(
-            re.findall(
-                r"\w+",
-                (
-                    claim["key"]
-                    + " "
-                    + claim["claim"]
-                    + " "
-                    + _canonical(claim["value"])
-                    + " "
-                    + claim["path"]
-                ).casefold(),
+            words(
+                claim["key"]
+                + " "
+                + claim["claim"]
+                + " "
+                + _canonical(claim["value"])
+                + " "
+                + claim["path"]
             )
         )
 

@@ -44,6 +44,8 @@ from datetime import date, datetime, timezone
 from functools import lru_cache
 from typing import Any, Iterable
 
+from verilore.words import INDIC_STOPWORDS, LETTERS, composed
+
 __all__ = [
     "Pair",
     "Review",
@@ -56,15 +58,17 @@ __all__ = [
 ]
 
 #: Words that carry no subject. A sentence's subject is what is left.
-_STOP = frozenset("""a about after again all also always an and any are as at avoid be been before
+_STOP = INDIC_STOPWORDS | frozenset(
+    """a about after again all also always an and any are as at avoid be been before
     being both but by can can't cannot could did do does doesn't don't done each every
     few for from had has have here how i if in into is it its just may me might more
     most must my never no nor not now of on once only or other our over own per same
     shall should so some such than that the their them then there these they this those
     to too under us use used uses very was we well were what when where which who whom
     whose why will with within without won't would yes you your
-    copy body content text word words phrase term""".split())
-_WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
+    copy body content text word words phrase term""".split()
+)
+_WORD = LETTERS
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _NEGATION = re.compile(
     r"(?<![\w'])(?:not|no|never|nor|don['’]t|doesn['’]t|cannot|can['’]t|won['’]t|"
@@ -111,7 +115,7 @@ def _stem(word: str) -> str:
 def _terms(text: str) -> frozenset[str]:
     return frozenset(
         _stem(word)
-        for word in (match.group(0).casefold() for match in _WORD.finditer(text))
+        for word in (word.casefold() for word in _WORD.findall(composed(text)))
         if word not in _STOP and len(word) > 1
     )
 

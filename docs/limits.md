@@ -25,6 +25,14 @@ lists the few that decide whether it fits; this is the full list.
   word with no number in it ("We deploy on Friday") is not found. Tone, voice, a rule about an action ("Never claim health
   benefits") and what a sentence implies stay with a reviewer; its report lists
   those rules under "Needs a reviewer".
+- **The model reads English.** A question written mostly in another script (Hindi,
+  Bengali, Tamil, Arabic, Cyrillic) is matched on its words instead, against lines
+  in that script. It finds a line that uses the question's words and says it found
+  nothing otherwise; it does not translate, and it does not know that two forms of
+  a word are one. Set `EMBEDDING_MODEL` to a multilingual model for that. Chinese,
+  Japanese and Thai put no spaces between words, so a line there is found only by
+  a whole run of its characters. `check` compares numbers, prices and dates in any
+  of these; the rules it reads for banned words are written in English.
 - **No metadata filters.** Scoping is by corpus and `path_prefix`.
 - **No single-claim deletion.** The archive is append-only. A line is withdrawn
   by rejecting it (`verilore reject`, or a new `rejected` version of the same

@@ -7,12 +7,14 @@ on deletion). Vectors are transient: no persistence contract or ingestion change
 from __future__ import annotations
 
 import logging
+import os
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
 
 from verilore.api.models.memory import MemoryRequest, MemoryResponse
+from verilore.words import mostly_another_script, words
 
 logger = logging.getLogger("verilore.ops")
 
@@ -28,7 +30,7 @@ class RankedClaim:
 
 
 def tokens(text: str) -> set[str]:
-    return set(re.findall(r"\w+", text.casefold()))
+    return set(words(text))
 
 
 def rank_claims(
@@ -646,6 +648,19 @@ def select(
     return result
 
 
+def outside_the_model(question: str) -> bool:
+    """Whether the default model was never trained on the script of this question.
+
+    It reads English. Asked in Hindi or Tamil its scores say little about the
+    subject, while the words of the question are in the line that answers it. A
+    deployment that sets `EMBEDDING_MODEL` to a multilingual model keeps the model.
+    """
+    from verilore.api.services.embedder import DEFAULT_MODEL
+
+    model = os.getenv("EMBEDDING_MODEL") or DEFAULT_MODEL
+    return model.endswith(DEFAULT_MODEL) and mostly_another_script(question)
+
+
 async def query(
     full: MemoryResponse,
     request: MemoryRequest,
@@ -688,7 +703,7 @@ async def query(
 
     # The one place the two relevance modes diverge. Both go through `select` and
     # through the same acceptance gates; this only chooses the scorer.
-    lexical_only = lexical_requested()
+    lexical_only = lexical_requested() or outside_the_model(request.query)
 
     embedder = None
     cached: dict[str, list[float]] = {}
