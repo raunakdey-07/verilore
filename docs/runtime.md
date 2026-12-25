@@ -38,8 +38,11 @@ v0.9.1 and is now the `[torch]` extra. On the default ONNX backend the same
 before/after gap starts from 1.42 s rather than 6.17 s, so the absolute saving is
 smaller and the reason is different: there is far less import to amortise.
 
-MCP is unchanged and correctly so: an MCP server is a long-lived process that pays
-the import once.
+The runtime also keeps what a read builds from the corpus, until the corpus changes
+or a line in it starts or ends, and so does `verilore-mcp`. Asked a second question
+about 25,000 lines, each answers in 0.2 s where it took 2.5 s; about 1,000 lines, 25 ms
+where it took 95. The answers are identical: `tests/test_held_views.py`. It costs
+memory, roughly 150 MB per 25,000 lines; `VERILORE_READ_CACHE=0` turns it off.
 
 ## The ONNX backend
 

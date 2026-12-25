@@ -135,12 +135,11 @@ so requests return 0 rows until both sides agree. Readiness (`/health/ready`)
 reports `not_ready` while they differ.
 
 **A faster server for a large corpus.** Add `VERILORE_READ_CACHE=1` to the
-server's environment, and each worker keeps the archive and the claim vectors of
-the four corpora it read most recently, reloading a corpus only when it has
-changed. At 25,000 claims that takes about a second off each recall, brief and
-check. Off by default; a worker holds roughly 40 MB of vectors per 25,000 claims.
-It helps any long-running process (this server, `verilore-mcp`, the runtime the
-CLI uses), not a one-off script.
+server's environment, and each worker keeps what a read builds from the corpora it
+read most recently, until one of them changes or a line in it starts or ends. At
+25,000 lines a recall takes 0.2 s instead of 2.5 s, with the same answer. The
+background process and `verilore-mcp` do this already; a server does not unless
+told, because a worker holds roughly 150 MB per 25,000 lines.
 
 Point your app at the server:
 

@@ -62,7 +62,7 @@ def test_a_second_read_is_served_from_the_cache_and_is_the_same(cached, tmp_path
     first = _answer(corpus, "How much is the Pro plan?")
     second = _answer(corpus, "How much is the Pro plan?")
 
-    assert read_cache.stats["archive_hits"] >= 1, read_cache.stats
+    assert read_cache.stats["view_hits"] >= 1, read_cache.stats
     assert first == second == _uncached(corpus, "How much is the Pro plan?", monkeypatch)
 
 
@@ -144,7 +144,7 @@ def test_cached_vectors_are_served_as_stored_and_score_the_same(cached, tmp_path
     first = scored()
     second = scored()
 
-    assert read_cache.stats["vector_hits"] >= 1, read_cache.stats
+    assert read_cache.stats["view_hits"] >= 1, read_cache.stats
     held = next(iter(read_cache._vectors.values()))
     vector = next(iter(held.values()))[1]
     assert isinstance(vector, array) and vector.typecode == "f"

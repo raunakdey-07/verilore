@@ -634,8 +634,9 @@ async def serve() -> int:
         if stat.S_ISSOCK(path.lstat().st_mode):
             path.unlink()
 
-    from verilore.api.services import telemetry
+    from verilore.api.services import read_cache, telemetry
 
+    read_cache.on_unless_told()
     stop = asyncio.Event()
     gate = asyncio.Semaphore(MAX_CONCURRENT)
     server = None
