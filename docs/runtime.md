@@ -104,8 +104,10 @@ $ verilore runtime status --json
 ```
 
 A command that finds no runtime runs in-process exactly as before and starts one in
-the background. The warm-up is triggered by `init` and `remember`, which are already
-fast, so by the time the user reaches for `recall` the model is resident.
+the background for the next command, without waiting for it: `init`, `remember`, and
+every command that reads (`recall`, `brief`, `check`, `review`, `explain`, `history`,
+`receipt`), after it has printed its answer. It starts none under `VERILORE_LEXICAL=1`,
+which has no model to keep, or where credentials are required and the runtime has none.
 
 A brief and a check are made inside the runtime, and only the result comes back. They
 used to be handed every approved line to work on, which at 25,000 lines took longer

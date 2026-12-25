@@ -156,6 +156,7 @@ def _global_options(
     from verilore.cli.config import apply_to_environ
 
     apply_to_environ()
+    ctx.call_on_close(_warm_for_the_next)
     # A Hyper-V host's device note, written by `import onnxruntime`, is not
     # this command's output (ORT-1). The command line alone may drop it.
     # From `verilore`, not `verilore.api.services`: that package imports the
@@ -1591,22 +1592,44 @@ def _client(base_url: str | None, *, runtime: bool = True):
 
         print(NOTE, file=sys.stderr)
         return Verilore(runtime=False)
-    return Verilore(runtime=runtime and runtime_module.enabled())
+    client = Verilore(runtime=runtime and runtime_module.enabled())
+    _READERS.append(client)
+    return client
+
+
+#: The clients this command made that may use a runtime. See `_warm_for_the_next`.
+_READERS: list = []
+
+
+def _warm_for_the_next() -> None:
+    """Runs when a command is over, however it ended, and after what it printed."""
+    readers = list(_READERS)
+    _READERS.clear()
+    if any(client.use_runtime and client.answered_here for client in readers):
+        _warm_runtime()
 
 
 def _warm_runtime() -> None:
     """Start a background runtime if none is running. Never waits, never fails.
 
-    Called from the commands that are already fast. By the time the user reaches for
-    the next `recall`, the model the runtime is loading in the background is already
-    resident -- which is the only way the 5 s import ever disappears from the journey,
-    since no single command can avoid paying it and finish sooner.
+    No single command can avoid paying for the model's load and finish sooner, so the
+    command that finds no runtime starts one for the next. A command that reads memory
+    does it after it has printed, and only when it had to answer by itself:
+    started before, the runtime's own load would compete for the processor.
+
+    Not under `VERILORE_LEXICAL=1`, where nothing would ask it, and not when
+    credentials are required and the runtime has none: it would refuse everything.
     """
     from verilore.api import runtime as runtime_module
+    from verilore.api.services.retrieval_mode import lexical_requested
 
-    if not runtime_module.enabled():
+    if not runtime_module.enabled() or lexical_requested():
         return
     try:
+        from verilore.api.services.authz import auth_required
+
+        if auth_required() and not os.getenv("VERILORE_RUNTIME_CREDENTIAL"):
+            return
         runtime_module.spawn()
     except Exception:  # noqa: BLE001 - a runtime is an optimisation, never a requirement
         pass
