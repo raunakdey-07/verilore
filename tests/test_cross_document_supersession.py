@@ -196,18 +196,13 @@ async def test_a_reference_to_a_missing_document_is_a_warning_not_a_failure(stor
     assert any("PostgreSQL 16" in c["claim"] for c in await live(store))
 
 
-async def test_an_ambiguous_reference_still_fails_the_document(store):
-    """The opposite case, and the reason the two are not treated alike.
-
-    Two documents end in `0001.md`. Retiring whichever sorted first would move a
-    live fact into history on a coin flip, so this raises rather than warns. Both
-    have to be in the corpus first, which is the point: the ambiguity is only
-    knowable once the archive can see both names.
-    """
+async def test_an_ambiguous_reference_retires_nothing_and_is_reported(store):
+    """Two documents end in `0001.md`, and retiring whichever sorted first would move a
+    live fact into history on a coin flip. The document is archived all the same: refusing
+    it left the decision it states out of memory, and the old one answering."""
+    service = ingestion_service.IngestionService(memory_enabled=True, require_embeddings=False)
     for path in ("a/0001.md", "b/0001.md"):
-        result = await ingestion_service.IngestionService(
-            memory_enabled=True, require_embeddings=False
-        ).ingest_file(
+        result = await service.ingest_file(
             content="# Decision\n\n- The primary datastore is PostgreSQL 15.\n",
             path=path,
             corpus_id=store.corpus,
@@ -215,12 +210,13 @@ async def test_an_ambiguous_reference_still_fails_the_document(store):
         assert result["success"], path
 
     body = "# ADR 003\n\n- The primary datastore is PostgreSQL 16.\n\nSupersedes: 0001.md\n"
-    with pytest.raises(ValueError) as raised:
-        await ingestion_service.IngestionService(
-            memory_enabled=True, require_embeddings=False
-        ).ingest_file(content=body, path="ad-003.md", corpus_id=store.corpus)
-    assert "a/0001.md" in str(raised.value) and "b/0001.md" in str(raised.value)
-    assert not any("PostgreSQL 16" in c["claim"] for c in await live(store))
+    result = await service.ingest_file(content=body, path="ad-003.md", corpus_id=store.corpus)
+    assert [(w["code"], w["field"]) for w in result["warnings"]] == [
+        ("supersession_unresolved", "0001.md")
+    ]
+    texts = [c["claim"] for c in await live(store)]
+    assert sum("PostgreSQL 15" in text for text in texts) == 2
+    assert sum("PostgreSQL 16" in text for text in texts) == 1
 
 
 # ---------------------------------------------------------------------------

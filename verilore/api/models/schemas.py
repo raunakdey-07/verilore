@@ -211,6 +211,8 @@ class SyncResponse(BaseModel):
     #: Documents withheld because their own text says `Status: Superseded`, or
     #: rejected.
     withdrawn: list[str] = Field(default_factory=list)
+    #: What documents of the folder replace in others: `by`, `of`, `kind`, `lines`, `since`.
+    replaced: list[dict] = Field(default_factory=list)
 
 
 # --- Context packing ---

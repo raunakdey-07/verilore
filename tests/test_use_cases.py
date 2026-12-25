@@ -6,6 +6,7 @@ those claims, on the folders in `examples/` that a reader is sent to.
 
 from __future__ import annotations
 
+import shutil
 import uuid
 from pathlib import Path
 
@@ -23,7 +24,7 @@ def folder(monkeypatch):
     monkeypatch.setenv("VERILORE_RUNTIME", "0")
 
     def sync(name):
-        client = Verilore(f"{name}-{uuid.uuid4().hex[:8]}")
+        client = Verilore(f"{Path(name).name}-{uuid.uuid4().hex[:8]}")
         assert client.sync(str(EXAMPLES / name)).failed == 0
         return client
 
@@ -44,7 +45,10 @@ def test_a_coding_agent_follows_the_decision_in_force(folder):
     brief = client.memory.brief(task="Add a retry to the payment worker")
     assert "retried 3 times, 10 minutes apart" in brief.text
     assert "MySQL" not in brief.text and "5 times" not in brief.text
-    assert brief.withheld == {"draft": 1, "superseded": 3}
+    assert brief.withheld == {"draft": 1}
+    # The first record says the fourth supersedes it, so its history says what replaced it.
+    change = client.memory.history(query="MySQL").changes[-1]
+    assert "Orders are stored in PostgreSQL 16." in [line.claim for line in change.current]
     waiting = client.memory.review().drafts
     assert [line["path"] for line in waiting] == ["notes/agent.md"]
 
@@ -93,6 +97,24 @@ def test_an_amendment_that_disagrees_is_said_until_a_person_settles_it(folder):
     assert client.memory.review().open_items == 0
     letter = "The study enrols 48 adults, and each wears the wrist sensor for 7 nights."
     assert _broken(client.memory.check(letter)) == {("number", "48 adults"), ("number", "7 nights")}
+
+
+def test_an_amendment_that_says_what_it_amends_leaves_nothing_to_settle(folder, tmp_path):
+    copy = tmp_path / "protocol"
+    shutil.copytree(EXAMPLES / "protocol", copy)
+    amendment = copy / "amendments/amendment-2.md"
+    text = amendment.read_text(encoding="utf-8")
+    amendment.write_text(
+        text.replace("status: approved\n", "status: approved\namends: ../protocol.md\n", 1),
+        encoding="utf-8",
+    )
+    client = folder(copy)
+    assert _answers(client, "How many adults does the study enrol?") == [
+        "The study enrols 60 adults."
+    ]
+    assert client.memory.review().open_items == 0
+    paid = "Participants are paid $120 when they finish."
+    assert _answers(client, "What are participants paid?") == [paid]
 
 
 def test_the_readme_leads_with_these_uses():

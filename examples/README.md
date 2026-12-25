@@ -56,6 +56,10 @@ is right. `review` lists the pair with an id for each line, and `verilore reject
 --claim` takes the id of the wrong one. With 48 rejected, `recall` answers 60, and a
 letter that says 48 fails `check`.
 
+An amendment can say it itself. With `amends: ../protocol.md` under its `status:` line
+the next sync replaces the 48, keeps every line of the protocol that the amendment does
+not restate, and leaves nothing for a person to settle.
+
 ## Trailhead: brand rules and campaign copy
 
 `examples/trailhead` is a made-up bike brand: an approved guide, specs and two

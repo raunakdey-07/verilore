@@ -70,17 +70,14 @@ class SupersessionRefused(ClaimValidationError):
 class UnresolvedSupersession(ValueError):
     """A supersession reference names nothing this archive can see.
 
-    Split out from the ordinary `ValueError` because the two mean opposite things
-    to the caller. An ambiguous reference -- two documents, two claims, a count
-    that does not pair -- is a mistake to refuse, because guessing moves a live
-    fact into history on the strength of a coincidence. A reference to nothing is
-    not a mistake at all: it is an ordinary state of a repository mid-migration,
-    where `ad-002.md` was written before `adr-0001.md` existed or before it was
-    ingested.
+    Or more than one thing: guessing between two would move a live fact into history
+    on the strength of a coincidence. A reference to nothing is not even a mistake: it
+    is an ordinary state of a repository mid-migration, where `ad-002.md` was written
+    before `adr-0001.md` existed or before it was ingested.
 
-    Aborting the whole document over the second one loses the claims it *does*
-    state, which is the part a reader wants, over the edge it cannot draw. So this
-    becomes a warning on the ingest report and the document lands with its claims.
+    Refusing the document over either loses the claims it *does* state, which is the
+    part a reader wants, over the edge it cannot draw. So this becomes a warning on
+    the ingest report and the document lands with its claims.
     """
 
     def __init__(self, reference: str, reason: str):
@@ -800,19 +797,19 @@ def _claims_by_id_prefix(candidates: list[dict], reference: str) -> list[dict]:
     return [c for c in candidates if c["id"].startswith(text)]
 
 
-async def _targets_for_reference(db, corpus_id: str, identity: str, reference: str) -> list[dict]:
+async def _targets_for_reference(
+    db, corpus_id: str, identity: str, reference: str, path: str = ""
+) -> list[dict]:
     """The active claims a supersession reference names, or none with a reason.
 
-    A reference is a document path, a claim key, or a claim id, and it may be either
-    in full or as the part of the path that distinguishes it. `adr/0001-use-pg15.md`,
-    `0001-use-pg15.md` and `examples/adr/0001-use-pg15.md` all name one document,
-    because an author writes the shortest thing that identifies it and the archive
-    is the only party that knows the corpus layout.
+    A reference is a document path, a claim key, a claim id, or a decision's number,
+    and a path may be written in full or as the part that distinguishes it: see
+    `replacements.resolve`, which a folder sync uses too. `path` is the document the
+    reference is written in.
 
-    Matching is exact first and then by unique path suffix. "Unique" is doing real
-    work: two documents called `0001.md` in different directories are an ambiguous
-    reference, and an ambiguous reference that resolves anyway is a supersession
-    landing on the wrong decision.
+    "Unique" is doing real work: two documents called `0001.md` in different
+    directories are an ambiguous reference, and an ambiguous reference that resolves
+    anyway is a supersession landing on the wrong decision.
 
     A claim id is matched the way `recall` prints it. `recall` shows twelve
     characters of a sixty-four character id, because a full id on every answer is
@@ -822,155 +819,68 @@ async def _targets_for_reference(db, corpus_id: str, identity: str, reference: s
     refused rather than resolved by taking the first.
     """
     from verilore.api.services.markdown_claims import looks_like_path
+    from verilore.api.services.replacements import resolve
 
     candidates = await _active_claims(db, corpus_id, exclude_document=identity, limit=None)
-    if not looks_like_path(reference):
+    by_path = looks_like_path(reference)
+    if not by_path:
         by_key = [c for c in candidates if c["key"] == reference]
-        if not by_key:
-            by_id = _claims_by_id_prefix(candidates, reference)
-            if len(by_id) > 1:
-                raise ValueError(
-                    f"supersedes reference {reference!r} matches {len(by_id)} active "
-                    f"claims ({', '.join(c['id'][:16] for c in by_id[:3])}); use more of the id"
+        by_id = [] if by_key else _claims_by_id_prefix(candidates, reference)
+        for found, what in ((by_key, "active claims"), (by_id, "claim ids")):
+            if len(found) > 1:
+                raise UnresolvedSupersession(
+                    reference,
+                    f"supersedes reference {reference!r} matches {len(found)} {what} "
+                    f"({', '.join(c['id'][:16] for c in found[:3])}). Name one by its id.",
                 )
-            if by_id:
-                return by_id
-            raise UnresolvedSupersession(
-                reference,
-                f"supersedes reference {reference!r} matches no active claim key or claim id "
-                "in this corpus. Write the key exactly as it appears in the archive, the "
-                "id `recall` printed, or the path of the document that holds the claim.",
-            )
-        if len(by_key) > 1:
-            raise ValueError(
-                f"supersedes reference {reference!r} matches {len(by_key)} active claims; "
-                f"the ids are {', '.join(c['id'][:16] for c in by_key[:3])}. Name one."
-            )
-        return by_key
+            if found:
+                return found
 
-    needle = reference.replace("\\", "/").casefold().lstrip("./")
     rows = (
         await db.execute(
-            text("""
-                SELECT d.id, d.path
-                FROM memory_documents d
-                WHERE d.corpus_id = :c
-                  AND d.path ILIKE :suffix
-                ORDER BY d.path
-                """),
-            {"c": corpus_id, "suffix": f"%/{needle}"},
+            text("SELECT id, path FROM memory_documents WHERE corpus_id = :c AND id <> :d"),
+            {"c": corpus_id, "d": identity},
         )
     ).all()
-    if not rows:
-        rows = (
-            await db.execute(
-                text(
-                    "SELECT d.id, d.path FROM memory_documents d "
-                    "WHERE d.corpus_id = :c AND lower(d.path) = :exact"
-                ),
-                {"c": corpus_id, "exact": needle},
-            )
-        ).all()
-    if not rows:
+    documents = {row[1]: row[0] for row in rows}
+    named = resolve(documents, reference, path)
+    if named is None:
         raise UnresolvedSupersession(
             reference,
-            f"supersedes reference {reference!r} matches no document in this corpus. "
-            "Ingest the superseded document first; supersession cannot retire a claim "
-            "this archive has never seen.",
+            (
+                f"supersedes reference {reference!r} matches no single document in this corpus. "
+                "Write more of its path, or ingest it first."
+                if by_path
+                else f"supersedes reference {reference!r} matches no active claim key or claim id "
+                "in this corpus. Write the key exactly as it appears in the archive, the "
+                "id `recall` printed, or the path of the document that holds the claim."
+            ),
         )
-    if len(rows) > 1:
-        raise ValueError(
-            f"supersedes reference {reference!r} matches {len(rows)} documents "
-            f"({', '.join(row[1] for row in rows[:3])}). Write more of the path."
-        )
-    document = rows[0][0]
-    return [c for c in candidates if c["memory_document_id"] == document]
-
-
-def _trailing_ordinal(value: str) -> int:
-    """Parse a trailing `:N` ordinal from a claim key/id string."""
-    import re as _re
-
-    match = _re.search(r":(\d+)$", value or "")
-    return int(match.group(1)) if match else 0
-
-
-def _pair_supersession_claims(keys, key_claim, targets):
-    """Pure deterministic pairing of authored claim keys to supersession targets."""
-    pairs: dict[str, tuple[str, str]] = {}
-    unmatched_keys = list(keys)
-    paired_target_ids: set[str] = set()
-
-    def _subject(text: str) -> str | None:
-        text = (text or "").strip()
-        if ":" in text:
-            prefix = text.split(":", 1)[0].strip()
-            return prefix.casefold() if prefix else None
-        words = text.split()
-        if not words:
-            return None
-        # Prose claim: use the opening words as a subject so a rewritten
-        # document whose claims share a topic can still be paired. Deterministic:
-        # the same five words always map to the same subject.
-        return " ".join(words[:5]).casefold()
-
-    for target in targets:
-        if target["key"] in unmatched_keys:
-            pairs[target["key"]] = (target["id"], "explicit_claim_id")
-            unmatched_keys.remove(target["key"])
-            paired_target_ids.add(target["id"])
-
-    remaining_targets = [t for t in targets if t["id"] not in paired_target_ids]
-    remaining_keys = list(unmatched_keys)
-
-    changed = True
-    while changed and remaining_targets and remaining_keys:
-        changed = False
-        for target in list(remaining_targets):
-            tsubject = _subject(target["claim"])
-            if not tsubject:
-                continue
-            matches = [k for k in remaining_keys if _subject(key_claim.get(k, "")) == tsubject]
-            if len(matches) == 1:
-                k = matches[0]
-                pairs[k] = (target["id"], "explicit_claim_id")
-                remaining_keys.remove(k)
-                remaining_targets.remove(target)
-                paired_target_ids.add(target["id"])
-                changed = True
-
-    if remaining_targets and remaining_keys:
-        orphans = [t["id"] for t in remaining_targets]
-        remaining_count = len(remaining_targets)
-        raise ValueError(
-            f"ambiguous supersession pairing: {remaining_count} target(s) "
-            f"could not be matched unambiguously. Retire explicitly with "
-            f"--supersedes: {', '.join(o[:16] for o in orphans[:4])}."
-        )
-    return pairs
+    return [c for c in candidates if c["memory_document_id"] == documents[named]]
 
 
 async def _declared_supersessions(
-    db, corpus_id: str, identity: str, references: list[str], claims: list[dict]
-) -> tuple[dict[str, tuple[str, str]], list[UnresolvedSupersession]]:
+    db,
+    corpus_id: str,
+    identity: str,
+    path: str,
+    supersedes: list[str],
+    amends: list[str],
+    claims: list[dict],
+) -> tuple[dict[str, tuple[str, str]], list[UnresolvedSupersession], list[str]]:
     """Pair this version's claims with the ones a document says it replaces.
 
-    A reference names a set of live claims -- one document's worth, or one key's.
-    Each has to be paired with a claim in the version being written, because that
-    is what the supersession edge points *from*, and an edge has to point at
-    something. Pairing, in order:
+    An edge runs from a claim to the one claim it replaces, and it is what `history`
+    shows as "superseded by". So a claim is paired only with one that says the same
+    thing differently: the same authored key, or a line `replacements.pair_lines` calls
+    the same fact restated. A position is not a reason: "The dose is 10 mg" used to
+    retire "Samples are stored for 48 hours" because both came first under one heading.
+    One claim that replaces a one-claim document is its replacement whatever it says.
 
-    1. **Same key.** A rewritten ADR keeps its section headings, so the positional
-       keys line up and the match is exact rather than inferred.
-    2. **Same position, when the remaining counts are equal.** The remaining
-       unmatched claims are paired in claim order. Equal counts mean the two
-       documents have the same shape, which is what "this replaces that" means for
-       a document that was edited rather than rewritten.
-    3. **Refused.** Unequal counts and no shared key means the reference names
-       claims this document says nothing about. Retiring them anyway would move
-       live facts into history on the strength of a guess, and the guess would be
-       invisible afterwards. The error names the ids so `--supersedes` can be used
-       for exactly the claims the author meant.
+    Nothing here refuses the document. A folder sync withholds the whole of a superseded
+    document whether or not its lines find a pair; for one ingested alone the documents
+    with lines left over are the third value, so the caller can say they are still
+    served.
 
     A reference that resolves to nothing is returned alongside the pairs rather
     than raised. It is the normal state of a repository where `ad-002.md` was
@@ -979,24 +889,41 @@ async def _declared_supersessions(
     `supersession_unresolved`, so the edge that did not happen is on the record
     instead of absent from it.
     """
-    keys = [claim["key"] for claim in claims]
+    from verilore.api.services.replacements import pair_lines
+
     pairs: dict[str, tuple[str, str]] = {}
-    targets: list[dict] = []
     unresolved: list[UnresolvedSupersession] = []
-    for reference in references:
+    partial: list[str] = []
+    taken: set[str] = set()
+    for reference, whole in [(r, True) for r in supersedes] + [(r, False) for r in amends]:
         try:
-            found = await _targets_for_reference(db, corpus_id, identity, reference)
+            found = await _targets_for_reference(db, corpus_id, identity, reference, path)
         except UnresolvedSupersession as exc:
             unresolved.append(exc)
             continue
-        for target in found:
-            if target["id"] not in {t["id"] for t in targets}:
-                targets.append(target)
-
-    key_claim = {claim["key"]: claim["claim"] for claim in claims}
-
-    pairs = _pair_supersession_claims(keys, key_claim, targets)
-    return pairs, unresolved
+        targets = [target for target in found if target["id"] not in taken]
+        fresh = [claim for claim in claims if claim["key"] not in pairs]
+        by_key = {
+            claim["key"]: claim for claim in fresh if not claim["key"].startswith(("md:", "text:"))
+        }
+        matched: list[tuple[dict, dict]] = [
+            (by_key[target["key"]], target) for target in targets if target["key"] in by_key
+        ]
+        named = {target["id"] for _claim, target in matched}
+        used = {claim["key"] for claim, _target in matched}
+        targets = [target for target in targets if target["id"] not in named]
+        fresh = [claim for claim in fresh if claim["key"] not in used]
+        if whole and len(targets) == len(fresh) == 1:
+            matched.append((fresh[0], targets[0]))
+        else:
+            lines = pair_lines([c["claim"] for c in fresh], [t["claim"] for t in targets])
+            matched += [(fresh[new], targets[old]) for new, old in lines.items()]
+        for claim, target in matched:
+            pairs[claim["key"]] = (target["id"], "explicit_claim_id")
+            taken.add(target["id"])
+        if whole and any(target["id"] not in taken for target in targets):
+            partial.append(reference)
+    return pairs, unresolved, partial
 
 
 async def _cross_document_targets(
@@ -1090,6 +1017,7 @@ async def record_version(
     supersedes_claim_id: str | None = None,
     topic_key: str | None = None,
     supersedes_refs: list[str] | None = None,
+    amends_refs: list[str] | None = None,
 ) -> dict:
     """Archive NEW/MODIFIED/RESTORED or return the existing version with skipped=True.
 
@@ -1099,8 +1027,8 @@ async def record_version(
 
     `supersedes_claim_id` retires a named claim in this corpus, whatever document
     it lives in. `topic_key` retires whatever is currently active under that key.
-    `supersedes_refs` carries the references a Markdown document wrote about
-    itself, so `adr-0002` replacing `adr-0001` links itself without anybody
+    `supersedes_refs` and `amends_refs` carry the references a Markdown document wrote
+    about itself, so `adr-0002` replacing `adr-0001` links itself without anybody
     copying an id out of the database. It is consulted only when neither of the
     other two was given.
     Both are refused rather than guessed at when they do not resolve to exactly one
@@ -1164,12 +1092,13 @@ async def record_version(
     cross_document = await _cross_document_targets(
         db, corpus_id, identity, claims, supersedes_claim_id, topic_key
     )
-    if not cross_document and supersedes_refs:
+    partial: list[str] = []
+    if not cross_document and (supersedes_refs or amends_refs):
         # Nothing explicit was passed, so the document itself is the instruction.
         # An explicit `--supersedes` outranks it: the caller named a claim, and a
         # declaration in the file is not a reason to overrule them.
-        cross_document, unresolved = await _declared_supersessions(
-            db, corpus_id, identity, supersedes_refs, claims
+        cross_document, unresolved, partial = await _declared_supersessions(
+            db, corpus_id, identity, path, supersedes_refs or [], amends_refs or [], claims
         )
     else:
         unresolved = []
@@ -1252,7 +1181,12 @@ async def record_version(
         """),
             evidence_rows,
         )
-    return {**version, "skipped": False, "supersession_unresolved": unresolved}
+    return {
+        **version,
+        "skipped": False,
+        "supersession_unresolved": unresolved,
+        "supersession_partial": partial,
+    }
 
 
 async def record_deletion(db: AsyncSession, corpus_id: str, path: str) -> bool:

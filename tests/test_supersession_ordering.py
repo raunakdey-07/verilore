@@ -13,14 +13,15 @@ Two ways a repository in mid-migration could not be ingested at all:
   the whole document over it loses the claims it does state, which is the part a
   reader wants. It is a warning now, named on the report.
 
-The distinction the code draws: a reference that resolves to *nothing* is a state.
-A reference that resolves to *several* things is an author mistake, and guessing
-would retire a live fact, so that still raises.
+A reference that resolves to *several* things is an author mistake, and guessing would
+retire a live fact, so it resolves to nothing and is named on the report the same way.
 """
 
 import pytest
 
-from verilore.api.services.ingestion import _reference_targets, _supersession_order
+from verilore.api.services import markdown_claims, replacements
+from verilore.api.services.ingestion import _reference_order
+from verilore.api.services.parser import parse_markdown
 
 TRIPLE_BACKTICK = "```"
 
@@ -33,7 +34,13 @@ def _write(tmp_path, name, body):
 
 def _order(tmp_path):
     """The order `sync_repo` would ingest `tmp_path` in, as relative paths."""
-    return _supersession_order(tmp_path, sorted(tmp_path.rglob("*.md")))
+    parsed = {
+        path.relative_to(tmp_path).as_posix(): parse_markdown(path.read_text())[:2]
+        for path in sorted(tmp_path.rglob("*.md"))
+    }
+    links = {rel: markdown_claims.document_links(*parts) for rel, parts in parsed.items()}
+    plan = replacements.plan({rel: m for rel, (m, _) in parsed.items()}, links, lambda rel: [])
+    return _reference_order(list(parsed), plan.references)
 
 
 def test_a_superseder_is_ingested_after_its_target(tmp_path):
@@ -47,15 +54,15 @@ def test_a_superseder_is_ingested_after_its_target(tmp_path):
     assert _order(tmp_path) == ["adr/0001.md", "ad-002.md"]
 
 
-def test_a_superseded_by_declaration_also_waits(tmp_path):
-    """The other direction: the document named must already be there to resolve."""
+def test_a_superseded_by_declaration_orders_the_same_way(tmp_path):
+    """Whichever document says it, the one that was replaced comes first."""
     _write(
         tmp_path,
         "adr/0001.md",
         "# One\n\n- The datastore is PostgreSQL 15.\n\nSuperseded-by: ad/0002.md\n",
     )
     _write(tmp_path, "ad/0002.md", "# Two\n\n- The datastore is PostgreSQL 16.\n")
-    assert _order(tmp_path) == ["ad/0002.md", "adr/0001.md"]
+    assert _order(tmp_path) == ["adr/0001.md", "ad/0002.md"]
 
 
 def test_an_abbreviated_path_resolves(tmp_path):
@@ -121,6 +128,9 @@ def test_a_fenced_declaration_does_not_create_an_edge(tmp_path):
 @pytest.mark.parametrize(
     "reference, expected",
     [
+        ("./adr/0001.md", "adr/0001.md"),
+        ("../adr/0001.md#decision", "adr/0001.md"),
+        ("ADR-2", None),  # numbers are read beside the document that names them
         ("adr/0001.md", "adr/0001.md"),
         ("adr/0002.md", "adr/0002.md"),
         ("examples/adr/0001.md", "examples/adr/0001.md"),
@@ -135,4 +145,18 @@ def test_a_fenced_declaration_does_not_create_an_edge(tmp_path):
 def test_reference_resolution(reference, expected):
     """Exact first, then a unique suffix."""
     rels = ["adr/0001.md", "examples/adr/0001.md", "adr/0002.md"]
-    assert _reference_targets(rels, reference) == expected
+    base = "notes/new.md" if reference.startswith("../") else "new.md"
+    assert replacements.resolve(rels, reference, base) == expected
+
+
+def test_a_file_beside_the_document_is_meant_before_one_elsewhere():
+    paths = ["adr/0001-db.md", "old/adr/0001-db.md", "old/adr/0002-db.md"]
+    assert replacements.resolve(paths, "0001-db.md", "old/adr/0002-db.md") == paths[1]
+
+
+@pytest.mark.parametrize("number", ["ADR-0003", "adr 3", "0003", "3"])
+def test_a_decisions_number_names_the_one_file_beside_it_with_that_number(number):
+    paths = ["adr/0003-queue.md", "adr/0004-queue.md", "notes/3-things.md"]
+    assert replacements.resolve(paths, number, "adr/0004-queue.md") == "adr/0003-queue.md"
+    twice = [*paths, "adr/0003-other.md"]
+    assert replacements.resolve(twice, number, "adr/0004-queue.md") is None

@@ -96,7 +96,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-from typing import Any, Iterable
+from typing import Any, Iterable, NamedTuple
 
 #: How much of a claim's own text is quoted when the line is too long to quote
 #: whole. Long enough to identify the claim, short enough to keep a pack readable.
@@ -153,14 +153,16 @@ _SHORT_STATEMENT = re.compile(
 #: Short fragments, pure links and pure code references are structure, not facts.
 _MAX_LINKS = 2
 
-#: The two spellings an author may use, and what each means. `supersedes` points
-#: backwards at the document this one replaces; `superseded_by` points forward at
-#: the replacement. Both are read, because an ADR that has already been replaced
-#: is exactly the one whose history should say so.
-_SUPERSEDES = "supersedes"
-_SUPERSEDED_BY = "superseded_by"
+#: What a document may say about another one, in frontmatter or on a line of its own.
+#: `supersedes` replaces the whole of it and `amends` only the lines this one restates;
+#: the other two say the same from the side of the document that was replaced. All four
+#: are read, because an ADR that has already been replaced is exactly the one whose
+#: history should say so. adr-tools writes "Supercedes".
+_LINK_NAMES = ("supersedes", "superseded_by", "amends", "amended_by")
+_SUPERSEDES, _SUPERSEDED_BY, _AMENDS, _AMENDED_BY = _LINK_NAMES
+_LINK_WORDS = r"super[sc]edes|super[sc]eded[\s_-]?by|amends|amended[\s_-]?by"
 
-#: A supersession declaration, and only a declaration. Anchored at the start of
+#: A declaration, and only a declaration. Anchored at the start of
 #: the line after an optional list marker, optionally bold, and with no inline
 #: code in the pattern at all. An earlier version tolerated a backtick around the
 #: directive so that `` `Supersedes:` `` would read as one; that is what let the
@@ -172,15 +174,32 @@ _SUPERSEDED_BY = "superseded_by"
 #: Indentation is allowed because a nested list item carries some.
 _DECLARATION = re.compile(
     r"^\s*(?:[-*+]\s+)?(?:\*\*|__)?"
-    r"(?P<name>supersedes|superseded[\s_-]?by)"
-    r"(?:\*\*|__)?\s*:\s*(?P<value>\S.*?)\s*$",
+    rf"(?P<name>{_LINK_WORDS})"
+    r"(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(?P<value>\S.*?)\s*$",
     re.IGNORECASE,
 )
 _LINK_TARGET = re.compile(r"^\[[^\]]*\]\(([^)]+)\)\s*$")
+#: A decision by its number: `ADR-0001`, `ADR 1`, `0001`.
+_NUMBER = re.compile(r"^(?:[a-z]{2,6}[-_ #]*)?0*(?P<number>\d{1,5})$", re.IGNORECASE)
+_ANY_LINK = re.compile(r"\[[^\]]*\]\(\s*<?([^)>\s]+)>?[^)]*\)")
+#: The same without a colon, as adr-tools writes it: "Amends [3. Pool](0003-pool.md)".
+#: Only with a link to a file: "Amends the contract" is a sentence.
+_LINKED_DECLARATION = re.compile(
+    r"^\s*(?:[-*+]\s+)?(?:\*\*|__)?"
+    rf"(?P<name>{_LINK_WORDS})"
+    r"(?:\*\*|__)?\s+(?P<value>\[[^\]]*\]\([^)]+\).*)$",
+    re.IGNORECASE,
+)
+#: And inside a status: "Accepted, supersedes ADR-0003".
+_STATUS_LINK = re.compile(
+    rf"\b(?P<name>{_LINK_WORDS})\s+"
+    r"(?P<value>\[[^\]]*\]\([^)]+\)|[\w./-]+\.md\b|(?:ADR|RFC)[-_ #]*\d{1,5}\b)",
+    re.IGNORECASE,
+)
 #: A line that opens a new sentence. Used to end a `Key: Value` statement.
 _NEW_SENTENCE = re.compile(r"^[A-Z]")
 #: A reference that names a document rather than a claim key.
-_PATHISH = re.compile(r"[/\\]|\.md\b", re.IGNORECASE)
+_PATHISH = re.compile(r"[/\\]|\.(?:md|markdown|docx|pptx|pdf|txt)\b", re.IGNORECASE)
 
 #: Words a sentence cannot end on.
 #:
@@ -208,62 +227,105 @@ _STATUS_MARKS = frozenset("✓✔☑☐✗✘✕×⨯-–—_.*·•")
 _NO_REFERENCE = frozenset({"none", "n/a", "na", "-", "--", "null", "nil", "tbd", "unknown"})
 
 
-def supersession_references(metadata: dict, body: str) -> tuple[list[str], list[str]]:
-    """The documents this one replaces, and the documents that replace it.
+class Links(NamedTuple):
+    """The other documents one names, by what it says about them, as written."""
 
-    Returns `(supersedes, superseded_by)` as lists of reference strings, in the
-    order written. A reference is a path (`adr/0001-use-pg15.md`, or just
-    `0001-use-pg15.md`) or a claim key (`architecture.postgres`); which one it is
-    does not matter here, only whether the reference resolves.
+    supersedes: list[str]
+    superseded_by: list[str]
+    amends: list[str]
+    amended_by: list[str]
 
-    Read from frontmatter under `supersedes` / `superseded_by`, and from a body
-    line of the same name. Frontmatter accepts a YAML list; the body takes one
-    reference per line, because a comma is a legal character in a path and
-    splitting on it would resolve to two documents that do not exist.
 
-    No model, no inference, no guess about numbering. `Supersedes: 0002` is a
-    reference exactly as written. Deciding that "0002" means
-    `adr-0002-something.md` is the kind of cleverness that retires the wrong claim,
-    and the archive reports that mistake as history forever.
+def document_links(metadata: dict, body: str) -> Links:
+    """The documents this one replaces or amends, and the ones that do so to it.
+
+    A reference is a path (`adr/0001-use-pg15.md`, or just `0001-use-pg15.md`), a
+    claim key (`architecture.postgres`) or a decision's number (`ADR-0001`); which one
+    it is does not matter here, only whether the reference resolves.
+
+    Read from frontmatter, and from a body line of the same name. Frontmatter accepts a
+    YAML list; the body takes one reference per line, or several Markdown links,
+    because a comma is a legal character in a path and splitting on it would resolve
+    to two documents that do not exist.
+
+    No model, no inference. A number is kept as it is written, and names a file only
+    when one file beside this document has that number (`replacements.resolve`).
     """
-    out: dict[str, list[str]] = {_SUPERSEDES: [], _SUPERSEDED_BY: []}
-    for name, raw in metadata.items():
-        target = _canonical_name(str(name))
-        if target is None:
-            continue
-        for value in raw if isinstance(raw, list) else [raw]:
-            cleaned = _clean(str(value))
-            if cleaned:
+    out: dict[str, list[str]] = {name: [] for name in _LINK_NAMES}
+
+    def add(name: str, value: str) -> None:
+        target = _canonical_name(name)
+        links = _ANY_LINK.findall(value)
+        for one in links if links else [value]:
+            cleaned = _clean(one)
+            if target and cleaned and "://" not in cleaned and cleaned not in out[target]:
                 out[target].append(cleaned)
 
-    for _number, raw in _iter_lines(_HTML_COMMENT.sub("", body)):
-        declaration = _DECLARATION.match(raw)
-        if not declaration:
+    for name, raw in metadata.items():
+        if _canonical_name(str(name)) is None:
             continue
-        target = _canonical_name(declaration.group("name"))
-        if target is None:
+        for value in raw if isinstance(raw, list) else [raw]:
+            add(str(name), str(value))
+
+    in_status = False
+    for _number, raw, kind in _scan(_HTML_COMMENT.sub("", body)):
+        if kind == "heading":
+            level, title = _HEADING.match(raw).groups()
+            in_status = len(level) <= 2 and title.strip("*_ ").lower().rstrip(":") == "status"
+        if kind != "prose" and kind != "heading":
             continue
-        cleaned = _clean(declaration.group("value"))
-        if cleaned and cleaned not in out[target]:
-            out[target].append(cleaned)
-    return out[_SUPERSEDES], out[_SUPERSEDED_BY]
+        declaration = _declaration(raw)
+        if declaration:
+            add(*declaration)
+        elif in_status or _STATUS_LINE.match(raw):
+            for link in _STATUS_LINK.finditer(raw):
+                add(link.group("name"), link.group("value"))
+    status = metadata.get("status")
+    if isinstance(status, str):
+        for link in _STATUS_LINK.finditer(status):
+            add(link.group("name"), link.group("value"))
+    return Links(**out)
+
+
+def supersession_references(metadata: dict, body: str) -> tuple[list[str], list[str]]:
+    """The documents this one replaces, and the documents that replace it."""
+    links = document_links(metadata, body)
+    return links.supersedes, links.superseded_by
 
 
 def is_declaration(raw: str) -> bool:
-    """Is this line a supersession declaration rather than a claim?
+    """Is this line about which document replaces which, rather than a claim?
 
     Used by `extract` to keep `Supersedes: adr-001.md` out of the claim set. It
     states a fact about the document, not about the world, and the same way the
     document's own `#` title is context: a caller recalling "what does the ADR
     decide" should not be handed the line saying which ADR it replaces.
     """
-    return bool(_DECLARATION.match(raw))
+    return _declaration(raw) is not None
+
+
+def _declaration(raw: str) -> tuple[str, str] | None:
+    """The name and the value of a line that declares what a document replaces."""
+    match = _DECLARATION.match(raw)
+    if match:
+        name, value = match.group("name"), match.group("value")
+        if _canonical_name(name) in (_SUPERSEDES, _SUPERSEDED_BY):
+            return name, value
+        # "Amends: the 2024 contract" is a fact, unless it names a file or a number.
+        named = _clean(value)
+        if not named or looks_like_path(value) or _NUMBER.match(named):
+            return name, value
+        return None
+    match = _LINKED_DECLARATION.match(raw)
+    if match and any("://" not in link for link in _ANY_LINK.findall(match.group("value"))):
+        return match.group("name"), match.group("value")
+    return None
 
 
 def looks_like_path(reference: str) -> bool:
     """Does this reference name a document rather than a claim key?
 
-    A key cannot contain a slash or end in `.md`, and an authored key never does.
+    A key cannot contain a slash or end in a file's `.md`, and an authored key never does.
     The test is on the shape rather than on whether the document exists, because
     a reference that does not resolve has to fail as a missing reference and not
     as an unknown key.
@@ -272,15 +334,16 @@ def looks_like_path(reference: str) -> bool:
 
 
 def _canonical_name(name: str) -> str | None:
-    """`supersedes` / `superseded_by`, or None when the name is neither.
+    """One of `_LINK_NAMES`, or None when the name is none of them.
 
     None rather than a default, because a default here is how `title:` ends up
     read as a supersession reference.
     """
-    folded = name.strip().casefold().replace("-", "_").replace(" ", "_")
-    if folded.startswith(_SUPERSEDED_BY):
-        return _SUPERSEDED_BY
-    return _SUPERSEDES if folded.startswith(_SUPERSEDES) else None
+    folded = re.sub(r"[\s-]+", "_", name.strip().casefold()).replace("superce", "superse")
+    for link in (_SUPERSEDED_BY, _AMENDED_BY, _SUPERSEDES, _AMENDS):
+        if folded.startswith(link):
+            return link
+    return None
 
 
 def _clean(value: str) -> str:
@@ -653,6 +716,10 @@ def _statement(lines: list[tuple[int, str]]) -> tuple[str, str, str] | None:
     not shaped like one.
     """
     first = lines[0][1]
+    if is_declaration(first):
+        # A statement about this document, not about the world. Keeping it would let
+        # `recall` answer "which ADR replaces this one" and call the answer a decision.
+        return None
     item = _ITEM.match(first)
     field = None
     if item:
@@ -660,11 +727,6 @@ def _statement(lines: list[tuple[int, str]]) -> tuple[str, str, str] | None:
     else:
         field = _FIELD.match(first.strip())
         if not field:
-            return None
-        if is_declaration(first):
-            # A statement about this document, not about the world. Keeping it
-            # would let `recall` answer "which ADR replaces this one" and call
-            # the answer a decision.
             return None
         offset = first.find(f"{field.group('key').strip()}: {field.group('value').strip()}")
 
@@ -782,7 +844,7 @@ def _paragraph_line(raw: str) -> bool:
         return False
     if _ITEM.match(raw):
         return False
-    return True
+    return not is_declaration(raw)
 
 
 #: How a document's ordinary paragraphs are read.
@@ -1369,6 +1431,10 @@ DEFAULT_STATUS_KEY = "default_status"
 #: `default_status`: "superseded" for a decision record whose Status section says
 #: "Superseded by ADR 4". Only when its frontmatter says nothing.
 STATED_STATUS_KEY = "stated_status"
+#: What other documents of the folder replaced in this one, worked out by the sync and
+#: stored with the version (`replacements.plan`):
+#: `{"document": [{"by", "since"?}], "lines": {line: {"by", "since"?}}}`.
+REPLACED_KEY = "replaced_by_documents"
 #: `Status: Deprecated`, `**Status:** Deprecated`, `- Status: Deprecated`.
 _STATUS_LINE = re.compile(
     r"^\s*(?:[-*+]\s+)?(?:\*\*|__)?status(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(?P<value>\S.*)$",
@@ -1618,6 +1684,10 @@ def document_state(metadata: dict) -> tuple[str, list[str]]:
     if metadata.get(STATED_STATUS_KEY) in _STATE_RANK:
         candidates.append(metadata[STATED_STATUS_KEY])
 
+    if _replaced_since(_replaced(metadata).get("document") or []) == "":
+        # The document that replaced it outranks its own `status: approved`.
+        candidates.append("superseded")
+
     if not candidates:
         given = str(metadata.get(DEFAULT_STATUS_KEY) or "").strip().lower()
         if given in _STATE_RANK:
@@ -1625,6 +1695,62 @@ def document_state(metadata: dict) -> tuple[str, list[str]]:
             return given, warnings
         return default_state(), warnings
     return _most_restrictive(*candidates), warnings
+
+
+def _replaced(metadata: dict) -> dict:
+    mark = (metadata or {}).get(REPLACED_KEY)
+    return mark if isinstance(mark, dict) else {}
+
+
+def _replaced_since(notes: list[dict]) -> str | None:
+    """When the first of these replacements took effect; "" for always, None for never."""
+    return min((str(note.get("since") or "") for note in notes), default=None)
+
+
+def with_replaced(metadata: dict, mark: dict | None) -> dict:
+    """`metadata` with what the folder's other documents replaced in this one, or without."""
+    metadata = {k: v for k, v in (metadata or {}).items() if k != REPLACED_KEY}
+    return {**metadata, REPLACED_KEY: mark} if mark else metadata
+
+
+def apply_replaced(claims: list, metadata: dict) -> list:
+    """The claims, with the ones another document replaced no longer in force.
+
+    A replacement with no date makes its line `superseded`. One that takes effect on a
+    date ends the line's own window there, so the old line answers for the time before
+    it and the new one from then on, whenever the question is asked.
+    """
+    mark = _replaced(metadata)
+    if not mark:
+        return claims
+    whole = mark.get("document") or []
+    by_line = mark.get("lines") or {}
+    result = []
+    for claim in claims:
+        text = claim.get("claim") if isinstance(claim, dict) else None
+        note = by_line.get(text) if isinstance(text, str) else None
+        since = _replaced_since(whole + ([note] if note else []))
+        own = (claim.get("info_state") or "approved") if isinstance(claim, dict) else None
+        if since is None or own not in _STATE_RANK:
+            result.append(claim)
+        elif since == "":
+            result.append({**claim, "info_state": _most_restrictive("superseded", own)})
+        elif claim.get("valid_from") and _moment(claim["valid_from"]) >= _moment(since):
+            # It would have begun after it was replaced.
+            result.append({**claim, "info_state": _most_restrictive("superseded", own)})
+        else:
+            until = claim.get("valid_until")
+            if until is None or _moment(since) < _moment(until):
+                claim = {**claim, "valid_until": since}
+            result.append(claim)
+    return result
+
+
+def _moment(value: Any):
+    from datetime import datetime, timezone
+
+    moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
 def heading_state(heading: str) -> str | None:

@@ -556,10 +556,10 @@ def render_review(review: Review) -> str:
     if review.pairs or review.conflicts:
         out += [
             "",
-            "To settle one: give the wrong document `status: rejected` (or remove the line)",
-            "and sync, or record the replacement with `verilore remember ... --supersedes",
-            "<claim-id>`. A pair that agrees can be left, or listed by its id in",
-            "`review(settled=[...])` so it is not shown again.",
+            "To settle one: `verilore reject --claim <id>` withholds the wrong line. If one",
+            "document replaced the other, write `supersedes: <the old file>` in the newer one,",
+            "or `amends:` if only some lines changed, and sync. A pair that agrees can be left,",
+            "or listed by its id in `review(settled=[...])` so it is not shown again.",
         ]
     if review.settled:
         out += ["", f"{review.settled} item(s) already settled are not listed."]

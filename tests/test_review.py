@@ -165,7 +165,7 @@ def test_the_review_lists_conflicts_drafts_and_pairs_and_resolves_nothing():
     assert text.startswith('Review for "kaveri", scope brand: 4 to look at.')
     for heading in ("Conflicts on one key (1)", "Lines that may disagree (2)", "Drafts waiting"):
         assert heading in text
-    assert "--supersedes" in text
+    assert "verilore reject --claim" in text and "`supersedes: <the old file>`" in text
     assert json.loads(json.dumps(review.as_dict()))["drafts"][0]["claim"] == (
         "Our voice is bold and loud."
     )

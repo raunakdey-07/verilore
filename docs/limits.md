@@ -50,19 +50,21 @@ lists the few that decide whether it fits; this is the full list.
   `VERILORE_LEXICAL=1`, or when the model is not installed (the ingest then warns
   `embedding_unavailable`), its text is stored without a vector until
   `verilore reindex` adds one (#173).
-- **A supersession retires one claim.** `--supersedes` names it, or `--topic-key`
-  retires whatever is live under that key, and either works across files. Where two
-  documents disagree under one key and neither is retired, recall reports the
-  disagreement rather than picking one.
+- **It does not guess which of two documents is newer.** A document replaces another
+  when it says so ([`supersedes:` and `amends:`](authoring.md#letting-the-document-say-it-itself)).
+  Where two disagree and neither says anything, recall reports the disagreement
+  rather than picking one. An amendment written in quite different words than the line
+  it changes is served beside it; the sync says how many lines it replaced.
 - **A `claims:` block is YAML, and YAML is strict.** A backtick, a colon-space or
   a leading `@` in an evidence quote discards the whole block. Quote the value.
   The ingest now says `frontmatter_unparseable` instead of `no_claims_declared`.
-- **An agent can write memory, as a draft.** `memory_remember` is one of 19 MCP
-  tools and the first that writes. What it saves is a draft: stored with its
+- **An agent can write memory, as a draft.** Of the MCP tools offered by default,
+  only `memory_remember` writes. What it saves is a draft: stored with its
   evidence and withheld from `brief`, `current` and `pack` until a person
   approves it (`verilore approve`, or the file's `status:`). Approving is not an
-  MCP tool: a model can suggest a line, never approve one. Without `file=` the evidence for the claim is the statement
-  itself, so it proves what the agent was told and not that it is true
+  MCP tool: a model can suggest a line, never approve one. Without `file=` the
+  evidence for the claim is the statement itself, so it proves what the agent was
+  told and not that it is true
   ([why, and the review it needs](authoring.md#memory_remember)).
 - **The install is 216 MB, not gigabytes**, unless you ask. Every latency and size
   figure recorded up to v0.9.1 measured a `sentence-transformers` import, because

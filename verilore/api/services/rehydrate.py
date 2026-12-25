@@ -122,6 +122,10 @@ async def rehydrate_corpus(
         metadata = markdown_claims.with_unmarked_state(
             metadata, (row["metadata"] or {}).get(markdown_claims.DEFAULT_STATUS_KEY)
         )
+        # Nor is what another document of the folder replaced in it.
+        metadata = markdown_claims.with_replaced(
+            metadata, (row["metadata"] or {}).get(markdown_claims.REPLACED_KEY)
+        )
         if not body.strip():
             deleted_archive_paths += 1
             removed_documents += 1
