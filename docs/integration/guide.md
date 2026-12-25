@@ -560,6 +560,13 @@ and a price, percentage or duration past a limit a rule sets: under "Do not
 promise delivery in under 48 hours", a draft that says "delivered in 24 hours"
 is a finding of kind `bound` that says the rule allows 48 hours or more.
 
+It also knows what a line used to say. When "Orders are stored in MySQL 8" was replaced
+by "Orders are stored in PostgreSQL 17", a draft that still says MySQL is a finding of
+kind `replaced`, with the approved line in `expected`. The draft has to say the same
+thing about the same subject: "we moved from MySQL 8", and MySQL for something else, are
+left alone. A line that a file merely stopped stating has nothing in its place, so it is
+not reported.
+
 A banned term is found however its words are joined: `"world-class"` also bans
 "world class". `Do not mention Initech` bans the name, and "Never mention
 discounts", which names a topic, is listed for a reviewer.
