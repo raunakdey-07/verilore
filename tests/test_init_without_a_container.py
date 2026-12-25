@@ -7,7 +7,12 @@ that, and these run it for real: a home of its own, nothing exported, no engine 
 
 from __future__ import annotations
 
+import os
+import platform
+import re
+import shutil
 import socket
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -64,7 +69,8 @@ class Laptop:
 def laptop(tmp_path):
     machine = Laptop(tmp_path)
     yield machine
-    machine("database", "stop")
+    if (machine.data / "postgres").exists():
+        machine("database", "stop")
 
 
 def test_the_first_commands_need_nothing_else(laptop):
@@ -123,6 +129,66 @@ def test_a_database_someone_named_is_the_one_used(laptop):
 def test_a_container_can_still_be_asked_for(laptop):
     said = laptop("init", ok=False, VERILORE_LOCAL_DATABASE="container")
     assert "No container engine" in said and not (laptop.data / "postgres").exists()
+
+
+def _made_to_crash(library: Path) -> None:
+    """Fill a library's code with `ud2`, which every x86 processor refuses, or with zeros,
+    which every ARM one does: what AVX-512 is to a processor that has none."""
+    held = bytearray(library.read_bytes())
+    table, size, count, names = struct.unpack_from("<Q", held, 40) + struct.unpack_from(
+        "<3H", held, 58
+    )
+    sections = [struct.unpack_from("<2I4Q", held, table + size * n) for n in range(count)]
+    for name, _, _, _, start, length in sections:
+        if held[sections[names][4] + name :].startswith(b".text\0"):
+            crash = b"\x0f\x0b" if platform.machine() == "x86_64" else b"\0\0"
+            held[start : start + length] = crash * (length // 2) + b"\0" * (length % 2)
+    library.write_bytes(held)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="edits a Linux library")
+def test_a_processor_that_cannot_run_it_gets_a_container_instead(laptop, tmp_path):
+    """The pgvector of one published version is compiled with AVX-512. Without it the
+    server was killed inside `init`, which said "Migration failed"."""
+    package = bundled_postgres._programs().parents[1]
+    copy = tmp_path / "site" / package.name
+    shutil.copytree(package / "pginstall", copy / "pginstall", symlinks=True)
+    (copy / "__init__.py").touch()
+    libraries = package.with_name(f"{package.name}.libs")
+    if libraries.exists():
+        shutil.copytree(libraries, copy.with_name(libraries.name))
+    _made_to_crash(copy / "pginstall" / "lib" / "postgresql" / "vector.so")
+    laptop.env["PYTHONPATH"] = f"{copy.parent}{os.pathsep}{ROOT}"
+
+    said = laptop("init", ok=False)
+    assert "does not run on this computer (signal 4: Illegal instruction)" in said
+    assert "No container engine" in said and "Migration failed" not in said
+    # Nothing is left that a later `init` would take for a database.
+    assert not (laptop.data / "postgres").exists()
+
+
+@pytest.mark.skipif(
+    platform.machine() != "x86_64" or sys.platform != "linux" or not shutil.which("objdump"),
+    reason="reads x86 code with objdump",
+)
+def test_the_pgvector_in_the_wheel_needs_no_avx_512():
+    """Most laptops have none. A new version is compiled by whatever machine built it, so
+    this is what an update of the package has to pass."""
+    library = bundled_postgres._programs().parent / "lib" / "postgresql" / "vector.so"
+    code = subprocess.run(["objdump", "-d", str(library)], capture_output=True, text=True)
+    assert code.returncode == 0
+    needing, function = set(), ""
+    for line in code.stdout.splitlines():
+        named = re.match(r"[0-9a-f]+ <(.+)>:", line)
+        if named:
+            function = named.group(1)
+            continue
+        parts = line.split("\t")
+        # 62 begins an AVX-512 instruction, all of whose names begin with a "v".
+        if len(parts) > 2 and parts[1].startswith("62 ") and parts[2].startswith("v"):
+            needing.add(function)
+    # These two are called only after asking the processor.
+    assert {name for name in needing if "Avx512" not in name} == set()
 
 
 def test_the_wheel_holds_the_version_the_data_is_written_by():

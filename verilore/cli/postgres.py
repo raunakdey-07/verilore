@@ -616,6 +616,9 @@ def create_bundled() -> str | None:
         return None
     try:
         return bundled_postgres.create()
+    except bundled_postgres.Unsupported:
+        # Nothing of it is left, and a container works on this machine.
+        return None
     except bundled_postgres.Failed as exc:
         raise _record_error(
             ProvisioningError(str(exc), engine="bundled", hint=_bundled_hint())

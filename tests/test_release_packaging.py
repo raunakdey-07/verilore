@@ -324,6 +324,9 @@ def test_a_plain_install_serves_mcp():
     assert extra == [str(base["mcp"])], extra
     requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8").split()
     assert str(base["mcp"]) in requirements, "requirements.txt disagrees on mcp"
+    # CI installs from that file, so what is missing there is not tested there.
+    listed = (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
+    assert base["pixeltable-pgserver"] in [Requirement(x) for x in listed if x.startswith("pix")]
 
     # Proved on every platform, not only declared: each install job runs it.
     script = (ROOT / "scripts" / "ci" / "install_and_run.sh").read_text(encoding="utf-8")

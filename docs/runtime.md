@@ -65,8 +65,9 @@ Measured on this machine, one-shot, `VERILORE_RUNTIME=0`:
 The last row is the stack each column names and nothing else: `onnxruntime`,
 `tokenizers` and `huggingface-hub` against `sentence-transformers`, `torch`,
 `transformers` and the numeric stack. The whole default install is larger, because
-FastAPI, SQLAlchemy, asyncpg and `mcp`'s tree come too — 216 MB across 79
-distributions for `pip install -e '.[cli,mcp]'`, measured.
+FastAPI, SQLAlchemy, asyncpg and `mcp`'s tree come too, and so does the PostgreSQL that
+`verilore init` starts: 321 MB across 68 distributions for `pip install .` on Linux with
+Python 3.13, of which the PostgreSQL package is 73 MB, measured.
 
 `verilore --help` is 0.25 s either way; it never loads a model.
 
@@ -233,7 +234,7 @@ against 0.46 s on a GitHub runner. The import-table half is the one that gates.
 
 ### What it is good for
 
-- A machine that will not take a model at all. The default install is 216 MB and a
+- A machine that will not take a model at all. The default install is about 320 MB and a
   cold recall is about 1.4 s, so this is a narrower case than it was at v0.9.1,
   when a 1.35 GB install and a 6 s first recall were the price of ranking.
 - A container with no GPU and no outbound network.
@@ -349,7 +350,7 @@ What each stack costs, measured on this machine:
 | | installed size |
 |---|---:|
 | the Verilore wheel | **227 KB** (was 425 KB until `v0.9.1`, which stopped shipping `scripts/`) |
-| `pip install -e '.[cli,mcp]'`, ONNX backend, 79 distributions | **216 MB** |
+| `pip install .`, ONNX backend and local PostgreSQL, 68 distributions | **321 MB** |
 | `sentence-transformers` + `torch` + `transformers` + numpy/scipy/scikit-learn | **1,347 MB** |
 | cached `all-MiniLM-L6-v2` weights | 88 MB |
 

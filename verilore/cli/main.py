@@ -652,6 +652,11 @@ def init(
         if effective_flag:
             effective_url = effective_flag
             typer.echo(f"Created a local PostgreSQL in {bundled_postgres.data_dir()}.")
+        elif bundled_postgres.found:
+            typer.echo(
+                f"Verilore's own PostgreSQL cannot be used: {bundled_postgres.found}. "
+                "Using a container instead."
+            )
     os.environ["DATABASE_URL"] = effective_url
     # Imported here and not above: the module reads the address once, as it loads.
     from sqlalchemy import text

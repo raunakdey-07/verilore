@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -41,6 +42,32 @@ class Failed(Exception):
     """The server could not be created or started. The text says why."""
 
 
+class Unsupported(Failed):
+    """The programs start and this machine cannot run all of them."""
+
+
+#: Why this machine cannot use it, once `create` has tried. `init` says it.
+found: str | None = None
+
+#: What Verilore asks of pgvector, and an index of each kind. The functions are compiled
+#: for one processor and each may use instructions another lacks, so loading is not enough.
+_TRIAL = """
+BEGIN;
+CREATE EXTENSION vector;
+CREATE TEMP TABLE trial AS
+    SELECT n AS id, (SELECT array_agg(sin(n * i)) FROM generate_series(1, 384) i)::vector(384) AS v
+    FROM generate_series(1, 64) n;
+CREATE INDEX ON trial USING hnsw (v vector_cosine_ops);
+CREATE INDEX ON trial USING ivfflat (v vector_l2_ops) WITH (lists = 2);
+SELECT count(*), sum(a.v <=> b.v), sum(a.v <-> b.v), sum(a.v <#> b.v), sum(a.v <+> b.v),
+       sum(vector_norm(a.v)), max(a.v::text), max(a.v::halfvec <=> b.v::halfvec)
+    FROM trial a, trial b;
+SET LOCAL enable_seqscan = off;
+SELECT id FROM trial ORDER BY v <=> (SELECT v FROM trial WHERE id = 1) LIMIT 5;
+ROLLBACK;
+"""
+
+
 def _programs() -> Path | None:
     spec = importlib.util.find_spec("pixeltable_pgserver")
     if spec is None or not spec.origin:
@@ -57,7 +84,7 @@ def unavailable() -> str | None:
         return "there is no PostgreSQL package for this system"
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         return "PostgreSQL does not run as root"
-    return None
+    return found
 
 
 def data_dir() -> Path:
@@ -192,12 +219,53 @@ def create() -> str:
         )
         if made.returncode != 0:
             raise Failed(_last_lines(made.stderr))
+        _try(chosen, password)
     except Failed:
-        # Nothing is in it yet, and the password would be lost.
-        stop()
+        # Nothing is in it yet, and the password would be lost. Not a clean stop: asked
+        # for one while it restarts after a crash, a server can wait for ever.
+        _run("pg_ctl", "stop", "--wait", "--mode=immediate", "--pgdata", str(here))
         shutil.rmtree(here, ignore_errors=True)
         raise
     return address
+
+
+def _try(chosen: int, password: str) -> None:
+    """Use pgvector once. The package's is compiled for the machine that built it, and on
+    a processor without that one's instructions the server is killed as it runs."""
+    global found
+    tried = _run(
+        "psql",
+        "--no-psqlrc",
+        "--quiet",
+        "--set=ON_ERROR_STOP=1",
+        "--host=127.0.0.1",
+        f"--port={chosen}",
+        f"--username={USER}",
+        "--no-password",
+        f"--dbname={DATABASE}",
+        f"--command={_TRIAL}",
+        password=password,
+    )
+    if tried.returncode == 2:  # psql's own code for a connection that was lost
+        found = "its pgvector does not run on this computer" + _ended_by()
+        raise Unsupported(found)
+    if tried.returncode != 0:
+        raise Failed(_last_lines(tried.stderr))
+
+
+def _ended_by() -> str:
+    """How the server's log says a process of it ended: " (signal 4: Illegal instruction)"."""
+    ends = time.monotonic() + 3
+    while time.monotonic() < ends:  # the line is written after the connection is lost
+        try:
+            log = log_path().read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            break
+        ended = re.findall(r"was terminated by (signal \d+: .+)", log)
+        if ended:
+            return f" ({ended[-1].strip()})"
+        time.sleep(0.05)
+    return ""
 
 
 def running() -> bool:

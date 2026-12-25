@@ -66,6 +66,10 @@ an Intel Mac it may compile from source; uv's installer avoids that.
   Podman or Docker, whichever you have: the container `verilore-postgres` on
   127.0.0.1:5432, with its data in the `verilore-pgdata` volume. One that an earlier
   Verilore created goes on being used.
+- **An older or small processor.** The PostgreSQL that comes with Verilore needs AVX2 on
+  Intel and AMD, which most PCs since about 2015 have, and SVE on ARM Linux, which a
+  Raspberry Pi does not have. `init` tries it, and where it does not run it says so and
+  uses Podman or Docker.
 - **Root.** PostgreSQL does not run as root. Run Verilore as an ordinary user, or
   point it at a PostgreSQL with pgvector: `verilore init --database-url postgresql://...`.
 - **WSL.** Run every command inside your Linux distribution (Ubuntu by default),
@@ -140,7 +144,7 @@ Moved out of README.md on 2026-10-14 when it was cut from 883 lines to about
 200. Every `$ ` line above is extracted and run against a built wheel by
 scripts/cleanroom_quickstart.py, in the "Clean install from the built wheel" CI job.
 
-`requirements.txt` installs the onnxruntime backend and takes about 216 MB. Adding
+`requirements.txt` installs the onnxruntime backend and takes about 320 MB. Adding
 the `[torch]` extra makes it roughly 1.35 GB instead, to load the same weights
 through sentence-transformers; see [the runtime](../docs/runtime.md#the-onnx-backend)
 for why the default is the smaller one. To download no model weights at all, set

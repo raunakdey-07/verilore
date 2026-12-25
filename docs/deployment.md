@@ -456,7 +456,8 @@ several tenants share needs [its own PostgreSQL](#running-against-your-own-postg
 To back it up, run `verilore database stop` and copy the `~/.verilore` folder. To move
 it, copy the folder to the new machine. PostgreSQL reads only what its own major version
 wrote; the package is held to 16, and Verilore says so instead of starting if they ever
-differ.
+differ. The new machine's processor has to be one it runs on
+([which ones](quickstart.md#your-system)).
 
 It has no `pgcrypto` and no `pg_trgm`. The schema defines the one function it uses of
 each instead, and a server that has the extensions gets them.
