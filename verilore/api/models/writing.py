@@ -93,6 +93,9 @@ class CheckResult(Contract):
     #: Numbers about something approved lines cover that no check could settle,
     #: each with the nearest approved line. A person should read them.
     not_compared: list[dict[str, Any]] = Field(default_factory=list)
+    #: Numbers in the draft that one approved line states and another contradicts, with
+    #: the lines on each side.
+    disputed: list[dict[str, Any]] = Field(default_factory=list)
     #: Exactly what to change, for a model fixing its own draft. Empty when `ok`.
     feedback: str = ""
 

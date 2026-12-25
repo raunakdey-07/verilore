@@ -585,6 +585,12 @@ line nearest to it, `--json` has the same list, and the report prints it. It is 
 a finding, so `ok` stays true: show the list to the person who approves the draft.
 A number about something no approved line covers is not listed.
 
+**A number the sources disagree on is listed too.** Two approved documents say 48 and
+60 hours, and nobody has said which holds. A draft that says 48 took a side, so
+`result.disputed` has the number with the lines on both sides, and the report prints
+them under "Sources disagree". `ok` stays true here as well. A draft that says 72
+contradicts both, and is a finding.
+
 Prices, percentages, dates, weights, volumes, file sizes, durations from
 milliseconds to years, and counts of the same thing ("60 adults") are compared.
 Versions and rates ("PostgreSQL 16", "100 per minute") are only listed.
