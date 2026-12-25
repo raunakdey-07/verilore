@@ -48,6 +48,7 @@ COMMANDS = {
         "credential",
         "secret",
         "posture",
+        "hook",
         "feedback",
         "feedback-summary",
         "eval",
@@ -1322,6 +1323,59 @@ def check(
         typer.echo(render_check(result))
     if not result.ok:
         raise typer.Exit(code=1)
+
+
+@app.command()
+def hook(
+    corpus: Annotated[str, typer.Option("--corpus", help="Corpus name.")] = DEFAULT_CORPUS,
+    path_prefix: Annotated[
+        list[str] | None,
+        typer.Option("--path-prefix", help="Only documents under this folder. Repeatable."),
+    ] = None,
+    sync: Annotated[
+        str | None,
+        typer.Option(
+            "--sync",
+            metavar="DIR",
+            help="Sync this folder into the corpus first, each time a session starts.",
+        ),
+    ] = None,
+    settings: Annotated[
+        bool,
+        typer.Option("--settings", help="Print the settings to give the agent, and do nothing."),
+    ] = False,
+) -> None:
+    """Give a coding agent what is in force, as it works, without it asking.
+
+    Claude Code and Codex run this at three moments and add what it prints to the model's
+    context: when a session starts, before each prompt, and after a file is written. A
+    line given earlier in the session that no longer holds is named, with what replaced
+    it. `--settings` prints what to paste into the agent's own file.
+    """
+    import sys
+
+    from verilore.cli import hook as made
+
+    if settings:
+        typer.echo(made.settings(corpus, path_prefix or [], sync))
+        return
+    event: dict = {}
+    try:
+        event = json.loads(sys.stdin.read() or "{}")
+        text = made.answer(
+            _client(None, runtime=True), event, corpus=corpus, path_prefix=path_prefix, sync=sync
+        )
+    except Exception as exc:  # noqa: BLE001 - an agent's work goes on without memory
+        from verilore.cli.errors import explain
+
+        advice = explain(exc)
+        typer.echo(f"verilore hook: {advice.what} {advice.why}", err=True)
+        if isinstance(event, dict) and event.get("hook_event_name") == "SessionStart":
+            said = f"Verilore: {advice.what} The agent works without it. Run: verilore doctor"
+            typer.echo(json.dumps({"systemMessage": said}, ensure_ascii=False))
+        return
+    if text:
+        typer.echo(made.output(event, text))
 
 
 @app.command()

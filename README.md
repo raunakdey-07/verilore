@@ -180,7 +180,9 @@ it warm after that, and `verilore runtime status` says whether one is up.
 `VERILORE_LEXICAL=1` runs with no model at all.
 Something wrong? Run `verilore doctor`.
 
-Your coding agent gets the same commands over MCP: point it at `verilore-mcp`
+In Claude Code or Codex, [`verilore hook`](docs/mcp.md#without-it-asking) gives the agent
+what is in force as it works, and names any line it was given earlier that has since
+changed. Your coding agent gets the same commands over MCP: point it at `verilore-mcp`
 (the JSON for OpenCode, Zed and Claude Code is in [connecting an agent](docs/mcp.md)).
 `VERILORE_INGEST_ROOTS` limits the folders it may read.
 
