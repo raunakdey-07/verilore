@@ -19,13 +19,13 @@ from pathlib import Path
 
 import pytest
 
-from verilore.cli import bundled_postgres
+from verilore.cli import bundled_postgres, postgres
 
 ROOT = Path(__file__).resolve().parents[1]
 
 pytestmark = pytest.mark.skipif(
-    bundled_postgres.unavailable() is not None,
-    reason=f"cannot run PostgreSQL here: {bundled_postgres.unavailable()}",
+    bundled_postgres.impossible() is not None,
+    reason=f"cannot run PostgreSQL here: {bundled_postgres.impossible()}",
 )
 
 
@@ -158,13 +158,35 @@ def test_a_processor_that_cannot_run_it_gets_a_container_instead(laptop, tmp_pat
     if libraries.exists():
         shutil.copytree(libraries, copy.with_name(libraries.name))
     _made_to_crash(copy / "pginstall" / "lib" / "postgresql" / "vector.so")
+    works = laptop.env["PYTHONPATH"]
     laptop.env["PYTHONPATH"] = f"{copy.parent}{os.pathsep}{ROOT}"
+    why = "does not run on this computer (signal 4: Illegal instruction)"
 
     said = laptop("init", ok=False)
-    assert "does not run on this computer (signal 4: Illegal instruction)" in said
-    assert "No container engine" in said and "Migration failed" not in said
+    assert why in said and "No container engine" in said
+    assert "Migration failed" not in said and "Using a container" not in said
     # Nothing is left that a later `init` would take for a database.
     assert not (laptop.data / "postgres").exists()
+
+    # Every later command knows too, and does not send anyone back to `init`.
+    assert why in laptop("doctor", ok=False)
+    refused = laptop("recall", "anything", ok=False)
+    assert postgres.runtime_install_command() in refused
+
+    # With an engine, `init` goes on to it.
+    engine = tmp_path / "bin" / "podman"
+    engine.parent.mkdir()
+    engine.write_text(f"#!/bin/sh\necho \"$1\" >> '{tmp_path}/asked'\n")
+    engine.chmod(0o755)
+    said = laptop("init", ok=False)
+    assert why in said and "Using a container instead." in said
+    assert "ps" in (tmp_path / "asked").read_text()
+    engine.unlink()
+
+    # A later version of the package may run here. `init` tries, and that is forgotten.
+    laptop.env["PYTHONPATH"] = works
+    assert "Created a local PostgreSQL" in laptop("init")
+    assert "11/11 passed" in laptop("doctor")
 
 
 @pytest.mark.skipif(

@@ -604,12 +604,13 @@ def create_bundled() -> str | None:
     """Create Verilore's own PostgreSQL, when this is a first setup. Its URL, or None.
 
     None when it cannot run here, and when there is already a database to use: something
-    answering at the default address, or a container of ours in any state.
+    answering at the default address, or a container of ours in any state. Raises
+    `bundled_postgres.Unsupported` when trying it is what showed that it cannot.
     """
     from verilore.cli import bundled_postgres
     from verilore.cli.config import DEFAULT_LOCAL_DATABASE_URL
 
-    if bundled_postgres.unavailable():
+    if bundled_postgres.impossible():
         return None
     host, port = db_host_port(DEFAULT_LOCAL_DATABASE_URL)
     if db_ready(host, port) or any(_is_ours(one) for one in list_containers()):
@@ -617,8 +618,7 @@ def create_bundled() -> str | None:
     try:
         return bundled_postgres.create()
     except bundled_postgres.Unsupported:
-        # Nothing of it is left, and a container works on this machine.
-        return None
+        raise
     except bundled_postgres.Failed as exc:
         raise _record_error(
             ProvisioningError(str(exc), engine="bundled", hint=_bundled_hint())

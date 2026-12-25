@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 
+from verilore.cli import bundled_postgres
 from verilore.cli import errors as cli_errors
 from verilore.cli import postgres as cli_postgres
 
@@ -128,8 +129,28 @@ def test_errors_wrong_password_still_password(monkeypatch):
     assert "password" in advice.do.lower()
 
 
+def test_with_no_engine_init_is_the_advice_only_where_it_can_make_a_database(monkeypatch):
+    """`verilore init` brings its own PostgreSQL, so an engine is no longer needed. The
+    install command is the advice where that PostgreSQL does not run."""
+    monkeypatch.setattr(cli_postgres, "_container_clis", lambda: [])
+    refused = ConnectionRefusedError("connection refused")
+    monkeypatch.setattr(bundled_postgres, "unavailable", lambda: None)
+    assert cli_errors.explain(refused).do == "verilore init"
+    monkeypatch.setattr(bundled_postgres, "unavailable", lambda: "it does not run here")
+    assert cli_postgres.runtime_install_command() in cli_errors.explain(refused).do
+
+
+def test_nobody_is_told_to_install_an_engine_for_a_server_elsewhere(monkeypatch):
+    monkeypatch.setattr(cli_postgres, "_container_clis", lambda: [])
+    monkeypatch.setattr(bundled_postgres, "unavailable", lambda: "it does not run here")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://app:x@db.example.com/verilore")
+    refused = ConnectionRefusedError("connection refused")
+    assert cli_errors.explain(refused).do == "verilore init"
+
+
 def test_errors_missing_runtime_when_no_cli(monkeypatch):
     monkeypatch.setattr(cli_postgres, "_container_clis", lambda: [])
+    monkeypatch.setattr(bundled_postgres, "unavailable", lambda: "it does not run here")
     exc = ConnectionRefusedError("connection refused")
     advice = cli_errors.explain(exc)
     assert "dnf" in advice.do or "apt" in advice.do or "pacman" in advice.do

@@ -158,9 +158,29 @@ def _init_can_start_a_database() -> bool:
         from verilore.cli import bundled_postgres
         from verilore.cli import postgres as _postgres
 
+        if not _postgres.is_local_host(_postgres.db_host_port()[0]):
+            # Someone else's server. No engine on this machine would bring it back, and
+            # `init` says what is wrong with the address.
+            return True
         return bundled_postgres.unavailable() is None or bool(_postgres._container_clis())
     except Exception:  # noqa: BLE001
         return True
+
+
+def _no_database() -> Advice:
+    """Nothing answers. `init` is the fix wherever it can make something that does."""
+    remediation = _START_DATABASE
+    if not _init_can_start_a_database():
+        from verilore.cli import postgres as _postgres
+
+        remediation = _postgres.missing_container_runtime_remediation()
+    return Advice(
+        "database_unavailable",
+        "The memory database is unavailable.",
+        f"Verilore could not connect to PostgreSQL at {database_hint()}.",
+        remediation,
+        503,
+    )
 
 
 def explain(exc: Exception) -> Advice:
@@ -269,34 +289,13 @@ def explain(exc: Exception) -> Advice:
             503,
         )
     if code in {"database_unavailable", "database_unreachable"}:
-        return Advice(
-            code,
-            "The memory database is unavailable.",
-            f"Verilore could not connect to PostgreSQL at {database_hint()}.",
-            _START_DATABASE,
-            503,
-        )
+        return _no_database()
     # Then the driver-level failures, which arrive with no code at all: a
     # refused connection is an `OSError` before it is anything else, and the
     # SDK re-raises it untouched because a driver's exception is not a service
     # error.
     if _is_database_connection_error(exc):
-        if not _init_can_start_a_database():
-            try:
-                from verilore.cli import postgres as _postgres
-
-                remediation = _postgres.missing_container_runtime_remediation()
-            except Exception:  # noqa: BLE001
-                remediation = _START_DATABASE
-        else:
-            remediation = _START_DATABASE
-        return Advice(
-            "database_unavailable",
-            "The memory database is unavailable.",
-            f"Verilore could not connect to PostgreSQL at {database_hint()}.",
-            remediation,
-            503,
-        )
+        return _no_database()
     if isinstance(exc, OSError) and getattr(exc, "filename", None) is None and ":" in str(exc):
         return _unreadable_advice(exc)
     if code == "transport_error":

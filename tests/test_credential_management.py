@@ -1021,6 +1021,8 @@ def test_no_request_serving_surface_reads_a_raw_file():
         ),
         ("verilore/cli/bundled_postgres.py", "start"): "the local database's own log",
         ("verilore/cli/bundled_postgres.py", "_ended_by"): "the local database's own log",
+        ("verilore/cli/bundled_postgres.py", "unavailable"): "the reason `create` wrote down",
+        ("verilore/cli/bundled_postgres.py", "_try"): "writes that reason",
         ("verilore/cli/bundled_postgres.py", "_same_major"): (
             "the PostgreSQL version its own data folder states"
         ),

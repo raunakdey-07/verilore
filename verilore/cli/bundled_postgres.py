@@ -46,9 +46,6 @@ class Unsupported(Failed):
     """The programs start and this machine cannot run all of them."""
 
 
-#: Why this machine cannot use it, once `create` has tried. `init` says it.
-found: str | None = None
-
 #: What Verilore asks of pgvector, and an index of each kind. The functions are compiled
 #: for one processor and each may use instructions another lacks, so loading is not enough.
 _TRIAL = """
@@ -76,15 +73,33 @@ def _programs() -> Path | None:
     return folder if (folder / "initdb").exists() and (folder / "pg_ctl").exists() else None
 
 
-def unavailable() -> str | None:
-    """Why this machine cannot use it, or None when it can."""
+def impossible() -> str | None:
+    """Why there is no use in trying it here, or None."""
     if os.getenv(CHOICE, "").strip().lower() == "container":
         return f"{CHOICE}=container"
     if _programs() is None:
         return "there is no PostgreSQL package for this system"
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         return "PostgreSQL does not run as root"
-    return found
+    return None
+
+
+def _note() -> Path:
+    """Where `create` leaves the reason, when trying it showed that it does not run here.
+
+    `init` tries again each time, since the package or the machine may have changed. The
+    commands that only advise, `doctor` and every error, read this: without it they sent
+    a person back to the `init` that had just failed.
+    """
+    return data_dir().parent / "postgres.unsupported"
+
+
+def unavailable() -> str | None:
+    """Why this machine cannot use it, or None when it can or has not been tried."""
+    try:
+        return impossible() or _note().read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
 
 
 def data_dir() -> Path:
@@ -226,13 +241,13 @@ def create() -> str:
         _run("pg_ctl", "stop", "--wait", "--mode=immediate", "--pgdata", str(here))
         shutil.rmtree(here, ignore_errors=True)
         raise
+    _note().unlink(missing_ok=True)
     return address
 
 
 def _try(chosen: int, password: str) -> None:
     """Use pgvector once. The package's is compiled for the machine that built it, and on
     a processor without that one's instructions the server is killed as it runs."""
-    global found
     tried = _run(
         "psql",
         "--no-psqlrc",
@@ -247,8 +262,9 @@ def _try(chosen: int, password: str) -> None:
         password=password,
     )
     if tried.returncode == 2:  # psql's own code for a connection that was lost
-        found = "its pgvector does not run on this computer" + _ended_by()
-        raise Unsupported(found)
+        why = "its pgvector does not run on this computer" + _ended_by()
+        _note().write_text(why + "\n", encoding="utf-8")
+        raise Unsupported(why)
     if tried.returncode != 0:
         raise Failed(_last_lines(tried.stderr))
 
