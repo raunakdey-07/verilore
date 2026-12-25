@@ -2418,6 +2418,17 @@ def ingest_repo(
             "approved` at the top to serve one.",
             err=True,
         )
+    unchecked = list(getattr(summary, "unchecked", []) or [])
+    if unchecked:
+        shown = ", ".join(unchecked[:5]) + (
+            f" and {len(unchecked) - 5} more" if len(unchecked) > 5 else ""
+        )
+        typer.echo(
+            f"  {len(unchecked)} file(s) say an agent wrote them, and name no person who has "
+            f"checked them since, so they are held as drafts: {shown}. Add yourself under "
+            "`verified` (`by: human:you`, `at:` now) to serve one.",
+            err=True,
+        )
     replaced = list(getattr(summary, "replaced", []) or [])
     for one in replaced[:5]:
         when = f" from {str(one['since'])[:10]}" if one.get("since") else ""

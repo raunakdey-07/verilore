@@ -329,6 +329,35 @@ date and syncing again brings it back. `remember` takes the same two bounds:
 `--valid-until 2026-11-06` in the CLI, `valid_until=` in the SDK, the HTTP
 route and the MCP tool.
 
+## Folders that other tools write
+
+Decision records from adr-tools and MADR, and Open Knowledge Format folders, are read as
+those tools mean them. There is nothing to convert.
+
+- **A status can be a sentence.** `status: superseded by ADR-0008`, or with a link as MADR writes it,
+  withholds the record, and `accepted, 2026-03-01` serves it.
+- **A document's own fields are its own.** Every record has a `Date:`, and two records
+  with different dates do not disagree. That holds for a line that starts with Date,
+  Status, Version, Author, Owner, Decider, Reviewer, Updated and the like, so two
+  documents that name different owners of one thing are not paired either.
+
+[Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format)
+is a way for people and agents to share notes as Markdown. A folder whose `index.md` has
+`okf_version` is read by that format's rules:
+
+| It says | Verilore |
+| --- | --- |
+| `status: stable`, or a `type` and no status | serves it |
+| `status: draft` or `deprecated` | withholds it; `superseded_by:` names what replaced it |
+| `generated:` by an agent, with no person under `verified:` since | holds it as a draft |
+| `stale_after:` has passed | serves it, and every sync says that it is due to be checked |
+| `index.md`, `log.md` | does not read them: they list the other files |
+
+The third row is stricter than the format, which leaves it to the reader. A note that an
+agent wrote for itself is what a person should see before another agent relies on it. To
+serve one, add `verified: { by: "human:you", at: "2026-06-25T09:00:00Z" }`, with a time
+after the one in `generated`. The same is true of those two fields in any folder.
+
 ## Word, PowerPoint and PDF files
 
 `ingest-repo` reads `.docx`, `.pptx` and `.pdf` files beside the Markdown, so a

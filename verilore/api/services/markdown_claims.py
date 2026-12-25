@@ -98,6 +98,8 @@ import os
 import re
 from typing import Any, Iterable, NamedTuple
 
+from verilore.api.services import okf
+
 #: How much of a claim's own text is quoted when the line is too long to quote
 #: whole. Long enough to identify the claim, short enough to keep a pack readable.
 QUOTE_LIMIT = 240
@@ -1363,7 +1365,16 @@ def _most_restrictive(*states: str) -> str:
 #: are silent, and of the body only a `Status` that withdraws the document counts
 #: (`stated_state`).
 _FRONTMATTER_STATE_VALUES = {
-    "approved": {"approved", "accepted", "final", "published", "live", "current", "active"},
+    "approved": {
+        "approved",
+        "accepted",
+        "final",
+        "published",
+        "live",
+        "current",
+        "active",
+        "stable",
+    },
     "draft": {
         "draft",
         "wip",
@@ -1562,7 +1573,7 @@ def declared_states(metadata: dict) -> list[str]:
         value = metadata.get(key)
         if value is None or (isinstance(value, str) and not value.strip()):
             continue
-        state = _state_for_value(str(value).strip().lower())
+        state = _state_for_status(str(value).strip().lower())
         if state is not None:
             declared.append(state)
     tags = metadata.get("tags")
@@ -1623,6 +1634,12 @@ def _state_for_value(low: str) -> str | None:
     return None
 
 
+def _state_for_status(low: str) -> str | None:
+    """The state a lowercased `status` declares, in one word or as a decision record does:
+    "superseded by [ADR-0008](0008-cache.md)"."""
+    return _state_for_value(low) or (_status_of(low) if " " in low else None)
+
+
 #: Document states whose text is kept out of the search index (#138). The same set
 #: current, pack and query withhold (`memory_public._WITHHELD_STATES`; a test pins
 #: the two equal).
@@ -1650,7 +1667,8 @@ def document_state(metadata: dict) -> tuple[str, list[str]]:
     Only `status`, `state`, `tags` and `draft: true` count; `title` and every
     other key are silent. An unknown `status`/`state` value warns `unknown_status:<value>` and
     counts as no status. Body text never sets state, but for a `Status` line or
-    section that withholds the document (see `stated_state`). A document with no status
+    section that withholds the document (see `stated_state`), and a document that says an
+    agent wrote it and no person checked it is a draft (`okf`). A document with no status
     is the `default_status` a folder sync gave it (see `unmarked_state`), else
     `default_state()`: approved, or a draft when `VERILORE_DEFAULT_STATE=draft`.
     """
@@ -1663,7 +1681,7 @@ def document_state(metadata: dict) -> tuple[str, list[str]]:
         if value is None or (isinstance(value, str) and not value.strip()):
             continue
         low = str(value).strip().lower()
-        state = _state_for_value(low)
+        state = _state_for_status(low)
         if state is not None:
             candidates.append(state)
         else:
@@ -1687,6 +1705,10 @@ def document_state(metadata: dict) -> tuple[str, list[str]]:
     if _replaced_since(_replaced(metadata).get("document") or []) == "":
         # The document that replaced it outranks its own `status: approved`.
         candidates.append("superseded")
+
+    if okf.unchecked_author(metadata):
+        # An agent wrote it and no person has checked it since.
+        candidates.append("draft")
 
     if not candidates:
         given = str(metadata.get(DEFAULT_STATUS_KEY) or "").strip().lower()

@@ -41,6 +41,7 @@ from functools import lru_cache
 from typing import Any, Iterable
 
 from verilore.memo import per_line
+from verilore.review import about_the_document, own_fields
 from verilore.words import (
     INDIC_STOPWORDS,
     LETTERS,
@@ -1411,6 +1412,7 @@ def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
     if not facts:
         return []
     weights = _weights(facts)
+    fields = own_fields(claims)
     units = _statements(draft)
     findings: list[Finding] = []
     for index, statement in enumerate(units):
@@ -1419,6 +1421,9 @@ def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
         written = [value for value in _values(statement) if value[2] not in deltas]
         if not written:
             continue
+        # Where every document has its own date, a draft's is not another document's.
+        own = about_the_document(statement)
+        own = own if own in fields else None
         alone = _subject(statement)
         before = units[index - 1] if index else ""
         with_before = _subject(f"{before} {statement}") if before else frozenset()
@@ -1447,7 +1452,7 @@ def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
             agreed = False
             for fact in facts:
                 mine = [v for v in fact.values if v[0] == kind]
-                if not mine:
+                if not mine or (own and about_the_document(fact.claim["claim"]) == own):
                     continue
                 score = max(_about(fact, words, weights.get(kind, {})) for words in windows)
                 if not score:
@@ -1939,6 +1944,7 @@ def _unsupported_findings(
         if parts is not None:
             lines.append(_Fact(claim, *parts))
     weights = _weights(lines)
+    fields = own_fields(claims)
     statements = _statements(draft)
     findings: list[Finding] = []
     seen: set[str] = set()
@@ -1953,6 +1959,9 @@ def _unsupported_findings(
             continue
         having = [part for part in statements if exact in part]
         statement = having[min(nth, len(having) - 1)] if having else draft
+        if about_the_document(statement) in fields:
+            # When a draft was written is for its writer to say.
+            continue
         about = []
         words = _subject(statement)
         delta = exact in _deltas(statement)

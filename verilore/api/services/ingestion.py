@@ -19,7 +19,7 @@ from verilore.api.services.db import session_scope, sync_session_scope
 from verilore.api.services.embedder import Embedder
 from verilore.api.services.ingest_paths import require_permitted
 from verilore.api.services.retrieval_mode import lexical_requested
-from verilore.api.services import markdown_claims, replacements, sync_record
+from verilore.api.services import markdown_claims, okf, replacements, sync_record
 from verilore.api.services.parser import (
     chunk_with_heading_paths,
     extract_sections_with_paths,
@@ -1252,6 +1252,13 @@ class IngestionService:
         declared = {
             rel: markdown_claims.with_stated_status(*parts) for rel, parts in parsed.items()
         }
+        # An Open Knowledge Format folder says for itself what is a document in it.
+        roots = okf.bundle_roots(declared)
+        for rel in okf.listings(rels, roots):
+            for held in (texts, parsed, declared):
+                held.pop(rel, None)
+        rels = [rel for rel in rels if rel in texts]
+        concepts = okf.concepts(declared, roots)
         withdrawn = sorted(
             rel for rel, m in declared.items() if markdown_claims.STATED_STATUS_KEY in m
         )
@@ -1259,12 +1266,20 @@ class IngestionService:
         unmarked_paths = sorted(
             rel
             for rel, metadata in declared.items()
-            if unmarked and markdown_claims.is_unmarked(metadata, parsed[rel][1])
+            if unmarked
+            and rel not in concepts
+            and markdown_claims.is_unmarked(metadata, parsed[rel][1])
         )
+
+        def state_without_status(rel: str) -> str | None:
+            return None if rel in concepts else unmarked
+
         # So does what one document replaces in another (see `replacements`).
         plan = replacements.plan(
             {
-                rel: markdown_claims.with_unmarked_state(metadata, unmarked, parsed[rel][1])
+                rel: markdown_claims.with_unmarked_state(
+                    metadata, state_without_status(rel), parsed[rel][1]
+                )
                 for rel, metadata in declared.items()
             },
             {rel: markdown_claims.document_links(*parts) for rel, parts in parsed.items()},
@@ -1287,7 +1302,7 @@ class IngestionService:
                     and (stored.get(rel) or {}).get(markdown_claims.DEFAULT_STATUS_KEY) == "draft"
                 )
             # A file that is as the last sync left it repeats that sync's report.
-            setting = sync_record.settings(unmarked)
+            by_state = {state: sync_record.settings(state) for state in {None, unmarked}}
             async with db.begin():
                 recorded = await sync_record.load(db, corpus_id)
             to_record: list[dict] = []
@@ -1299,6 +1314,7 @@ class IngestionService:
                         raise content
                     replaced = plan.marks.get(rel_path, {})
                     references = plan.references.get(rel_path)
+                    setting = by_state[state_without_status(rel_path)]
                     content_digest = sync_record.digest(
                         content, sync_record.beside(setting, replaced, references)
                     )
@@ -1316,7 +1332,7 @@ class IngestionService:
                             rel_path,
                             corpus_id,
                             embed_chunks=embed_chunks,
-                            unmarked=unmarked,
+                            unmarked=state_without_status(rel_path),
                             replaced=replaced,
                             references=references,
                         )
@@ -1448,6 +1464,14 @@ class IngestionService:
                     "`status: approved` now"
                 )
 
+        for rel, metadata in sorted(declared.items()):
+            until = okf.due(metadata)
+            if until is None:
+                continue
+            warnings.append({"code": "check_again", "path": rel, "line": None, "field": until})
+            if len(errors) < MAX_SYNC_ERRORS:
+                errors.append(f"{rel}: due to be checked again (stale_after {until}); still served")
+
         for one in plan.found:
             if one.problem:
                 warnings.append({"code": one.problem, "path": one.by, "line": None})
@@ -1483,6 +1507,8 @@ class IngestionService:
             "promoted": promoted,
             # Withheld because their own text says `Status: Superseded`, or rejected.
             "withdrawn": withdrawn,
+            # Held as drafts because an agent wrote them and no person has checked them.
+            "unchecked": sorted(rel for rel, m in declared.items() if okf.unchecked_author(m)),
             # What documents of the folder say they replace in others.
             "replaced": [one.as_dict() for one in plan.found if not one.problem],
             "document_results": documents,
