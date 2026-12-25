@@ -622,7 +622,7 @@ under "Needs a reviewer", so a clean result is not read as "every rule passed";
 `--json` carries them as `needs_review`.
 
 `verilore check draft.txt` does the same from a file or from standard input (`-`) and
-exits 1 on a finding, so it can gate a pipeline;
+exits 1 on a finding, so it can gate a pipeline ([a workflow to copy](ci-gate.md));
 `--feedback` prints the instruction instead of the report, `--task` names the
 request, `--allow-unsupported` turns off the made-up value check, and `--valid-at` checks against a later moment (`verilore brief` takes it too). Over MCP,
 `memory_check` returns the report and the instruction, so an agent can fix its
