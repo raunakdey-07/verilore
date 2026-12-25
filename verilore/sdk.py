@@ -106,6 +106,9 @@ class SyncSummary:
     #: Documents withheld because their own text says `Status: Superseded`,
     #: rejected or proposed. `status: approved` in the frontmatter serves one anyway.
     withdrawn: list[str] = field(default_factory=list)
+    #: Documents held as drafts because they say an agent wrote them (`generated.by`) and
+    #: name no person who has checked them since (`verified`).
+    unchecked: list[str] = field(default_factory=list)
     #: What documents of the folder replace in others: `by`, `of`, `kind` ("supersedes"
     #: for the whole document, "amends" for the `lines` it restates) and `since`.
     replaced: list[dict] = field(default_factory=list)
@@ -1723,6 +1726,7 @@ class Verilore:
             unmarked=list(result.get("unmarked", [])),
             promoted=list(result.get("promoted", [])),
             withdrawn=list(result.get("withdrawn", [])),
+            unchecked=list(result.get("unchecked", [])),
             replaced=list(result.get("replaced", [])),
         )
 

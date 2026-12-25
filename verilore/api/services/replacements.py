@@ -101,13 +101,6 @@ def resolve(paths: Iterable[str], reference: str, base: str = "") -> str | None:
     return same[0] if len(same) == 1 else None
 
 
-#: Lines about the document that states them. Every decision record has its own date.
-_ABOUT_THE_DOCUMENT = re.compile(
-    r"^\W*(?:date|status|state|version|revision|authors?|owners?|deciders?|reviewers?|"
-    r"approvers?|approved by|created|(?:last )?updated|(?:effective|review) date|tags?|id)\W*:",
-    re.IGNORECASE,
-)
-
 #: How much of two lines' words must be the same for one to replace the other in a
 #: document that says it does: "Orders are stored in MySQL", "... in PostgreSQL".
 #: `review`, which nobody has told anything, asks for more.
@@ -123,7 +116,7 @@ def pair_lines(new: list[str], old: list[str]) -> dict[int, int]:
     word replaces nothing. A new line as close to two old ones is left for a person,
     and so is an old line two new ones restate equally well.
     """
-    from verilore.review import _label, _numbers, _terms, likely_pairs
+    from verilore.review import _label, _numbers, _terms, about_the_document, likely_pairs
 
     def plain(text: str) -> str:
         return " ".join(re.findall(r"\w+", text.casefold()))
@@ -133,7 +126,7 @@ def pair_lines(new: list[str], old: list[str]) -> dict[int, int]:
         {
             at: text
             for at, text in enumerate(texts)
-            if plain(text) not in same and not _ABOUT_THE_DOCUMENT.match(text)
+            if plain(text) not in same and not about_the_document(text)
         }
         for texts in (new, old)
     )
