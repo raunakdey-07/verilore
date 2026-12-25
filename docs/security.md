@@ -418,7 +418,8 @@ returned claim ids and latency — never claim text, never a source path. See
 | Missing or incomplete RLS in `server` | **startup refused** | `posture.server_problems` |
 | Malicious normal application request | limited to the principal's grants | every route resolves a corpus through the choke point |
 | Runtime role forging the `{*}` scope | **refused** — the sentinel is bound to a role that already reads every row | migration `010`; `session_user`, not `current_user` |
-| Another database role calling `mindpalace_erase_corpus` | **refused** — `PUBLIC` holds no `EXECUTE` | migration `010`; granted by name |
+| Another database role calling `mindpalace_erase_corpus` or `mindpalace_erase_document` | **refused** — `PUBLIC` holds no `EXECUTE` | migrations `010` and `019`; granted by name |
+| Runtime role erasing a corpus it holds no token for, with token enforcement on | **refused** since migration `019`; before it, only reads were | the erasure functions ask `mp_verified_scope_corpora`, as the policies do |
 | Fully compromised application process | **not contained** for any corpus whose name it can derive | the scope is a session setting; see below |
 | Database superuser or DBA | trusted infrastructure boundary; not contained by RLS | `mindpalace_owner` holds `BYPASSRLS` |
 | Unauthorized corpus deletion | denied — `403` for the wrong role, `404` for another tenant | `delete_corpus`; `mindpalace_erase_corpus` re-checks the scope |
@@ -777,15 +778,19 @@ filesystem path.
 1. `delete_corpus` resolves the name through `get_corpus_by_name`, so another
    tenant's corpus is a `404` — the refusal does not confirm it exists — and
    `manage_corpus` is required, so a `read_write` credential gets `403`.
-2. `mindpalace_erase_corpus` re-reads the same transaction-local tenant scope the
-   row-level policies read, and refuses anything outside it. The two cannot
-   disagree, and a caller cannot pass a corpus id to bypass the first check.
+2. `mindpalace_erase_corpus` asks `mp_verified_scope_corpora`, the function the
+   row-level policies ask, and refuses anything outside its answer. A caller
+   cannot pass a corpus id to bypass the first check. Until migration `019` it read
+   the scope without verifying its token, so with enforcement on, a role that could
+   not read another tenant's corpus could still erase it.
 
-**Why only one path.** The function is `SECURITY DEFINER`, and the runtime role
-holds **no `DELETE` on any archive table** at all. The append-only triggers still
-reject an ordinary `DELETE` and still reject `UPDATE` and `TRUNCATE`
-unconditionally. So there is exactly one way to erase, it is this one, and a
-compromised application role cannot reach the archive even if it decides to try.
+**Why only these paths.** The function is `SECURITY DEFINER`, as is the one for a
+single document below, and the runtime role holds **no `DELETE` on any archive
+table** at all. The append-only triggers still reject an ordinary `DELETE`, every
+`TRUNCATE`, and every `UPDATE` but one: erasing a document clears the links other
+documents hold to its lines, and the trigger accepts that only from a role with the
+rights of the table's owner. So a compromised application role cannot edit the
+archive, or reach it to delete, even if it decides to try.
 
 **Concurrency.** Erasure takes the same advisory lock, derived identically, that
 every writer takes before it inserts, and holds it to the end of the
@@ -808,6 +813,18 @@ else:
 No claim text, no quote, no path — an erasure audit trail that reproduced the
 content it erased would defeat the erasure, so there is no field in which to put
 one. Erasing an absent corpus returns `deleted: false`, not an error.
+
+### Erasing one document
+
+```bash
+verilore corpus forget acme-brand handbook/vpn.md --yes
+```
+
+For a file that should never have been read. `mindpalace_erase_document` removes
+every version of it, under the same authorisation and the same lock, and leaves the
+rest of the corpus alone. [The steps for a password that got into a
+file](deletion-and-erasure.md#a-password-got-into-a-synced-file) say what to do around
+it.
 
 ### What erasure does not remove
 

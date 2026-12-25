@@ -13,7 +13,30 @@ interface. Verilore implements this.
 unrecoverable, by destroying keys. Verilore does **not** implement this, and
 deleting rows is not a weaker version of it. They differ in kind.
 
-## What deletion does today
+## A password got into a synced file
+
+Correcting the file is not enough. The next sync serves the corrected text, and the
+old version stays in the archive, where `history` and `--as-of` can show it. Four
+steps, in this order:
+
+1. **Change the password.** Backups and anything already exported still have it.
+2. Correct the file, or delete it.
+3. `verilore corpus forget <corpus> <path> --yes`. It erases every version of that one
+   document: its text, lines, evidence and vectors. The rest of the corpus keeps its
+   history.
+4. Sync the folder again. A corrected file is read afresh and starts a new history,
+   so `--as-of` an earlier date no longer finds it. What you had approved or
+   rejected in it with the CLI has to be settled again.
+
+A saved snapshot that included the document replays without it. A line of another
+document that had replaced one of its lines stays, and no longer says what it replaced.
+Where the document itself had replaced a line elsewhere, that line is current again
+until step 4.
+
+For one customer whose data must be removable as a whole, give them a corpus and
+erase that.
+
+## What erasing a corpus does
 
 `verilore corpus delete <name>` and `DELETE /api/corpora/{name}` call
 `mindpalace_erase_corpus`, one `SECURITY DEFINER` function that, in a single
@@ -36,9 +59,10 @@ which to put one.
 
 Authorization is `manage_corpus`, checked twice: once in the application, and
 again inside the function against the *connecting* role's own tenant scope. The
-runtime database role holds no `DELETE` on any archive table, so this function is
-the only path to remove rows — and `PUBLIC` holds no `EXECUTE` on it, so a role
-that is neither the runtime role nor an administrative one cannot call it at all.
+runtime database role holds no `DELETE` on any archive table, so this function and
+`mindpalace_erase_document`, which `corpus forget` calls, are the only paths to
+remove rows — and `PUBLIC` holds no `EXECUTE` on either, so a role that is neither
+the runtime role nor an administrative one cannot call them at all.
 
 It is idempotent: erasing an absent corpus reports `deleted: false` with reason
 `corpus_not_found`.
@@ -58,7 +82,7 @@ Everywhere a corpus's data can persist, and who can actually remove it.
 
 | Location | Kind | Erasable by Verilore? |
 |---|---|---|
-| `memory_*` archive tables | active data | **yes** — `mindpalace_erase_corpus` |
+| `memory_*` archive tables | active data | **yes** — `mindpalace_erase_corpus`, or `mindpalace_erase_document` for one document |
 | `documents`, `chunks`, `ingestion_manifest` | active data (live projection) | **yes** — same function |
 | `memory_resource_grants` | active data | **yes** — cascade with the corpus's documents |
 | PostgreSQL WAL | operational | only by operator retention |
@@ -130,10 +154,9 @@ so the decision is auditable rather than merely deferred.
 
 ### The honest interim statement
 
-> Verilore deletes a corpus's rows from the live database, and can delete the
-> key material that would be needed to read any *future* encrypted copy. It cannot
-> make a backup taken before that point unrecoverable, and it does not currently
-> encrypt anything.
+> Verilore deletes the rows of a corpus, or of one document, from the live
+> database. It encrypts nothing, so there is no key to destroy, and it cannot make
+> a backup taken before that point unrecoverable.
 
 Anyone whose retention obligation requires the second thing needs a different
 system for now. That is a worse answer than a qualified "yes", and it is the
@@ -145,7 +168,8 @@ correct one.
   tombstone version and removes the live row. The content remains in earlier
   versions, retrievable with `history` or `as-of`. This is deliberate: the archive
   records what was true and when, and discarding it would make a Receipt
-  meaningless. Erasing a *corpus* is the operation that removes content.
+  meaningless. Erasing a corpus, or one document with `corpus forget`, is the
+  operation that removes content.
 * **A Receipt proves integrity, not truth.** It proves the archived chunk
   contained the quoted text at those offsets at that version. It does not prove
   the claim is true, and no part of this document changes that.

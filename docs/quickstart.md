@@ -82,6 +82,7 @@ uv pip install -e '.[cli,mcp,dev]'
 ```
 
 Corpus management: `verilore ingest-repo <path> --delete-removed`,
+`verilore corpus forget <name> <path> --yes` (one document, every version),
 `verilore corpus reset <name> --yes`, `verilore corpus delete <name> --yes`,
 and `verilore posture`.
 

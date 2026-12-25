@@ -3253,6 +3253,62 @@ def corpus_delete(
     typer.echo(f"not removed: {report['not_removed']}")
 
 
+@corpora_app.command("forget")
+def corpus_forget(
+    name: str = typer.Argument(..., help="The corpus the document is in."),
+    path: str = typer.Argument(..., help="The document, as `verilore history` names it."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Required. Erasure cannot be undone."),
+) -> None:
+    """Erase every version of one document. The rest of the corpus is not touched.
+
+    For something that should never have been read, such as a password or a customer's
+    details. Correcting the file and syncing keeps the old text in the history; this
+    removes it, with the document's approvals and rejections.
+
+    Correct or remove the file first. The next sync reads it again if it is still in the
+    folder, and starts its history afresh.
+    """
+    if not yes:
+        typer.echo(
+            f"this erases every version of '{path}' in corpus '{name}'. "
+            "Re-run with --yes if that is what you want.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+    async def run():
+        async with _authz_session() as db:
+            from verilore.api.services.corpora import forget_document
+
+            return await forget_document(db, name, path)
+
+    try:
+        report = _run_async(run())
+    except Exception as exc:  # noqa: BLE001 - one message for the operator
+        _fail(exc, False)
+        return
+
+    if report["reason"] == "corpus_not_found":
+        typer.echo(f"corpus '{name}' not found", err=True)
+        raise typer.Exit(code=1)
+    if not report["deleted"]:
+        typer.echo(f"no document '{path}' in corpus '{name}'", err=True)
+        for other in report["similar"]:
+            typer.echo(f"  did you mean {other}", err=True)
+        raise typer.Exit(code=1)
+
+    removed = report["removed"]
+    versions, lines = removed["memory_versions"], removed["memory_claims"]
+    typer.echo(
+        f"erased '{path}' from corpus '{name}': {versions} version{'s' if versions != 1 else ''}, "
+        f"{lines} line{'s' if lines != 1 else ''}"
+    )
+    typer.echo(
+        "Sync the folder again now. Until then, a line this document had replaced is current."
+    )
+    typer.echo(f"not removed: {report['not_removed']}")
+
+
 @credentials_app.command("grant")
 def credential_grant(
     identifier: str = typer.Argument(..., help="Credential id, or a prefix of it."),

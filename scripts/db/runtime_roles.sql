@@ -160,6 +160,7 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO mindpalace_runtime;
 -- shape as one provisioned after it.
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM mindpalace_runtime;
 REVOKE EXECUTE ON FUNCTION mindpalace_erase_corpus(CHAR(64)) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION mindpalace_erase_document(CHAR(64), TEXT) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION mp_set_scope_token_enforcement(BOOLEAN) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION mindpalace_locate_credential(TEXT) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION mindpalace_resolve_credential(CHAR(64)) FROM PUBLIC;
@@ -173,6 +174,7 @@ GRANT EXECUTE ON FUNCTION mindpalace_locate_credential(TEXT) TO mindpalace_runti
 -- tenant scope, so the runtime role is allowed to ask for it without being able
 -- to bypass it.
 GRANT EXECUTE ON FUNCTION mindpalace_erase_corpus(CHAR(64)) TO mindpalace_runtime;
+GRANT EXECUTE ON FUNCTION mindpalace_erase_document(CHAR(64), TEXT) TO mindpalace_runtime;
 
 -- Credential state is not readable with ordinary queries. The application needs
 -- exactly one thing from it -- given a presented hash, the identity it belongs
@@ -183,11 +185,11 @@ GRANT EXECUTE ON FUNCTION mindpalace_erase_corpus(CHAR(64)) TO mindpalace_runtim
 REVOKE SELECT, INSERT, UPDATE, DELETE ON memory_principals FROM mindpalace_runtime;
 REVOKE SELECT, INSERT, UPDATE, DELETE ON memory_principal_corpora FROM mindpalace_runtime;
 
--- No DELETE on the archive. Erasure goes through `mindpalace_erase_corpus`,
--- which is SECURITY DEFINER, re-checks the caller's tenant scope, and is the
--- only thing the append-only triggers permit to delete. This is what makes the
--- archive append-only against the *application role* rather than only against
--- ordinary statements.
+-- No DELETE on the archive. Erasure goes through `mindpalace_erase_corpus` and
+-- `mindpalace_erase_document`, which are SECURITY DEFINER, re-check the caller's
+-- tenant scope, and are the only thing the append-only triggers permit to
+-- delete. This is what makes the archive append-only against the *application
+-- role* rather than only against ordinary statements.
 REVOKE DELETE ON memory_documents, memory_versions, memory_chunks, memory_claims,
     memory_evidence, memory_snapshots, memory_snapshot_versions,
     memory_snapshot_seals, memory_claim_embeddings FROM mindpalace_runtime;

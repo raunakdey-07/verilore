@@ -36,7 +36,9 @@ lists the few that decide whether it fits; this is the full list.
 - **No metadata filters.** Scoping is by corpus and `path_prefix`.
 - **No single-claim deletion.** The archive is append-only. A line is withdrawn
   by rejecting it (`verilore reject`, or a new `rejected` version of the same
-  key), which withholds it from every read and keeps it in `history`.
+  key), which withholds it from every read and keeps it in `history`. A whole
+  document can be erased, every version of it, with `verilore corpus forget`: see
+  [a password got into a synced file](deletion-and-erasure.md#a-password-got-into-a-synced-file).
 - **No model result for the brief yet.** The hard benchmark's model-free
   measures are committed ([measures](../benchmarks/governed_context/hard/measures.md)):
   what a brief, a `grep` and the whole kit carry at a fixed size. The same tasks
