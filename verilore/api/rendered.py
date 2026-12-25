@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Raunak Dey
 
-"""A brief or a check made where the corpus already is.
+"""A brief, a check or a catch-up made where the corpus already is.
 
 The background process sent every approved line over its socket and the command then
 rendered 6,000 characters of them: at 25,000 lines that took longer than doing all of it
-without the process. These two make the result there and send only that. The same
-`render_brief` and `check_draft` run in both places, so what comes back is what the
-command would have made itself.
+without the process. These make the result there and send only that. The same
+functions run in both places, so what comes back is what the command would have made
+itself.
 """
 
 from __future__ import annotations
@@ -16,11 +16,11 @@ from dataclasses import fields
 from typing import Any
 
 #: The operations the background process answers beside the public memory ones.
-OPERATIONS = ("brief", "check")
+OPERATIONS = ("brief", "check", "catch_up")
 
 
 async def render(operation: str, request: dict[str, Any], options: dict[str, Any]) -> dict:
-    """The brief or check asked for, as plain data."""
+    """The result asked for, as plain data."""
     from asyncio import to_thread
 
     from verilore.api.models.memory import MemoryRequest
@@ -33,6 +33,10 @@ async def render(operation: str, request: dict[str, Any], options: dict[str, Any
             from verilore.brief import render_brief
 
             return _plain(render_brief(current, path_prefix=request.get("path_prefix"), **options))
+        if operation == "catch_up":
+            from verilore.catch_up import catch_up
+
+            return _plain(catch_up(current, path_prefix=request.get("path_prefix"), **options))
         from verilore.check import check_draft
 
         return _plain(check_draft(current=current, **options))
@@ -54,8 +58,9 @@ def _plain(result: Any) -> dict[str, Any]:
 
 
 def restore(operation: str, data: dict[str, Any]) -> Any:
-    """The `Brief` or `Check` that `render` made."""
+    """The `Brief`, `Check` or `CatchUp` that `render` made."""
     from verilore.brief import Brief
+    from verilore.catch_up import CatchUp
     from verilore.check import Check, Finding
     from verilore.review import Pair
 
@@ -72,5 +77,5 @@ def restore(operation: str, data: dict[str, Any]) -> Any:
             return tuple(inner[name](**item) for item in made)
         return tuple(value)
 
-    kind = Brief if operation == "brief" else Check
+    kind = {"brief": Brief, "check": Check, "catch_up": CatchUp}[operation]
     return kind(**{name: whole(name, value) for name, value in data.items()})

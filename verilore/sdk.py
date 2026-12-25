@@ -1267,6 +1267,35 @@ class MemoryClient:
         response = self.current(corpus, "", **scope)
         return render_brief(response, path_prefix=path_prefix, **options)
 
+    def catch_up(
+        self,
+        corpus: str | None = None,
+        *,
+        known: "list[str] | tuple[str, ...]" = (),
+        task: str | None = None,
+        path_prefix: str | list[str] | None = None,
+        max_tokens: int = 2000,
+        changes_only: bool = False,
+    ):
+        """What changed for a model that was already told the lines in `known`.
+
+        For a session that lasts: a brief at the start, then this before each request.
+        Returns a `verilore.catch_up.CatchUp`: `text` to add to the context (empty when
+        there is nothing to say), `lines` to add to `known`, and `gone`, the lines of
+        `known` that no longer hold, which `text` names with what replaced them.
+        `changes_only` leaves out the lines that are merely new.
+        """
+        from verilore.catch_up import catch_up
+
+        options = dict(
+            known=list(known), task=task, max_tokens=max_tokens, changes_only=changes_only
+        )
+        made = self._made_by_runtime("catch_up", corpus, options, path_prefix=path_prefix)
+        if made is not None:
+            return made
+        response = self.current(corpus, "", path_prefix=path_prefix)
+        return catch_up(response, path_prefix=path_prefix, **options)
+
     def check(
         self,
         draft: str,

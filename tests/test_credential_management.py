@@ -993,6 +993,8 @@ def test_no_request_serving_surface_reads_a_raw_file():
             "last_error",
         ): "the runtime's own log, in its 0700 state folder",
         ("verilore/api/runtime.py", "_open_log"): "the runtime writes its own log, 0600",
+        ("verilore/cli/hook.py", "known"): "the hook's own record of a session, 0600",
+        ("verilore/cli/hook.py", "keep"): "the hook writes that record, under a hashed name",
         ("verilore/api/services/query_log.py", "record"): (
             "appends to the operator's own query log, at the path "
             "VERILORE_QUERY_LOG names. Not caller input, and append-only, so "
