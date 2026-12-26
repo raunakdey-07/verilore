@@ -157,7 +157,7 @@ def _changed(
     now = {old: near[new] for new, old in pairs.items()}
     by_id = {str(_get(claim, "id")): claim for claim in fresh}
     now |= {at: by_id[recorded[x]] for at, x in enumerate(gone) if recorded.get(x) in by_id}
-    lines = ["These lines were given earlier in this session and are no longer in force:"]
+    lines = ["These lines were given earlier in this session and no longer hold:"]
     replacing: dict[int, str] = {}
     for at, line in enumerate(gone):
         lines.append(f"- {line}")

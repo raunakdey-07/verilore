@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "verilore"
 version = "0.12.4"
-description = "Versioned, evidence-backed memory for AI apps: every answer cites its source and the time it was true."
+description = "Hold your AI to your docs: the approved lines a task needs, a notice when one changes, and a check on what it wrote."
 # The PyPI page. Not README.md: its relative links render broken on PyPI.
 readme = {file = "docs/pypi.md", content-type = "text/markdown"}
 # The upper bound is the first Python that some dependency ships no wheel for:

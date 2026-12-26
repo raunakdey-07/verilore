@@ -192,11 +192,6 @@ def main() -> None:
         r"\| M006\.75 \|.*\| `v0\.5\.0` \|",
         "M006.75 release mapping",
     )
-    require(
-        readme,
-        r"\[Current release: v0\.12\.4\]\(docs/release-map\.md\)",
-        "README release-map link",
-    )
     # v0.11.0 is the first release on PyPI. The README installs it by name, and a
     # leftover "planned" note would send a reader back to a GitHub install.
     require(readme, r"^uv tool install --python 3\.13 verilore$", "README installs from PyPI")
@@ -289,7 +284,8 @@ def main() -> None:
     )
     require(readme, r"verilore runtime status", "README says how to check the runtime")
     require(readme, r"VERILORE_LEXICAL", "README documents the model-free mode")
-    require(readme, r"131/157", "README keeps the held-out research figure honest")
+    # 131 of 157 was v0.8.0's, and the README quoted it as current for five releases.
+    require_absent(readme, r"131/157", "the README quotes a figure of v0.8.0 as current")
     # The frozen benchmark's accuracy and its safety invariants are different
     # numbers. A release must not report one as the other.
     require(changelog, r"45/60", "the changelog states the measured frozen benchmark accuracy")

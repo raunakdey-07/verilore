@@ -31,8 +31,7 @@ State when `v0.12.4` was prepared:
 - [ ] A CI run at the exact commit that will be tagged: `success`, every job
       green, nothing skipped.
 - [ ] The `Run tests` job's junitxml is attached to that run, and
-      `check_evidence --require-head` passed against it — i.e. the "N passed"
-      figure in `STATUS.md` came from that run, not from a person.
+      `check_evidence --require-head` passed against it.
 - [ ] The skip gate passed: every skipped test is on
       `scripts/check_skips.py`'s allowlist, which currently holds exactly two
       entries and both are opt-in.
@@ -99,14 +98,14 @@ State when `v0.12.4` was prepared:
 
 ### Truth
 
-- [ ] Every "N passed" figure in `STATUS.md` and `README.md` names the run that
-      produced it.
+- [ ] Every figure in `STATUS.md` and `README.md` names the command or the page
+      that reproduces it.
 - [ ] No document claims Verilore outperforms a named system. No
       cross-vendor harness has been run, so no such comparison may exist.
 - [ ] Every figure that is development-only says so. Sealed scoring has never
       happened; held-out v1 is burned.
-- [ ] `git diff v0.9.0..HEAD -- eval/ docs/performance/baseline-packs.json` is
-      **empty**.
+- [ ] `python scripts/check_frozen.py` passes: every frozen evaluation file still
+      matches its recorded SHA-256.
 
 ## After tagging
 
@@ -118,6 +117,6 @@ State when `v0.12.4` was prepared:
 
 ## Not on this list, deliberately
 
-* **1.0.0.** `docs/release/v1.0.0-readiness.md` is the checklist for that, and
-  it currently reports **0 of 8 met**. This file is about tagging the 0.x
-  releases, which is a different decision at a different time.
+* **1.0.0.** `docs/archive/v1.0.0-readiness.md` was the last look at that, in
+  October 2026, and found **0 of 8 met**. It has to be done again before 1.0.0 is
+  considered. This file is about tagging the 0.x releases.

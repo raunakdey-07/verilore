@@ -33,12 +33,12 @@ Corpus memory adds a different set of questions:
 question against the archive first and adds ranked live chunks as raw material, so a
 conflicted key arrives as a conflict rather than as the latest writer's text.
 `memory.pack()` remains the exact character-bounded canonical envelope for explicitly
-authored claims. See the [API contract](MEMORY_API.md).
+authored claims. See the [API contract](../../examples/MEMORY_API.md).
 
 ## A concrete evolving corpus, not invented output
 
-The [A–G Dispatch fixture](evaluation/corpus/) and
-[39 hand-authored queries](../eval/memory_benchmarks.yaml) describe a service:
+The [A–G Dispatch fixture](../../examples/evaluation/corpus) and
+[39 hand-authored queries](../../eval/memory_benchmarks.yaml) describe a service:
 
 - A starts with Redis Streams, JWT authentication, and a provisioned six-partition
   Kafka migration target. PostgreSQL is the authoritative order store.
@@ -55,7 +55,7 @@ reference. Neither agreement nor exact containment independently proves truth.
 Hostile-looking strings in the security fixture remain verbatim source data;
 archiving them is not executing them or proving an LLM can resist them.
 
-Run the [rolled-back demo](MEMORY.md#rolled-back-ag-evaluation-demo-m006) to inspect
+Run the [rolled-back demo](../../examples/MEMORY.md#rolled-back-ag-evaluation-demo-m006) to inspect
 these transitions and execute assertions, without creating a persistent corpus.
 
 ## What the evaluation does—and does not—establish
@@ -77,7 +77,7 @@ Generation A (memory-pack prompt) and B (the actual default `/api/query/ask` rou
 have opt-in harnesses. **Both are NOT RUN in the recorded evaluation: no LLM
 service was available.** No generated-answer quality, prompt-injection resistance,
 M006 completion, or deployment readiness follows from the semantics results.
-See the maintainer-authored [measured M006 report](../docs/evaluation/m006.md) for
+See the maintainer-authored [measured M006 report](../evaluation/m006.md) for
 actual results, environment, and performance; this document does not invent them.
 
 ## Conservative guarantees and open work

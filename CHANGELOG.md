@@ -2226,7 +2226,7 @@ a clean machine.
   A narrow `__lazy_modules__` prototype changed nothing measurable, and
   `-X lazy_imports=all` breaks real commands with a partial SQLAlchemy initialisation
   (`AttributeError: type object 'array' has no attribute 'ARRAY'`). Full table and
-  reasoning in [the release map](docs/release-map.md#python-315-lazy-imports-were-evaluated-and-not-adopted).
+  reasoning in [the archived status page](docs/archive/status-to-v0.12.4.md).
 - **The model stack as an optional install extra.** Not done, deliberately: making
   `sentence-transformers` optional would mean a plain `pip install mindpalace-os`
   stopped ranking semantically, which is a silent behaviour change for the majority
@@ -2907,7 +2907,7 @@ decision-provider and Jev research is intentionally unreleased.
 - **An integration conformance kit** (`integration_conformance.py`), runnable
   against any installation, with the negative checks that would catch a
   misconfigured deployment.
-- **A design note** (`docs/platform-readiness-design.md`) recording what was found,
+- **A design note** (`docs/archive/platform-readiness-design.md`) recording what was found,
   what was decided, and what was deliberately not done.
 
 ### Withdrawn

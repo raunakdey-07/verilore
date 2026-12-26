@@ -1,7 +1,7 @@
 # Persistent memory: demos and evaluation
 
 Verilore provides persistent, portable **corpus memory for AI applications**,
-not human or conversational memory. Start with [why memory beyond RAG](WHY_MEMORY.md)
+not human or conversational memory. Start with [why memory beyond RAG](../docs/archive/why-memory.md)
 and the [public API contract](MEMORY_API.md).
 
 ## Rolled-back A–G evaluation demo (M006)
@@ -110,7 +110,7 @@ its artificial deterministic vectors cannot establish retrieval quality.
 natural-language diagnostic was **0/24 correct nonempty current-claim sets**.
 The live baseline's **79.17% literal text coverage is not semantic accuracy**.
 These reported cached results are separate from the fixture demo run above.
-See [WHY_MEMORY.md](WHY_MEMORY.md) for interpretation and the maintainer-authored
+See [WHY_MEMORY.md](../docs/archive/why-memory.md) for interpretation and the maintainer-authored
 [measured M006 report](../docs/evaluation/m006.md) for results and environment.
 No unknown performance numbers or 5,000-document measurements are asserted here.
 

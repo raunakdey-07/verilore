@@ -23,8 +23,10 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -80,6 +82,25 @@ RUNS: list[tuple[str, str, list[str], str | None]] = [
         "verilore reject --corpus handbook --path policies/drafts/refunds-2027.md",
         ["reject", "--path", "policies/drafts/refunds-2027.md"],
         None,
+    ),
+]
+
+#: One session of a coding agent, on a corpus of its own whose refund window changes while
+#: the session is open. What the page shows is what `verilore hook` gives the agent.
+HOOK = "verilore hook --corpus handbook"
+REPLY = "You can ask for a refund within 30 days of paying."
+SESSION: list[tuple[str, dict]] = [
+    (
+        "hook-prompt",
+        {"hook_event_name": "UserPromptSubmit", "prompt": "Now write the reply to Priya."},
+    ),
+    (
+        "hook-write",
+        {
+            "hook_event_name": "PostToolUse",
+            "tool_name": "Write",
+            "tool_input": {"file_path": "reply.md", "content": REPLY},
+        },
     ),
 ]
 
@@ -153,6 +174,40 @@ def record(margins: dict | None = None) -> dict[str, dict[str, str]]:
                 margins[key] = tuple(json.loads(asked.stdout))
             except ValueError:  # it failed to run; the run above says why
                 margins[key] = (None, None)
+    return {**runs, **record_session(env)}
+
+
+def record_session(env: dict[str, str]) -> dict[str, dict[str, str]]:
+    """The agent is told 30 days, the policy becomes 14, and it writes 30."""
+    corpus = f"handbook-hook-{uuid.uuid4().hex[:10]}"
+    runs: dict[str, dict[str, str]] = {}
+    with tempfile.TemporaryDirectory() as folder:
+        kit = Path(folder) / "handbook"
+        shutil.copytree(ROOT / KIT, kit)
+        env = {**env, "VERILORE_INGEST_ROOTS": folder, "XDG_STATE_HOME": folder}
+
+        def run(*args: str, event: dict | None = None) -> str:
+            argv = [sys.executable, "-m", "verilore.cli.main", *args, "--corpus", corpus]
+            said = json.dumps({"session_id": corpus, "cwd": folder, **event}) if event else None
+            done = subprocess.run(
+                argv, input=said, capture_output=True, text=True, env=env, cwd=ROOT, timeout=600
+            )
+            if done.returncode:
+                return f"[ERROR] {done.stdout}{done.stderr}"
+            return done.stdout
+
+        run("ingest-repo", str(kit))
+        run("hook", event={"hook_event_name": "SessionStart", "source": "startup"})
+        policy = kit / "policies" / "refunds.md"
+        policy.write_text(policy.read_text().replace("within 30 days", "within 14 days"))
+        run("ingest-repo", str(kit))
+        for key, event in SESSION:
+            printed = run("hook", event=event)
+            try:
+                text = json.loads(printed)["hookSpecificOutput"]["additionalContext"]
+            except ValueError:
+                text = printed or "[ERROR] the hook said nothing"
+            runs[key] = {"cmd": HOOK, "out": clean(text), "exit": 0}
     return runs
 
 
@@ -200,7 +255,9 @@ def shown() -> dict[str, dict[str, str]]:
 
 def differences(page: dict, live: dict) -> list[str]:
     problems: list[str] = []
-    for key, command, _args, _stdin in RUNS:
+    made = [(key, command) for key, command, *_rest in RUNS]
+    made += [(key, HOOK) for key, _event in SESSION]
+    for key, command in made:
         if key not in page:
             problems.append(f"{key}: the page does not show it")
             continue
@@ -212,14 +269,27 @@ def differences(page: dict, live: dict) -> list[str]:
                 mine, theirs = normalise(mine or ""), normalise(theirs)
             if mine != theirs:
                 problems.append(f"{key}: {field} differs\n--- page\n{mine}\n--- live\n{theirs}")
-    extra = sorted(set(page) - {key for key, *_rest in RUNS})
+    extra = sorted(set(page) - {key for key, _command in made})
     problems += [f"{key}: the page shows a run this script does not make" for key in extra]
+    for key, text in session_text().items():
+        if normalise(text) != normalise(live[key]["out"]):
+            problems.append(f"{key}: the text written into the page differs from the run")
     static = _STATIC.search(PAGE.read_text(encoding="utf-8"))
     if not static or normalise(static.group(2)) != normalise(static_brief(live)):
         problems.append("brief: the step 03 text written into the page differs from the run")
     if problems:
         problems.append(f"If the change is intended, record the page again: {RERECORD}")
     return problems
+
+
+#: What the hook said, written into the page itself: no script shows it.
+_SAID = re.compile(r'(<pre class="run said-to" data-run="([a-z-]+)">)(.*?)(</pre>)', re.DOTALL)
+
+
+def session_text() -> dict[str, str]:
+    """The hook's words as the page has them, by run."""
+    page = PAGE.read_text(encoding="utf-8")
+    return {key: html.unescape(text) for _open, key, text, _close in _SAID.findall(page)}
 
 
 def write(runs: dict) -> None:
@@ -231,6 +301,9 @@ def write(runs: dict) -> None:
     if not _STATIC.search(page):
         raise SystemExit(f'{PAGE}: no <pre class="run" id="how-run"> block')
     page = _STATIC.sub(lambda m: m.group(1) + static_brief(runs) + m.group(3), page, count=1)
+    page = _SAID.sub(
+        lambda m: m.group(1) + html.escape(runs[m.group(2)]["out"], quote=False) + m.group(4), page
+    )
     PAGE.write_text(page, encoding="utf-8")
 
 
@@ -253,7 +326,7 @@ def main(argv: list[str] | None = None) -> int:
         print("site runs: " + ("OK" if not problems else f"{len(problems)} difference(s)"))
         return 1 if problems else 0
     write(live)
-    for key, *_rest in RUNS:
+    for key in live:
         print(f"$ {live[key]['cmd']}\n{live[key]['out']}\n(exit {live[key]['exit']})\n")
     print(f"recorded {len(live)} runs into {PAGE.relative_to(ROOT)}")
     return 0

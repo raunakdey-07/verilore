@@ -106,6 +106,7 @@ helm/
 !/docs/archive/
 !/docs/archive/**
 !/docs/quickstart.md
+!/docs/STATUS.md
 # The worked example the README Quickstart ingests. It is a plain ADR with no
 # frontmatter and no `claims:` block, which is the thing being demonstrated, so
 # it has to be a real file on a clean clone.

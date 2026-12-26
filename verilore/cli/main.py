@@ -19,7 +19,7 @@ import yaml
 
 from verilore.cli.memory import app as memory_app
 
-help = "Verilore: give a model the version in force, and check what it wrote."
+help = "Verilore: hold your AI to your docs."
 
 #: Every command under the job it is for, in the order `verilore --help` prints them.
 #: A command left out of here is not shown: `tests/test_help_is_grouped.py`.
@@ -98,7 +98,7 @@ app.add_typer(runtime_app)
 #: up, and no idea which of the thirty commands is the first one. So the empty
 #: invocation is where the first three commands go.
 WELCOME = """\
-Verilore: give a model the version in force, and check what it wrote.
+Verilore: hold your AI to your docs.
 
 Start here:
 

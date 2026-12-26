@@ -60,8 +60,8 @@ Verilore holds a team's approved memory: rules and facts with their sources.
 To write something: call memory_brief with the corpus and a `task` describing
 what you will write; write using only those lines; call memory_check with your
 draft and the same `task`; make exactly the changes it lists, then check again.
-To answer a question: call memory_recall. If it finds no memory, say you do not
-know; do not answer from general knowledge. Never state a price, percentage or
+To answer a question: call memory_recall. If no line it returns answers, say you do
+not know; do not answer from general knowledge. Never state a price, percentage or
 date that memory does not state."""
 
 # The version goes in `serverInfo`, which a client shows and logs; without it

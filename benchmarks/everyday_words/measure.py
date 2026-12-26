@@ -107,10 +107,30 @@ def drafts(missed: list[str] | None = None) -> Counter:
     return counts
 
 
+def results() -> dict:
+    """The figures the README and the landing page quote."""
+    asked, checked = ask(), drafts()
+    return {
+        "questions": asked["answer exists"],
+        "line shown": asked["line shown"],
+        "as the answer": asked["answered"],
+        "unanswerable": asked["no answer exists"],
+        "answered anyway": asked["answered anyway"],
+        "wrong drafts": checked["drafts"],
+        "called wrong": checked["called wrong"],
+        "listed": checked["listed"],
+        "silent": checked["silent"],
+        "right drafts called wrong": checked["right ones called wrong"],
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--missed", action="store_true", help="name what was missed")
+    parser.add_argument("--write", action="store_true", help="write results.json")
     args = parser.parse_args()
+    if args.write:
+        (HERE / "results.json").write_text(json.dumps(results(), indent=1) + "\n")
     for half in ("open", "held"):
         missed: list[str] | None = [] if args.missed else None
         asked, written = ask(half, missed), write(half, missed)

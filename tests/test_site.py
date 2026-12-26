@@ -10,7 +10,7 @@ read as a promise, so it is held to the same standard as the docs:
   `scripts/site_record.py`, and re-run here;
 * every command and flag it names exists, and the `--help` lines are the
   CLI's own;
-* the benchmark sentence states the numbers in `measures.json`;
+* the benchmark sentence states the numbers in `everyday_words/results.json`;
 * the version is the package's, and the tags a search engine and a share card
   read are still there;
 * the demo is out of the keyboard's reach while it is closed, and its faint
@@ -159,23 +159,41 @@ def test_the_help_lines_are_the_clis_own():
         assert html.unescape(text) == own, (name, text, own)
 
 
-def test_the_benchmark_sentence_states_the_measured_numbers():
-    measures = json.loads(
-        (ROOT / "benchmarks" / "governed_context" / "hard" / "measures.json").read_text()
-    )
-    at = measures["coverage"]["500"]
+def test_the_figures_quoted_are_the_measured_ones():
+    """`benchmarks/everyday_words/results.json` is what `measure --write` found, and
+    `tests/test_everyday_words.py` holds the code to it."""
+    found = json.loads((ROOT / "benchmarks" / "everyday_words" / "results.json").read_text())
+    noticed = found["called wrong"] + found["listed"]
     sentence = re.sub(
         r"<[^>]+>",
         "",
         re.search(r'<p class="note" id="measured">(.*?)</p>', _page(), re.S).group(1),
     )
-    expected = (
-        f"a 500-token brief carried {at['brief']['carried']} of {at['brief']['applicable']} "
-        f"rules and leaked nothing; the kit cut to that size carried {at['dump']['carried']} "
-        f"and leaked {at['dump']['leaks']} times (measured without a model"
-    )
-    assert at["brief"]["leaks"] == 0
-    assert expected in sentence, sentence
+    assert (
+        f"Asked {found['questions']} questions in a person's own words, it showed the approved "
+        f"line that answers for {found['line shown']}. Of {found['wrong drafts']} drafts with "
+        f"one fact wrong, {noticed} were called wrong or set beside the line they contradict"
+    ) in sentence, sentence
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for row, figure in (
+        ("everyday questions: the approved line that answers is shown", found["line shown"]),
+        ("given as the answer, and not as a close line", found["as the answer"]),
+        ("questions the documents do not answer: answered anyway", found["answered anyway"]),
+        ("called wrong, or shown beside the line", noticed),
+        ("correct drafts: called wrong", found["right drafts called wrong"]),
+    ):
+        line = next(line for line in readme.splitlines() if row in line)
+        assert line.split("|")[-2].strip().strip("*") == str(figure), (line, figure)
+
+
+def test_the_agents_session_is_what_the_hook_says():
+    """Two things the page tells in its own words are in what the hook printed."""
+    runs = _recorded()
+    assert "no longer hold" in runs["hook-prompt"]["out"]
+    assert "Replace 30 days with 14 days" in runs["hook-write"]["out"]
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for line in runs["hook-prompt"]["out"].splitlines():
+        assert line in readme, line
 
 
 def test_the_search_comparison_is_the_kits_own_lines():
