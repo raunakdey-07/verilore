@@ -662,3 +662,19 @@ async def test_shared_yaml_complete_run_and_determinism(real_spec_file):
     assert {k: v for k, v in report.items() if k != "environment"} == {
         k: v for k, v in second.items() if k != "environment"
     }
+
+
+def test_the_reproduction_script_hashes_files_that_exist():
+    """It named them by the folder they were in before the package was renamed, so
+    `scripts/benchmark/m00675.sh` ran every question and then failed to write a result."""
+    import inspect
+    import re
+    from pathlib import Path
+
+    from verilore.api.services import memory_query_benchmark as module
+
+    source = inspect.getsource(module)
+    names = re.search(r'"implementation_sha256": \{(.*?)\n            \},', source, re.S).group(1)
+    assert "Path(__file__).parent / name" in names
+    for name in re.findall(r'"(\w+\.py)"', names):
+        assert (Path(module.__file__).parent / name).is_file(), name
