@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import re
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -23,18 +24,44 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from verilore.cli import bundled_postgres
 from verilore.cli import main as cli_main
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# A port nothing listens on locally. Not 5432: the point of these tests is that
-# the *configured* port is unreachable, and 5432 is reachable on the machine
-# that runs them.
-DEAD_PORT = 5498
-DEAD_DATABASE_URL = f"postgresql://mpadmin:secret@127.0.0.1:{DEAD_PORT}/verilore"
+
+@pytest.fixture(scope="module")
+def dead_port():
+    """A port that nothing listens on, and that nothing can take while the tests run.
+
+    It was the constant 5498, which is one of the ports `init` chooses from for its own
+    PostgreSQL. Where such a server, or a container, was on it, every test here met a
+    database that answers.
+    """
+    with socket.socket() as held:
+        held.bind(("127.0.0.1", 0))  # bound and never listening: a connection is refused
+        port = held.getsockname()[1]
+        assert port not in bundled_postgres.PORTS
+        yield port
 
 
-def _invoke(args, extra_env: dict | None = None):
+@pytest.fixture
+def invoke(dead_port, tmp_path):
+    """`_invoke` on the dead port, with settings of its own instead of the developer's."""
+
+    def run(args):
+        return _invoke(
+            args,
+            {
+                "DATABASE_URL": f"postgresql://mpadmin:secret@127.0.0.1:{dead_port}/verilore",
+                "VERILORE_DATA_DIR": str(tmp_path),
+            },
+        )
+
+    return run
+
+
+def _invoke(args, extra_env: dict):
     """Run the CLI in a subprocess with a dead database.
 
     A subprocess is required, not a nice-to-have: `verilore.api.services.db`
@@ -47,11 +74,9 @@ def _invoke(args, extra_env: dict | None = None):
     """
     env = {
         **__import__("os").environ,
-        "DATABASE_URL": DEAD_DATABASE_URL,
         "VERILORE_RUNTIME": "0",
+        **extra_env,
     }
-    if extra_env:
-        env.update(extra_env)
     proc = subprocess.run(
         [sys.executable, "-m", "verilore.cli.main", *args],
         capture_output=True,
@@ -84,24 +109,24 @@ def _assert_uniform_failure(result, label: str):
     assert "Traceback" not in result.output, f"{label}: leaked a traceback\n{result.output}"
 
 
-def test_init_uses_the_one_error_format():
-    result = _invoke(["init"])
+def test_init_uses_the_one_error_format(invoke):
+    result = invoke(["init"])
     _assert_uniform_failure(result, "init")
 
 
 @pytest.mark.parametrize("command", ["recall", "ingest-repo", "remember"])
-def test_commands_use_the_one_error_format(command):
+def test_commands_use_the_one_error_format(command, invoke):
     args = {
         "recall": ["recall", "What is the datastore?"],
         "ingest-repo": ["ingest-repo", "./docs"],
         "remember": ["remember", "The production datastore is PostgreSQL."],
     }[command]
-    result = _invoke(args)
+    result = invoke(args)
     _assert_uniform_failure(result, command)
 
 
-def test_debug_shows_the_traceback():
-    result = _invoke(["init", "--debug"])
+def test_debug_shows_the_traceback(invoke):
+    result = invoke(["init", "--debug"])
     assert result.exit_code == 1, result.output
     assert "Traceback" in result.output, result.output
 
