@@ -157,6 +157,13 @@ ol.steps li:last-child { border-bottom: 1px solid var(--line); }
 .step-btn strong { font-size: 17px; font-weight: 600; color: var(--body); }
 .step-btn[aria-selected="true"] strong { color: var(--strong); }
 .step-btn .d { font-size: 15px; line-height: 1.55; color: var(--muted); }
+/* The film opens over the page when a link asks for it. Nothing loads before that. */
+dialog.film { width: min(1120px, calc(100vw - 2 * var(--side)), calc((100vh - 120px) * 16 / 9)); max-width: none; padding: 0; border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; background: var(--panel); color: var(--text); overflow: hidden; }
+dialog.film::backdrop { background: rgba(0, 0, 0, 0.78); }
+dialog.film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--bg); }
+.film-bar button { min-height: 32px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.film-bar button:hover { color: #FFF; }
+
 .note a { color: var(--body); border-bottom: 1px solid rgba(255,255,255,0.22); }
 
 /* Help */
@@ -229,7 +236,7 @@ footer nav { display: flex; gap: 24px; flex-wrap: wrap; }
     <div class="side">
       <h2>Ask it, check a draft, or reject one.</h2>
       <p class="lead">The handbook of a made-up company: a refund policy, a proposal to change it, the one it replaced, prices, and notes from a call.</p>
-      <p class="note">Recorded runs, not a live server. <a href="https://github.com/raunakdey-07/verilore/tree/main/examples/handbook">Run them yourself</a>.</p>
+      <p class="note">Recorded runs, not a live server. <a href="https://github.com/raunakdey-07/verilore/tree/main/examples/handbook">Run them yourself</a>, or <a href="/demo.mp4" data-film>watch the film</a>.</p>
       <div class="picks" id="picks"></div>
       <a class="note skip" href="#install">Skip to install</a>
     </div>
@@ -278,7 +285,7 @@ footer nav { display: flex; gap: 24px; flex-wrap: wrap; }
     <div class="side">
       <h2 id="session-title">A long session keeps the old answer.</h2>
       <p class="lead">Your agent read the policy this morning. You changed it at noon. Nothing tells it.</p>
-      <p class="note">In Claude Code and Codex, <span class="mono">verilore hook</span> does. It needs no tool call: the agent is told with your next message, and again when it writes the old value. These are its words, recorded.</p>
+      <p class="note">In Claude Code and Codex, <span class="mono">verilore hook</span> does. It needs no tool call: the agent is told with your next message, and again when it writes the old value. These are its words, recorded. <a href="/demo.mp4#t=75" data-film>Watch it happen</a>.</p>
     </div>
     <ol class="exhibit times">
       <li><span class="when">Session starts</span><p>The agent is given the approved lines. The refund window is 30 days.</p></li>
@@ -391,6 +398,11 @@ Not included: 3 draft, 1 superseded.</pre></div>
   </div>
 </section>
 </main>
+
+<dialog class="film" id="film" aria-label="Verilore in two minutes: silent, with captions">
+  <div class="term-bar film-bar"><span>Verilore in two minutes</span><button type="button" class="plain" id="film-close">close</button></div>
+  <video id="film-video" controls playsinline preload="none" width="1920" height="1080"></video>
+</dialog>
 
 <footer>
   <div class="wrap">
@@ -543,6 +555,26 @@ Not included: 3 draft, 1 superseded.</pre></div>
     }
   }
   tryLink.addEventListener('click', function () { setOpen(!trySection.classList.contains('open')); });
+
+  // -------------------------------------------------------------- film ----
+  // The links are plain links to the file: they work without this script, and
+  // in a browser with no <dialog>. The file is fetched when one is clicked.
+  var film = $('film');
+  var video = $('film-video');
+  document.querySelectorAll('a[data-film]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      if (!film.showModal || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      // One link opens the film at the agent's session: "#t=75" is where that starts.
+      if (video.getAttribute('src') !== a.getAttribute('href')) video.src = a.getAttribute('href');
+      film.showModal();
+      var playing = video.play();
+      if (playing) playing.catch(function () {});
+    });
+  });
+  $('film-close').addEventListener('click', function () { film.close(); });
+  film.addEventListener('click', function (e) { if (e.target === film) film.close(); });
+  film.addEventListener('close', function () { video.pause(); });
 
   // ------------------------------------------------------------- steps ----
   document.querySelectorAll('.step-btn').forEach(function (b) {
