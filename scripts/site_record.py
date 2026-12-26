@@ -178,13 +178,13 @@ def clean(text: str) -> str:
 def normalise(text: str) -> str:
     """What may differ between two honest runs: ids, hashes, times and scores.
 
-    `recall` closes a clear answer with "clear answer (margin 0.554)" when it
+    `recall` closes a clear answer with "clear answer" when it
     measured a margin, and with nothing when it did not; the same question on
     the same kit has done both, on two databases with the same model. Both mean
     the answer was not ambiguous: an ambiguous one prints its own lines, and
-    those are compared. So the line is a score, and goes with the scores.
+    those are compared. So the line goes with the scores.
     """
-    text = re.sub(r"\n*^clear answer \(margin [0-9.]+\)$", "", text, flags=re.M)
+    text = re.sub(r"\n*^clear answer$", "", text, flags=re.M)
     text = re.sub(r"\b[0-9a-f]{12}\b", "<id>", text)
     text = re.sub(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})? UTC", "<time>", text)
     return re.sub(r"\b\d\.\d{3}\b", "<score>", text)

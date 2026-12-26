@@ -729,11 +729,9 @@ The abstention, which is what a question no document answers gives:
 
 ```console
 $ verilore recall "What is our incident response SLA?" --corpus agentdemo
-No memory matched that question.
+No approved line is about that.
   NO_RELEVANT_MEMORY
 
-A document becomes memory from its list items, `Key: Value` lines,
-table rows and the sentences of its paragraphs, or from an authored
-`claims:` block. A document marked `prose: off` with none of those
-contributes nothing here. See docs/authoring.md.
+If your documents do say it, look at the lines Verilore read from them:
+  verilore brief --corpus agentdemo
 ```

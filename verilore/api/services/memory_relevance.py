@@ -16,7 +16,7 @@ from operator import mul
 
 from verilore.api.models.memory import MemoryRequest, MemoryResponse
 from verilore.api.services import similarity
-from verilore.words import INDIC_STOPWORDS, MARKS, composed
+from verilore.words import INDIC_STOPWORDS, MARKS, composed, stem
 from verilore.api.services.read_cache import once
 
 # Function/temporal words are not independent evidence of a matching subject.
@@ -47,11 +47,7 @@ def terms(text: str) -> set[str]:
     for word in words:
         if word in STOP:
             continue
-        for suffix in ("ation", "ing", "ed", "s"):
-            if word.endswith(suffix) and len(word) > len(suffix) + 3:
-                word = word[: -len(suffix)]
-                break
-        result.add(word)
+        result.add(stem(word))
     return result
 
 
@@ -147,8 +143,9 @@ SUBJECT_SHARE = 0.01
 #: Verbs that name an action rather than a subject. "How is Kafka configured?"
 #: asks about Kafka, and the verb is not the question. A corpus that never
 #: says "configured" has not been asked about anything.
-GENERIC_QUERY_TERMS = frozenset("""configur configure configured work setup support run
-    """.split())
+GENERIC_QUERY_TERMS = frozenset(
+    stem(word) for word in "configure configured work setup support run".split()
+)
 
 #: How much a claim's coverage of the question's concepts is worth when the
 #: claims are ordered against each other.
@@ -256,13 +253,18 @@ def _distinctive_subject_absent(
     # topical words (database, order, ...) is answering a real subject even if
     # one of its words is absent from this corpus.
     GENERIC_ABSENCE_TOKENS = frozenset(
-        "raw kb default backend public sdk mb head embed embedd size bundle "
-        "value current status claim source document path size gzip gzipp".split()
+        stem(word)
+        for word in (
+            "raw kb default backend public sdk mb head embed size bundle "
+            "value current status claim source document path gzip"
+        ).split()
     )
     if not all(token in GENERIC_ABSENCE_TOKENS for token in present):
         return False
     vocabulary = set().union(*(documents or []))
     for token in absent:
+        if token in GENERIC_ABSENCE_TOKENS:
+            continue  # Its absence says no more than its presence does.
         variant = False
         for other in vocabulary:
             common = 0
@@ -291,19 +293,24 @@ _CALENDAR = frozenset(
 _NAMED = re.compile(r"(?<![\w])(?:[A-Z][\w-]*\d[\w-]*|\w*_\w+|[A-Z][a-z][\w-]*|[A-Z]{2,}[\w-]*)")
 
 
-def named_terms(question: str) -> set[str]:
+def named_terms(question: str, *, opening: bool = False) -> set[str]:
     """The terms of the words in `question` that name something.
 
     The first word is skipped unless it is an identifier: "How" and "Which"
     are capitalised because they start the sentence, not because they name.
     Days and months are skipped too.
+
+    `opening` keeps the first word when the question is only a list of things, as in
+    "Nimbus router pricing?". There is no sentence there for it to start.
     """
     found: set[str] = set()
+    listed = re.findall(r"[^\W\d_]+", question.casefold())
+    opening = opening and len(listed) > 1 and not any(word in STOP for word in listed)
     first = len(question) - len(question.lstrip())
     for match in _NAMED.finditer(question):
         word = match.group(0)
         identifier = "_" in word or any(ch.isdigit() for ch in word)
-        if match.start() == first and not identifier:
+        if match.start() == first and not identifier and not opening:
             continue
         if word.lower() in _CALENDAR:
             continue
@@ -328,6 +335,27 @@ def _named_subject_unknown(
     if not named or best >= strong:
         return False
     return any(not counts.get(token) for token in named)
+
+
+def _bar(named: set[str], counts: dict[str, int], policy: RelevancePolicy, lexical: bool) -> float:
+    """What a claim that shares no word with the question has to score to answer it.
+
+    `strong` used to be the bar for all of them, and on everyday documents it threw
+    the answer away. Of 45 questions a customer, a patient or a new colleague would
+    ask, in their own words, the right line ranked first for 38 and was returned for
+    19: "How late can I cancel?" scored 0.56 against the cancellation line.
+
+    A question that names a thing the corpus has never mentioned keeps `strong`. "How
+    does it use Kubernetes?" is close to every line about how it runs, and none of
+    them answers it. So does lexical mode, where a claim that shares no word scores 0.
+
+    0.45 is where the 157-question set stopped improving (114 answered before, 121
+    after, abstentions unchanged at 14 of 16). At 0.40 it made one up.
+    """
+    if lexical or any(not counts.get(token) for token in named):
+        return policy.strong
+    # Someone who set `minimum` or `strong` for their own model meant those.
+    return min(max(policy.unaided, policy.minimum), policy.strong)
 
 
 def boilerplate_tokens(documents: list[frozenset[str]], wanted: frozenset[str]) -> frozenset[str]:
@@ -470,12 +498,17 @@ class RelevancePolicy:
     strong: float = 0.65
     relative: float = 0.90
     max_topics: int = 4
+    #: What a line has to score when it shares no word with the question. "How do I get
+    #: my money back?" and "Refunds go back to the card that paid" have none in common.
+    #: See `_bar` for what was measured.
+    unaided: float = 0.45
 
     def __post_init__(self):
         if self.approach not in "ABCDE" or len(self.approach) != 1:
             raise ValueError("Unknown relevance approach")
         if not all(
-            math.isfinite(v) and 0 <= v <= 1 for v in (self.minimum, self.strong, self.relative)
+            math.isfinite(v) and 0 <= v <= 1
+            for v in (self.minimum, self.unaided, self.strong, self.relative)
         ):
             raise ValueError("Relevance thresholds must be finite values in [0,1]")
         if self.strong < self.minimum or not 1 <= self.max_topics <= 4:
@@ -486,6 +519,7 @@ class RelevancePolicy:
         return cls(
             minimum=float(os.getenv("MEMORY_QUERY_MINIMUM", "0.30")),
             strong=float(os.getenv("MEMORY_QUERY_STRONG", "0.65")),
+            unaided=float(os.getenv("MEMORY_QUERY_UNAIDED", "0.45")),
             relative=float(os.getenv("MEMORY_QUERY_RELATIVE", "0.90")),
         )
 
@@ -877,6 +911,13 @@ def relevance(
             return len(full_terms & documents[position]) / len(full_terms)
         return columns[i][position]
 
+    # What a claim that shares no word with each topic has to score to be an answer.
+    bars = [
+        _bar(named_terms(topic) & subject_terms[i], counts, policy, lexical)
+        for i, topic in enumerate(interpreted.topics)
+    ]
+    # The keys accepted for a likeness the words do not show.
+    by_likeness: dict[str, bool] = {}
     chosen = {}
     ranked_scores: dict[str, float] = {}
     scored: dict[str, float] = {}
@@ -932,9 +973,11 @@ def relevance(
                 accepted = value >= policy.minimum
             else:
                 accepted = value >= policy.minimum and (
-                    overlap or value >= policy.strong or math.isclose(value, policy.minimum)
+                    overlap or value >= bars[i] or math.isclose(value, policy.minimum)
                 )
             if accepted:
+                alike = not overlap and value < policy.strong
+                by_likeness[claim.key] = by_likeness.get(claim.key, True) and alike
                 by_key[claim.key] = max(by_key.get(claim.key, -1), value)
                 # The ordering score. The cosine says how alike the claim and
                 # the question are; the coverage says how much of the question
@@ -965,20 +1008,20 @@ def relevance(
                     adjusted = value * (1.0 + COVERAGE_WEIGHT * coverage)
                     ranked_by_key[claim.key] = max(ranked_by_key.get(claim.key, -1.0), adjusted)
         distinctive_absent = _distinctive_subject_absent(
-            subject_terms[i], counts, best_overall, policy.strong, documents
+            subject_terms[i], counts, best_overall, bars[i], documents
         )
         if subject_terms[i] and (
             _subject_is_absent(
                 subject_terms[i],
                 counts,
                 best_overall,
-                policy.strong,
+                bars[i],
             )
             or distinctive_absent
             or (
                 lexical
                 and _named_subject_unknown(
-                    named_terms(interpreted.topics[i]) & subject_terms[i],
+                    named_terms(interpreted.topics[i], opening=True) & subject_terms[i],
                     counts,
                     best_overall,
                     policy.strong,
@@ -1025,6 +1068,7 @@ def relevance(
             # The same ranking, ordered by how much of the question each claim
             # answers. The shortlist the caller is shown is in this order.
             "ranked": ranked_scores,
+            "by_likeness": sorted(key for key, alike in by_likeness.items() if alike),
             # The claim key that won each topic (whole question first, then sub-parts).
             "topic_winners": topic_winners,
             "subpart_winners": topic_winners[1:],

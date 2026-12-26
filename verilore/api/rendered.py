@@ -19,20 +19,42 @@ from typing import Any
 OPERATIONS = ("brief", "check", "catch_up")
 
 
+async def brief(request: dict[str, Any], options: dict[str, Any], execute=None) -> Any:
+    """`verilore.brief.brief_of` for a caller that is awaited. `execute` is its own reader."""
+    from asyncio import to_thread
+
+    from verilore.api.models.memory import MemoryRequest
+    from verilore.brief import ABOUT, render_brief
+
+    if execute is None:
+        from verilore.api.services.memory_public import execute
+    task = options.get("task")
+    scope = request.get("path_prefix")
+
+    async def made(about: str):
+        asked = MemoryRequest.model_validate({**request, "about": about})
+        current = await execute("current", asked)
+        return await to_thread(render_brief, current, path_prefix=scope, **options)
+
+    first = await made("")
+    return await made(task[:ABOUT]) if task and task.strip() and first.omitted else first
+
+
 async def render(operation: str, request: dict[str, Any], options: dict[str, Any]) -> dict:
     """The result asked for, as plain data."""
     from asyncio import to_thread
 
     from verilore.api.models.memory import MemoryRequest
     from verilore.api.services.memory_public import execute
+    from verilore.brief import ABOUT
 
-    current = await execute("current", MemoryRequest.model_validate(request))
+    if operation == "brief":
+        return _plain(await brief(request, options))
+    about = (options.get("task") or "")[:ABOUT] if operation == "catch_up" else ""
+    asked = MemoryRequest.model_validate({**request, "about": about})
+    current = await execute("current", asked)
 
     def make() -> dict:
-        if operation == "brief":
-            from verilore.brief import render_brief
-
-            return _plain(render_brief(current, path_prefix=request.get("path_prefix"), **options))
         if operation == "catch_up":
             from verilore.catch_up import catch_up
 

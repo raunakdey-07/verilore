@@ -535,6 +535,7 @@ async def test_lexical_scorer_never_embeds_and_reports_itself(offline_embedder):
         "embedding_texts": 0,
         "topics": 1,
         "scorer": "lexical",
+        "by_likeness": [],
         "claim_vectors_cached": 0,
         # What the ranking looked like before the gates. `scores` is what the
         # product answers from; the difference between the two is the near-miss

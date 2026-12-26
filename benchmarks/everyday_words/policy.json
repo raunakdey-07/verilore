@@ -1,0 +1,14 @@
+{
+  "frozen": true,
+  "policy": {
+    "approach": "E",
+    "minimum": 0.3,
+    "strong": 0.65,
+    "relative": 0.9,
+    "max_topics": 4,
+    "unaided": 0.45
+  },
+  "sha256": "7e89741d27f2e5621ca3f2946a8cb9a6dc21fb8bc967a6cbae2099843e5f30fc",
+  "selection_basis": "Chosen on the open half of benchmarks/everyday_words and the 157-question set. This file did not exist when the 60 questions were frozen.",
+  "heldout_sha256": "77e05babeeb0dd62d08a03865728d8ffffe50c20b57066566ab865c2dc37757a"
+}

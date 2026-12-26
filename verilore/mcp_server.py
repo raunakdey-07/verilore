@@ -501,7 +501,8 @@ async def memory_recall(
 ) -> CallToolResult:
     """Answer a question from memory: the approved line, its document and its date.
 
-    When nothing covers the question it says so: tell the person you do not know.
+    When no line clearly answers, it says so and lists the closest ones: use one only if
+    it does answer, and otherwise tell the person that the documents do not say.
     When it says that another line disagrees or that it cannot choose, report both
     lines. `path_prefix` keeps to some folders, `valid_at` asks about a moment, and
     `full` returns every id, score and quote as JSON.
@@ -632,7 +633,7 @@ async def memory_brief(
     the lines approved at that moment, for something published later.
     """
     from verilore.api.models.writing import parse_valid_at
-    from verilore.brief import render_brief
+    from verilore.brief import ABOUT, render_brief
 
     try:
         moment = parse_valid_at(valid_at)
@@ -640,13 +641,23 @@ async def memory_brief(
         return json.dumps({"detail": {"code": "invalid_request", "message": str(exc)}})
     request = MemoryRequest(corpus=corpus, path_prefix=path_prefix, valid_at=moment)
 
+    omitted = 0
+
     def lines(_operation: str, current: MemoryResponse) -> str:
-        return render_brief(
+        nonlocal omitted
+        made = render_brief(
             current, path_prefix=path_prefix, max_chars=max_chars, task=task, must=must
-        ).text
+        )
+        omitted = made.omitted
+        return made.text
 
     try:
-        return (await _execute_memory("current", request, render=lines)).content[0].text
+        result = await _execute_memory("current", request, render=lines)
+        if omitted and task and task.strip():
+            # Not every line fits, so the ones kept have to be the ones it is about.
+            request = request.model_copy(update={"about": task[:ABOUT]})
+            result = await _execute_memory("current", request, render=lines)
+        return result.content[0].text
     except ValueError as exc:
         return json.dumps({"detail": {"code": "invalid_request", "message": str(exc)}})
 

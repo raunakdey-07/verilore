@@ -11,9 +11,9 @@ import os
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Protocol
+from typing import Protocol, Sequence
 
-from verilore.api.models.memory import MemoryRequest, MemoryResponse
+from verilore.api.models.memory import Closest, MemoryRequest, MemoryResponse
 from verilore.words import mostly_another_script, words
 from verilore.api.services.read_cache import once
 
@@ -131,6 +131,50 @@ def interpret(request: MemoryRequest) -> QueryIntent:
     return QueryIntent(name, cutoff)
 
 
+def nearest(
+    full: MemoryResponse,
+    request: MemoryRequest,
+    scored: dict[str, float],
+    *,
+    beside: MemoryResponse | None = None,
+) -> list[Closest]:
+    """The lines in force that came nearest to a question nothing clearly answers.
+
+    An abstention that says only "nothing matched" leaves the reader, and the model
+    reading for them, no better off than before, when the line that settles it is often
+    the first one below the gate. Three lines are few enough to read and say which.
+    Only lines that `brief` would print are here: approved, in force and undisputed.
+
+    `beside` is an answer that is not certain. The lines it already shows are left out,
+    and there are fewer, so that the two together are what an abstention would show.
+    """
+    from verilore.api.services.memory_public import _in_scope, _prefixes
+    from verilore.api.services.memory_relevance import CANDIDATE_FLOOR, CANDIDATE_LIMIT
+
+    shown = set()
+    if beside is not None:
+        shown = {claim.claim for claim in beside.current_memories}
+        shown |= {quote for one in beside.candidates for quote in one.quotes}
+    room = max(0, CANDIDATE_LIMIT - len(shown))
+    found: dict[str, Closest] = {}
+    for claim in full.current_memories:
+        if claim.claim in shown:
+            continue
+        score = scored.get(claim.key, 0.0)
+        if score < CANDIDATE_FLOOR or claim.status != "CURRENT":
+            continue
+        if request.path and claim.path != request.path:
+            continue
+        if request.path_prefix is not None and not _in_scope(claim.path, _prefixes(request)):
+            continue
+        found.setdefault(
+            claim.claim,
+            Closest(claim_id=claim.id, claim=claim.claim, path=claim.path, score=round(score, 6)),
+        )
+    ranked = sorted(found.values(), key=lambda c: (-c.score, c.path, c.claim))
+    return ranked[:room]
+
+
 def adjudicate(
     full: MemoryResponse,
     result: MemoryResponse,
@@ -146,6 +190,7 @@ def adjudicate(
     subparts=None,
     part_winners=None,
     subpart_winners=None,
+    by_likeness: Sequence[str] = (),
     **kwargs,
 ) -> None:
     """Say how far the ranking can be trusted, and carry the near-misses with it.
@@ -359,8 +404,9 @@ def adjudicate(
         result.match_status = "confident"
         result.candidates = candidates
         return
-    if best < max(policy.minimum, 0.0) + near_floor():
-        # Weak in absolute terms, whatever beat it.
+    if best < max(policy.minimum, 0.0) + near_floor() or leader_key in by_likeness:
+        # Weak in absolute terms, whatever beat it, or close to the question without a
+        # word in common. Either may be the answer, and a reader can tell at a glance.
         result.match_status = "ambiguous"
         result.candidates = candidates
         return
@@ -648,6 +694,7 @@ def select(
     _attach(result, once(derived, "evidence", lambda: {e.id: e for e in full.evidence}))
     if not _claims(result):
         result.constraints = ["NO_RELEVANT_MEMORY"]
+        result.closest = nearest(full, request, counters.get("scored") or {})
     else:
         adjudicate(
             full,
@@ -658,7 +705,10 @@ def select(
             ranked=counters.get("ranked") or None,
             parts=interpreted.topics[1:] if len(interpreted.topics) > 1 else None,
             topic_winners=counters.get("subpart_winners"),
+            by_likeness=counters.get("by_likeness") or (),
         )
+        if result.match_status == "ambiguous":
+            result.closest = nearest(full, request, counters.get("scored") or {}, beside=result)
     note_disagreements(full, result, derived)
     return result
 
@@ -674,6 +724,73 @@ def outside_the_model(question: str) -> bool:
 
     model = os.getenv("EMBEDDING_MODEL") or DEFAULT_MODEL
     return model.endswith(DEFAULT_MODEL) and mostly_another_script(question)
+
+
+async def _known_vectors(full, db, corpus_id: str, derived: dict | None):
+    """The model, what each claim of `full` hashes to, and the vectors already kept."""
+    from verilore.api.services.claim_embeddings import (
+        load_cached,
+        representation,
+        representation_hash,
+    )
+    from verilore.api.services.embedder import Embedder
+    from verilore.api.services.memory_public import _claims
+
+    embedder = Embedder()
+    wanted = once(
+        derived,
+        "hashes",
+        lambda: {c.id: representation_hash(representation(c)) for c in _claims(full)},
+    )
+    # Every vector of this view, once all of them were found: a vector for a
+    # given text and model never changes.
+    held = f"vectors:{embedder.model_name}:{embedder.dimension}"
+    cached = (derived or {}).get(held)
+    if cached is None:
+        cached = await load_cached(db, corpus_id, wanted, embedder.model_name, embedder.dimension)
+        if derived is not None and len(cached) == len(wanted):
+            derived[held] = cached
+    return embedder, wanted, cached
+
+
+async def likeness(
+    full: MemoryResponse, about: str, *, db, corpus_id: str, derived: dict | None = None
+) -> dict[str, float] | None:
+    """How close each current claim is to `about`, or None when no model can say.
+
+    For a brief that cannot carry every line. Words alone left the cancellation rule out
+    of the brief for "a customer who erased their workspace yesterday" when the line says
+    "deleted workspaces": of 21 lines that writers needed, a brief of 300 tokens carried
+    11 by words and 15 with this.
+
+    It ranks and never decides: nothing is withheld, approved or rejected by it, and
+    without the model a brief is ranked by its words, as it was.
+    """
+    from asyncio import to_thread
+
+    import numpy as np
+
+    from verilore.api.services.claim_embeddings import representation
+    from verilore.api.services.retrieval_mode import lexical_requested
+
+    claims = full.current_memories
+    if not claims or not about.strip() or lexical_requested() or outside_the_model(about):
+        return None
+    try:
+        embedder, wanted, cached = await _known_vectors(full, db, corpus_id, derived)
+        missing = [claim for claim in claims if claim.id not in cached]
+        texts = [about, *(representation(claim) for claim in missing)]
+        asked, *made = await to_thread(embedder.embed, texts)
+        fresh = {claim.id: vector for claim, vector in zip(missing, made)}
+        rows = [fresh[c.id] if c.id in fresh else cached[c.id] for c in claims]
+        scores = np.asarray(rows, dtype=np.float64) @ np.asarray(asked, dtype=np.float64)
+    except Exception:  # noqa: BLE001 - a brief is worth having without the ranking
+        _note_degraded()
+        return None
+    if fresh:
+        await _warm_claim_cache(db, corpus_id, wanted, fresh, embedder)
+    # Four places: a kept vector and one made just now differ after the sixth.
+    return {claim.id: round(float(score), 4) for claim, score in zip(claims, scores)}
 
 
 async def query(
@@ -729,30 +846,7 @@ async def query(
     # which is the whole point of asking for this mode.
     if db is not None and corpus_id is not None and not lexical_only:
         try:
-            from verilore.api.services.claim_embeddings import (
-                load_cached,
-                representation,
-                representation_hash,
-            )
-            from verilore.api.services.embedder import Embedder
-            from verilore.api.services.memory_public import _claims
-
-            embedder = Embedder()
-            wanted = once(
-                derived,
-                "hashes",
-                lambda: {c.id: representation_hash(representation(c)) for c in _claims(full)},
-            )
-            # Every vector of this view, once all of them were found: a vector for a
-            # given text and model never changes.
-            held = f"vectors:{embedder.model_name}:{embedder.dimension}"
-            cached = (derived or {}).get(held)
-            if cached is None:
-                cached = await load_cached(
-                    db, corpus_id, wanted, embedder.model_name, embedder.dimension
-                )
-                if derived is not None and len(cached) == len(wanted):
-                    derived[held] = cached
+            embedder, wanted, cached = await _known_vectors(full, db, corpus_id, derived)
         except Exception:  # noqa: BLE001 - a cache miss or a dead model is not a failure
             embedder, cached = None, {}
 

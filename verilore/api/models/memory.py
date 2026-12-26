@@ -30,6 +30,10 @@ class MemoryRequest(Contract):
     # and pack, overriding the default withholding of draft, rejected and
     # superseded claims. Absent means the default withholding applies.
     include_states: list[str] | None = None
+    # Opt-in, for `current`: what the lines are wanted for. Every line is still
+    # returned; the answer then also says how close each is to this (`likeness`).
+    # Not sent when empty, so a server from before it still accepts the request.
+    about: str = Field(default="", max_length=2000, exclude_if=lambda v: not v)
 
     @field_validator("query")
     @classmethod
@@ -114,6 +118,15 @@ class Candidate(Contract):
     version_ids: list[str]
     path: str
     quotes: list[str]
+
+
+class Closest(Contract):
+    """An approved line near a question that nothing clearly answers. It is not an answer."""
+
+    claim_id: str
+    claim: str
+    path: str
+    score: float
 
 
 class Replaced(Contract):
@@ -237,6 +250,12 @@ class MemoryResponse(Contract):
     #: Derived from the ranking, like the other diagnostics; excluded from the
     #: digest for the same reason.
     unmatched_subparts: list[str] = Field(default_factory=list, exclude=True)
+    #: What else came near when nothing cleared the acceptance gates, or when what did is
+    #: not certain: at most three approved lines in force, best first. Not an answer.
+    closest: list[Closest] = Field(default_factory=list, exclude=True)
+    #: How close each current claim is to the request's `about`, by claim id, for a brief
+    #: that has to choose. None when nothing was asked or no model could say.
+    likeness: dict[str, float] | None = Field(default=None, exclude=True)
     #: Approved lines from other documents that `review` pairs with a line in this
     #: answer. When one states a difference, `match_status` is `ambiguous`.
     disagreements: list[Disagreement] = Field(default_factory=list, exclude=True)
@@ -262,6 +281,8 @@ class MemoryResponse(Contract):
         "match_margin",
         "candidates",
         "unmatched_subparts",
+        "closest",
+        "likeness",
         "disagreements",
         "expired_count",
         "omitted_counts",
@@ -303,9 +324,11 @@ class MemoryResponse(Contract):
             "match_margin": self.match_margin,
             "candidates": [c.model_dump(mode="json") for c in self.candidates],
             "unmatched_subparts": list(self.unmatched_subparts),
+            "closest": [c.model_dump(mode="json") for c in self.closest],
             "disagreements": [d.model_dump(mode="json") for d in self.disagreements],
             "expired_count": self.expired_count,
             "omitted_counts": dict(self.omitted_counts),
+            **({} if self.likeness is None else {"likeness": self.likeness}),
         }
 
     def public_dict(self) -> dict[str, Any]:
@@ -335,6 +358,8 @@ class MemoryWire(MemoryResponse):
     match_margin: float | None = None
     candidates: list[Candidate] = Field(default_factory=list)
     unmatched_subparts: list[str] = Field(default_factory=list)
+    closest: list[Closest] = Field(default_factory=list)
+    likeness: dict[str, float] | None = Field(default=None, exclude_if=lambda v: v is None)
     disagreements: list[Disagreement] = Field(default_factory=list)
     expired_count: int = 0
     omitted_counts: dict[str, int] = Field(default_factory=dict)

@@ -157,13 +157,18 @@ gives the same difference.
 `memory_recall` and `memory_history` answer in the short form the command line prints:
 the line, its document and version, its date, and whether the answer is clear. With
 `"full": true`, and from every other read tool, the whole object comes back, in both
-`content` and `structuredContent`. Five fields are worth an agent's attention:
+`content` and `structuredContent`. Six fields are worth an agent's attention:
 
 `match_status` is `confident`, `ambiguous` or `abstained`. Treat `ambiguous` as an
 instruction to read `candidates` rather than as an error. It means the ranking
 scored two claims too close to separate, which on the dev corpus is a correct
 warning more often than a wrong answer. It is also `ambiguous` when another approved
 line says something else.
+
+`closest` is filled when the answer is `abstained` or not certain: at most three approved
+lines that came near, best first, each with its `claim`, `path` and `score`. None of them
+is an answer until you have read it. If none answers, the documents do not say, and that is
+what to tell the person.
 
 `disagreements` names those lines: `other_claim`, `other_path` and the reasons, such
 as "different numbers: 48 / 60". Report both; do not choose.

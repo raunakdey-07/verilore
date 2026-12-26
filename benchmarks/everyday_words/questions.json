@@ -1,0 +1,189 @@
+{
+ "clinic": {
+  "half": "open",
+  "questions": [
+   {"ask": "How late can I cancel?", "line": "48 hours"},
+   {"ask": "What happens if I don't show up?", "line": "missed appointment"},
+   {"ask": "How much is a video call with the doctor?", "line": "Telehealth: Price"},
+   {"ask": "When should a new patient arrive?", "line": "20 minutes before"},
+   {"ask": "Can I get my lab results by phone?", "line": "test results over"},
+   {"ask": "Are you open on Saturday?", "line": "Monday to Friday"},
+   {"ask": "How long until my refill is ready?", "line": "2 business days"},
+   {"ask": "What does a first visit cost?", "line": "First visit"},
+   {"ask": "Can you renew my amoxicillin without seeing me?", "line": "antibiotics"},
+   {"ask": "How often do I need to come in for a controlled drug?", "line": "90 days"},
+   {"ask": "How do I get a copy of my file?", "line": "medical record"},
+   {"ask": "Can I see my teenager's chart?", "line": "turns 13"},
+   {"ask": "How long do you hold on to records?", "line": "7 years"},
+   {"ask": "What's the fee for a no-show?", "line": "missed appointment"},
+   {"ask": "cancelling an appointment", "line": "48 hours"},
+   {"ask": "Do you take insurance?", "line": null},
+   {"ask": "Is there parking?", "line": null},
+   {"ask": "Who is the head doctor?", "line": null},
+   {"ask": "Do you do vaccinations for travel?", "line": null}
+  ],
+  "tasks": [
+   {"write": "Reply to a patient asking how to cancel tomorrow's appointment", "lines": ["48 hours", "missed appointment"]},
+   {"write": "Write the FAQ entry about video visits", "lines": ["Telehealth visits last", "Telehealth: Price"]},
+   {"write": "Text a patient whose lab results are back", "lines": ["test results over"]},
+   {"write": "Answer a parent who wants their daughter's file", "lines": ["medical record", "turns 13"]},
+   {"write": "Explain why we can't renew an antibiotic online", "lines": ["antibiotics"]}
+  ]
+ },
+ "saas": {
+  "half": "open",
+  "questions": [
+   {"ask": "How do I get my money back?", "line": "Refunds go back"},
+   {"ask": "Is there a discount for paying annually?", "line": "Paying yearly"},
+   {"ask": "When will I be billed?", "line": "first day of each month"},
+   {"ask": "My card was declined, what now?", "line": "payment fails"},
+   {"ask": "Do you have student pricing?", "line": "Students"},
+   {"ask": "I removed my workspace by accident", "line": "Deleted workspaces"},
+   {"ask": "Where is my information hosted?", "line": "Frankfurt"},
+   {"ask": "How can I download everything?", "line": "export"},
+   {"ask": "What's the largest upload?", "line": "2 GB"},
+   {"ask": "API rate limit", "line": "100 requests"},
+   {"ask": "How many members can join?", "line": "500 people"},
+   {"ask": "Can I try it before buying?", "line": "trials"},
+   {"ask": "How quickly do you reply?", "line": "one business day"},
+   {"ask": "Do you need MFA?", "line": "Two-factor"},
+   {"ask": "How far back can you recover a backup?", "line": "35 days"},
+   {"ask": "Price for a team of five?", "line": "Team plan costs"},
+   {"ask": "Do you have an Android app?", "line": null},
+   {"ask": "Who founded the company?", "line": null},
+   {"ask": "Can I pay in bitcoin?", "line": null},
+   {"ask": "Is there an on-premise version?", "line": null}
+  ],
+  "tasks": [
+   {"write": "Reply to a customer whose card was declined", "lines": ["payment fails"]},
+   {"write": "Write a tweet about our student offer", "lines": ["Students"]},
+   {"write": "Answer a prospect asking about GDPR and hosting", "lines": ["Frankfurt"]},
+   {"write": "Help someone who erased their workspace yesterday", "lines": ["Deleted workspaces"]},
+   {"write": "Explain billing dates to a new customer", "lines": ["first day of each month"]},
+   {"write": "Tell a developer why their integration gets throttled", "lines": ["100 requests"]}
+  ]
+ },
+ "hr": {
+  "half": "open",
+  "questions": [
+   {"ask": "How much vacation do I have?", "line": "25 days"},
+   {"ask": "Can I roll over my leave to next year?", "line": "carry over"},
+   {"ask": "What do I do when I'm sick?", "line": "9:30"},
+   {"ask": "How long is maternity leave?", "line": "16 weeks"},
+   {"ask": "When do we get paid?", "line": "25th"},
+   {"ask": "How do I get reimbursed?", "line": "receipt"},
+   {"ask": "What's the hotel budget?", "line": "140 EUR"},
+   {"ask": "Can I book business class to New York?", "line": "economy"},
+   {"ask": "Is there money for courses?", "line": "training"},
+   {"ask": "How many days can I be remote?", "line": "from home"},
+   {"ask": "When do I get a new computer?", "line": "Laptops"},
+   {"ask": "How do I resign?", "line": "notice period"},
+   {"ask": "Bonus for recommending someone?", "line": "Referring"},
+   {"ask": "How long until I'm permanent?", "line": "Probation lasts"},
+   {"ask": "Is there a gym membership?", "line": null},
+   {"ask": "What is the dress code?", "line": null},
+   {"ask": "Who approves pay rises?", "line": null},
+   {"ask": "Do we have a pension plan?", "line": null}
+  ],
+  "tasks": [
+   {"write": "Answer an employee asking about working remotely", "lines": ["from home"]},
+   {"write": "Draft a note on claiming travel costs", "lines": ["receipt", "140 EUR", "economy"]},
+   {"write": "Reply to someone who called in sick for a week", "lines": ["doctor's note"]},
+   {"write": "Explain to a leaver how much warning they must give", "lines": ["notice period"]},
+   {"write": "Welcome email section on time off", "lines": ["25 days"]}
+  ]
+ },
+ "rental": {
+  "half": "held",
+  "questions": [
+   {"ask": "When do I have to pay?", "line": "due on the 1st"},
+   {"ask": "What if I'm late with the rent?", "line": "late charge"},
+   {"ask": "When do I get my deposit back?", "line": "21 days"},
+   {"ask": "Can I have a puppy?", "line": "small dogs"},
+   {"ask": "I want to move out", "line": "60 days"},
+   {"ask": "May I rent out my room on Airbnb?", "line": "Subletting"},
+   {"ask": "Water is dripping from the ceiling", "line": "leak"},
+   {"ask": "How fast do you fix things?", "line": "5 working days"},
+   {"ask": "Who changes the bulbs?", "line": "light bulbs"},
+   {"ask": "Can the landlord come in without asking?", "line": "24 hours"},
+   {"ask": "What day is trash collected?", "line": "Bins"},
+   {"ask": "Until when can I play music?", "line": "Quiet hours"},
+   {"ask": "Where do I park my car?", "line": "parking"},
+   {"ask": "Can I vape indoors?", "line": "Smoking"},
+   {"ask": "Is the washing machine coin operated?", "line": "laundry"},
+   {"ask": "Is there a swimming pool?", "line": null},
+   {"ask": "Which internet provider serves the building?", "line": null},
+   {"ask": "Can I paint the walls?", "line": null},
+   {"ask": "Is there an elevator?", "line": null}
+  ],
+  "tasks": [
+   {"write": "Reply to a tenant whose ceiling is dripping at midnight", "lines": ["leak"]},
+   {"write": "Remind tenants who have not paid", "lines": ["due on the 1st", "late charge"]},
+   {"write": "Answer a tenant who wants to get a kitten", "lines": ["Cats"]},
+   {"write": "Letter to a tenant who is moving out", "lines": ["60 days", "21 days"]},
+   {"write": "Notice about noisy parties", "lines": ["Quiet hours"]}
+  ]
+ },
+ "school": {
+  "half": "held",
+  "questions": [
+   {"ask": "What time does school begin?", "line": "8:40"},
+   {"ask": "My son will be late, what do we do?", "line": "after 9:00"},
+   {"ask": "How much are school dinners?", "line": "Lunch costs"},
+   {"ask": "Can I pack a peanut butter sandwich?", "line": "Nuts"},
+   {"ask": "Are mobiles allowed in class?", "line": "Phones"},
+   {"ask": "My daughter is ill today", "line": "absence"},
+   {"ask": "Can we go skiing during term?", "line": "Holidays in term"},
+   {"ask": "Can grandma collect him?", "line": "collection list"},
+   {"ask": "When do we hear about grades?", "line": "Reports are sent"},
+   {"ask": "What should she wear?", "line": "uniform"},
+   {"ask": "Is there childcare in the afternoon?", "line": "After-school"},
+   {"ask": "He threw up last night, can he come?", "line": "48 hours"},
+   {"ask": "When is homework due?", "line": "handed in"},
+   {"ask": "Who do I talk to about bullying?", "line": "class teacher"},
+   {"ask": "permission slip for the museum visit", "line": "signed form"},
+   {"ask": "Is there a school bus?", "line": null},
+   {"ask": "Who is the head teacher?", "line": null},
+   {"ask": "Do you teach Mandarin?", "line": null},
+   {"ask": "When was the school built?", "line": null}
+  ],
+  "tasks": [
+   {"write": "Text to a parent whose child vomited", "lines": ["48 hours"]},
+   {"write": "Email about bringing snacks for a birthday", "lines": ["Nuts"]},
+   {"write": "Reply to a parent who wants a week off in May for a trip abroad", "lines": ["Holidays in term"]},
+   {"write": "Letter about a museum outing", "lines": ["signed form"]},
+   {"write": "Explain what happens when a child turns up late", "lines": ["after 9:00"]}
+  ]
+ },
+ "ops": {
+  "half": "held",
+  "questions": [
+   {"ask": "Can I ship on Friday?", "line": "Monday to Thursday"},
+   {"ask": "Who has to approve a release?", "line": "one review"},
+   {"ask": "The new version is broken, what first?", "line": "Roll back"},
+   {"ask": "schema change order", "line": "Migrations"},
+   {"ask": "When do we clean up toggles?", "line": "Feature flags"},
+   {"ask": "How fast must on-call respond?", "line": "10 minutes"},
+   {"ask": "What counts as a critical incident?", "line": "SEV1 is"},
+   {"ask": "How often do we update the status page?", "line": "30 minutes"},
+   {"ask": "When is the incident write-up due?", "line": "postmortem"},
+   {"ask": "Which database holds purchases?", "line": "PostgreSQL"},
+   {"ask": "How long do users stay logged in?", "line": "expire after 12"},
+   {"ask": "What's our log retention?", "line": "14 days"},
+   {"ask": "Where do I keep an API key?", "line": "Vault"},
+   {"ask": "What's the default RPC timeout?", "line": "2 seconds"},
+   {"ask": "When does the batch run?", "line": "02:00"},
+   {"ask": "Do we use Kubernetes?", "line": null},
+   {"ask": "What is the disaster recovery site?", "line": null},
+   {"ask": "Which CDN do we use?", "line": null},
+   {"ask": "Who owns the mobile app?", "line": null}
+  ],
+  "tasks": [
+   {"write": "Plan the rollout of a new column on orders", "lines": ["Migrations", "PostgreSQL"]},
+   {"write": "Write the retry logic for calling the billing service", "lines": ["tried again twice"]},
+   {"write": "Handle a customer-visible outage", "lines": ["SEV1 is", "every 30 minutes"]},
+   {"write": "Store the token for the payment provider", "lines": ["Vault"]},
+   {"write": "Delete an old toggle", "lines": ["Feature flags"]}
+  ]
+ }
+}
