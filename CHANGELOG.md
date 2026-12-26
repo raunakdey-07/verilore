@@ -4,6 +4,18 @@ All notable public releases are listed here. Milestone identifiers are
 preserved inside each release entry and map to the public semantic version
 through [`docs/release-map.md`](docs/release-map.md).
 
+## [Unreleased]
+
+### Changed
+
+- **The README and the website give each result on its own.** They added the 16 wrong
+  drafts that `check` calls wrong to the 42 it only lists for a person, and said 58 of 65.
+  The website also said 82 of 90 questions without saying that 43 were given as the answer.
+- **The README no longer sets a brief beside the same documents cut to size**, which is a
+  weak thing to beat, and says that nobody has measured whether a model writes better with
+  a brief ([#207](https://github.com/raunakdey-07/verilore/issues/207)).
+- **[When to use it](docs/when-to-use.md) says when a filtered search is enough.**
+
 ## [v0.12.5] - 2026-12-26
 
 A running agent is told when what it knows has changed, a document can say what it

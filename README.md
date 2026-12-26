@@ -209,14 +209,17 @@ that verifies offline, with no database, model or network.
 | 90 everyday questions: the approved line that answers is shown | 30 | **82** |
 | ... given as the answer, and not as a close line | 30 | 43 |
 | 24 questions the documents do not answer: answered anyway | 4 | 4 |
-| 65 drafts with one fact wrong: called wrong, or shown beside the line | 16 | **58** |
+| 65 drafts with one fact wrong: called wrong | 16 | 16 |
+| ... listed for a person, beside the approved line | 0 | **42** |
+| ... passed in silence | 49 | **7** |
 | 65 correct drafts: called wrong | 2 | 2 |
 
 Those are [short documents and questions written by one person](benchmarks/everyday_words/README.md),
 so they show that a change helped, not what to expect on yours. On a kit of brand rules, a
 500-token brief carries 44 of the 47 rules eight writing tasks need and none of the 13
-lines that must not reach a model; the same kit cut to 500 tokens carries 22 rules and 32
-such lines ([measured](benchmarks/governed_context/hard/measures.md)). The older research
+lines that must not reach a model ([measured](benchmarks/governed_context/hard/measures.md)).
+Whether a model writes better with a brief than without one is
+[not measured yet](https://github.com/raunakdey-07/verilore/issues/207). The older research
 sets, with what they found wrong, are in [Status](docs/STATUS.md).
 
 ## Read next
