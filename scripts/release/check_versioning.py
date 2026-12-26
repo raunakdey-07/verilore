@@ -165,11 +165,13 @@ def main() -> None:
 
     # v0.10.0 was once staged during M016 and folded into v0.9.0; it is now a real
     # release, so the absence checks were removed.
-    require(pyproject, r'^version = "0\.12\.4"$', "package version is v0.12.4")
-    require(changelog, r"^## \[v0\.12\.4\]", "v0.12.4 changelog entry")
-    require(changelog, r"^### Upgrading from v0\.12\.3$", "v0.12.4 leads with its upgrade notes")
-    require_absent(changelog, r"RELEASE-DATE", "the v0.12.4 entry has no date yet")
+    require(pyproject, r'^version = "0\.12\.5"$', "package version is v0.12.5")
+    require(changelog, r"^## \[v0\.12\.5\]", "v0.12.5 changelog entry")
+    require(changelog, r"^### Upgrading from v0\.12\.4$", "v0.12.5 leads with its upgrade notes")
+    require_absent(changelog, r"RELEASE-DATE", "the v0.12.5 entry has no date yet")
     # A patch release may not erase the one it follows.
+    require(changelog, r"^## \[v0\.12\.4\]", "v0.12.4 changelog entry")
+    require(changelog, r"^### Upgrading from v0\.12\.3$", "v0.12.4 keeps its upgrade notes")
     require(changelog, r"^## \[v0\.12\.3\]", "v0.12.3 changelog entry")
     require(changelog, r"^### Upgrading from v0\.12\.2$", "v0.12.3 keeps its upgrade notes")
     require(changelog, r"^## \[v0\.12\.2\]", "v0.12.2 changelog entry")

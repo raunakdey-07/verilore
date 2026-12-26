@@ -4,6 +4,133 @@ All notable public releases are listed here. Milestone identifiers are
 preserved inside each release entry and map to the public semantic version
 through [`docs/release-map.md`](docs/release-map.md).
 
+## [v0.12.5] - 2026-12-26
+
+A running agent is told when what it knows has changed, a document can say what it
+replaces, and people get answers to questions in their own words. `verilore init` needs no
+container. The README, the website and the guides are rewritten around what Verilore is for:
+holding an AI to your documents, before it writes, while it works and after.
+
+### Upgrading from v0.12.4
+
+- **Run `verilore init` after you upgrade.** It applies migration
+  `019_erase_one_document`, which replaces the database function that erases a corpus and
+  adds one that erases a document. If several tenants share your server, do it now: see
+  Security below.
+- **An existing database is kept.** `init` goes on using the container an earlier Verilore
+  made. A new install gets a PostgreSQL in `~/.verilore` and no container.
+- **Sync your folders once.** Some documents get a new version, though their files did not
+  change, because more of them is read:
+  - Unticked tasks and lines that start with TODO or TBD become drafts, and struck-out
+    text is no longer read.
+  - A nested list item is a line of its own, read with the item above it.
+  - A document whose own `Status` line or section says superseded, deprecated or rejected
+    is withheld, and one that says proposed is a draft.
+  - A document that says it supersedes or amends another now does. The sync names each
+    line that stops being served.
+  - Documents whose frontmatter was refused before (Obsidian, Hugo, Jekyll) are read.
+  - In an Open Knowledge Format folder, what an agent wrote is a draft until a person has
+    checked it.
+
+  `verilore review` lists what waits for you after the sync.
+- **`recall` answers more, and words a refusal differently.** Its text is "No approved line
+  clearly answers that." or "No approved line is about that."; the JSON still has
+  `NO_RELEVANT_MEMORY` and `match_status`. An answer that shares no word with the question
+  is `ambiguous`. `MEMORY_QUERY_UNAIDED=0.65` brings the old bar back.
+- **`check` finds and lists more.** A statement that repeats a replaced line is a finding,
+  so a draft that passed may not pass now. Values it cannot place are listed, and do not
+  change the exit code.
+- **An assistant is offered six MCP tools instead of nineteen.** `VERILORE_MCP_TOOLS=all`
+  offers the rest. `memory_recall` and `memory_history` answer in the short form unless
+  `full` is set; the nested `request` form is unchanged.
+- **Seven commands go away in 0.13**: `ask`, `summarize`, `interview`, `related`,
+  `timeline`, `ingest` and `search`. Each needs a running server and says what to use
+  instead.
+- **`verilore.api.services` no longer re-exports names.** Import from the module that
+  defines them.
+- **The Docker image no longer installs torch**, and `docker-compose.yml` starts Ollama only
+  with `--profile llm`.
+
+### Security
+
+- **Erasing a corpus did not check the scope token.** Where scope tokens are enforced, a
+  database role that could read nothing of another tenant's could still erase it with
+  `mindpalace_erase_corpus`. Migration 019 makes both erasure functions verify the token.
+  This matters only where several tenants share a server and something can already run SQL
+  as the application's role.
+- **A password in a synced file can be erased.** `verilore corpus forget CORPUS PATH --yes`
+  removes every version of one document. The archive kept what the file used to say, and
+  the only way to remove it was to erase the corpus
+  ([steps](docs/deletion-and-erasure.md#a-password-got-into-a-synced-file)).
+
+### Added
+
+- **`verilore hook`, for Claude Code and Codex.** A session starts with the approved lines. A
+  prompt brings the approved lines about it, and names any line the session was given that
+  no longer holds, with what replaced it. A file the agent writes is compared with approved
+  memory. `--settings` prints the block to paste. `client.memory.catch_up(known=...)` does
+  the same for an agent of your own.
+- **`supersedes:` and `amends:`.** A newer document takes a whole older one out of service,
+  or only the lines it restates. Both work in frontmatter, on a line of their own and the
+  way decision records write them, and the older document may say it instead.
+- **`verilore init` brings its own PostgreSQL.** Nothing else has to be installed. Where it
+  does not run (it needs AVX2, or SVE on ARM Linux), `init` says so and uses Podman or
+  Docker.
+- **The closest lines.** When no approved line clearly answers, `recall` shows up to three
+  that came near, and says that they may not answer. The object has them as `closest`.
+- **A pull request gate to copy**: a wrong price or a replaced decision is a red check on
+  the line that has it ([the job](docs/integration/ci-gate.md)).
+- **`check` reads more**: a repeated replaced line; seconds, minutes, file sizes, mg and ml,
+  "9 €", business days, rates, and counts of the same thing. It lists a number the sources
+  disagree on, and a time, weekday, month, day of the month or duration in words that it
+  could not place.
+- **A benchmark of everyday words**: 114 questions, 31 writing tasks and 130 drafts about
+  eight kinds of short document ([results](benchmarks/everyday_words/README.md)).
+
+### Fixed
+
+- **`recall` refused questions it had the answer to.** "How late can I cancel?" found the
+  cancellation line and said that nothing matched, because the two share no word. Of 90
+  everyday questions the line that answers was shown for 30, and is for 82. The 157-question
+  set goes from 123 to 128, and the frozen 60 stay at 45.
+- **`brief --task` left out the line the task needed** when not everything fitted and the
+  line used other words. A brief of 300 tokens carries 33 of 40 such lines, and carried 19.
+- **"No problems found" about a wrong value.** Of 65 drafts with one fact wrong, 49 passed in
+  silence in v0.12.4. 7 do now: 16 are called wrong as before, and 42 are listed beside the
+  approved line.
+- **A small brief left out the rules every task has to follow** when the task had many lines
+  of its own. A sixth of the room is kept for them.
+- **`recall` gave one of two approved lines that disagree, with "clear answer".** It names
+  both, and a brief prints them apart.
+- **Lines that were never decided were served**: unticked tasks, TODO, struck-out text.
+- **A replaced decision was served as current** when its status was in its text, and an
+  accepted one was held as a draft beside files that say `status: approved`.
+- **13 of 14 ordinary forms of frontmatter lost the whole document.**
+- **Decision records disagreed with each other over their own dates.**
+- **A question in Hindi, Bengali or Tamil found nothing**, because vowel signs were cut out
+  of words.
+- **`history` showed a proposal and an approved line alike.** It says which was never
+  approved.
+- **A price printed without the name of its plan** beside a sibling that had one.
+- **The Docker image crashed as it started**, since v0.11.0.
+- **A call from an application closed its database connections and switched off its
+  loggers.**
+- **`verilore ingest docs`, `verilore search` and `verilore init` without a writable home
+  ended in a traceback or "Connection refused".** Each says what to run.
+- **The README quoted 131 of 157 as the current accuracy.** That was v0.8.0's.
+
+### Faster
+
+- A command that reads starts the background process for the next one, and does not load
+  the database code when that process answers: a second `recall` takes about 0.25 s.
+- At 25,000 lines a later `recall` takes 0.35 s, a `brief` 1.4 s and a `check` 1.5 s.
+
+### Not changed
+
+- **A model's result with and without a brief is still not measured**
+  ([#207](https://github.com/raunakdey-07/verilore/issues/207)).
+- `check` compares values and banned words. A wrong claim in other words passes.
+
 ## [v0.12.4] - 2026-12-23
 
 New installs work again, and what Verilore serves and checks is closer to what
