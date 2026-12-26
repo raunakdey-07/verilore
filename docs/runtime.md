@@ -227,9 +227,9 @@ of those. `tests/test_lexical_mode.py` asserts both halves — that the imports 
 not happen, and that the command is measurably faster because of it — so the mode
 cannot quietly become a slower way of doing the same thing.
 
-The bound on that second half was 2x when this was written and is 1.33x now,
-because the saving is the model load and the default load is about 0.4 s rather
-than six. Measured on the default backend: 1.71 s against 0.65 s here, and 0.83 s
+That second half asked for 2x when this was written. It now asks only that lexical
+mode is faster, because the saving is the model load, the default load is about 0.4 s
+rather than six, and a busy test machine slows both. Measured on the default backend: 1.71 s against 0.65 s here, and 0.83 s
 against 0.46 s on a GitHub runner. The import-table half is the one that gates.
 
 ### What it is good for

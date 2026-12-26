@@ -106,6 +106,9 @@ class SyncSummary:
     #: Documents withheld because their own text says `Status: Superseded`,
     #: rejected or proposed. `status: approved` in the frontmatter serves one anyway.
     withdrawn: list[str] = field(default_factory=list)
+    #: Documents held as drafts because they say an agent wrote them (`generated.by`) and
+    #: name no person who has checked them since (`verified`).
+    unchecked: list[str] = field(default_factory=list)
     #: What documents of the folder replace in others: `by`, `of`, `kind` ("supersedes"
     #: for the whole document, "amends" for the `lines` it restates) and `since`.
     replaced: list[dict] = field(default_factory=list)
@@ -1267,6 +1270,35 @@ class MemoryClient:
         response = self.current(corpus, "", **scope)
         return render_brief(response, path_prefix=path_prefix, **options)
 
+    def catch_up(
+        self,
+        corpus: str | None = None,
+        *,
+        known: "list[str] | tuple[str, ...]" = (),
+        task: str | None = None,
+        path_prefix: str | list[str] | None = None,
+        max_tokens: int = 2000,
+        changes_only: bool = False,
+    ):
+        """What changed for a model that was already told the lines in `known`.
+
+        For a session that lasts: a brief at the start, then this before each request.
+        Returns a `verilore.catch_up.CatchUp`: `text` to add to the context (empty when
+        there is nothing to say), `lines` to add to `known`, and `gone`, the lines of
+        `known` that no longer hold, which `text` names with what replaced them.
+        `changes_only` leaves out the lines that are merely new.
+        """
+        from verilore.catch_up import catch_up
+
+        options = dict(
+            known=list(known), task=task, max_tokens=max_tokens, changes_only=changes_only
+        )
+        made = self._made_by_runtime("catch_up", corpus, options, path_prefix=path_prefix)
+        if made is not None:
+            return made
+        response = self.current(corpus, "", path_prefix=path_prefix)
+        return catch_up(response, path_prefix=path_prefix, **options)
+
     def check(
         self,
         draft: str,
@@ -1723,6 +1755,7 @@ class Verilore:
             unmarked=list(result.get("unmarked", [])),
             promoted=list(result.get("promoted", [])),
             withdrawn=list(result.get("withdrawn", [])),
+            unchecked=list(result.get("unchecked", [])),
             replaced=list(result.get("replaced", [])),
         )
 

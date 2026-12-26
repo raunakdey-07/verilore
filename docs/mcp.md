@@ -113,6 +113,45 @@ not reported. "No problems found" covers only these exact checks; the rules none
 of them can test ("Never claim health benefits", "Use Indian English spelling")
 are listed after it under "Needs a reviewer", and tone and voice are a reviewer's.
 
+## Without it asking
+
+A tool only helps when the model calls it, and one that is sure of an old answer does
+not. Claude Code and Codex can run a command at fixed moments and add what it prints to
+the model's context. `verilore hook` is that command:
+
+```bash
+verilore hook --corpus handbook --settings
+```
+
+It prints the block to paste into `.claude/settings.json` for Claude Code, or
+`.codex/hooks.json` for Codex, which asks you to approve new hooks before it runs them.
+`--sync docs/` reads that folder into the corpus each time a session starts, and
+`--path-prefix` keeps to one folder of it.
+
+| When | What the model is given |
+| --- | --- |
+| A session starts | everything in force, or only the general rules when that is too long |
+| A prompt is sent | approved lines about it that this session has not had, and any line it was given that no longer holds |
+| A `.md`, `.txt`, `.html` or similar file is written | where its text differs from approved memory |
+
+The second is what a long session needs. When the refund window changes at noon, the
+morning's answer is still in the model's context, so the next prompt carries:
+
+```text
+These lines were given earlier in this session and are no longer in force:
+- Refunds are accepted within 30 days of delivery.
+  Now: Refunds are accepted within 14 days of delivery. [refunds.md]
+```
+
+Most prompts add nothing. No model is called, and nothing leaves your machine except to
+the agent that asked. Which lines each session has had is kept beside the background runtime's own files,
+readable by you only, for 14 days at most. If the database cannot be reached the agent
+works on without it, and you are told when the session starts.
+
+It informs a model and does not force one. To stop a wrong value from being merged, run
+`verilore check` in CI. In your own agent, `client.memory.catch_up(corpus, known=lines)`
+gives the same difference.
+
 ## What comes back
 
 `memory_recall` and `memory_history` answer in the short form the command line prints:

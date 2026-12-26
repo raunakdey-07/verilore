@@ -240,22 +240,62 @@ class _Said:
     label: str | None
     negated: bool
     verb: str
+    own: bool
 
 
 def _said(line: dict[str, str]) -> _Said:
     text = line["claim"]
     return _Said(
-        line, _terms(text), _numbers(text), _label(text), bool(_NEGATION.search(text)), _verb(text)
+        line,
+        _terms(text),
+        _numbers(text),
+        _label(text),
+        bool(_NEGATION.search(text)),
+        _verb(text),
+        about_the_document(text) is not None,
     )
 
 
 _verb = per_line(_instruction)
+
+#: Lines about the document that states them. Every decision record has its own date.
+_ABOUT_THE_DOCUMENT = re.compile(
+    r"^\W*(date|status|state|version|revision|authors?|owners?|deciders?|reviewers?|"
+    r"approvers?|approved by|created|(?:last )?updated|(?:effective|review) date|tags?|id)\W*:",
+    re.IGNORECASE,
+)
+
+
+def about_the_document(text: str) -> str | None:
+    """The field, when a line gives a document's own date, status, owner or number.
+
+    Two documents that differ in one of these do not disagree about anything.
+    """
+    match = _ABOUT_THE_DOCUMENT.match(text)
+    return match.group(1).lower() if match else None
+
+
+def own_fields(claims: Iterable[Any]) -> set[str]:
+    """The fields that each document fills in for itself: "Date", in a folder of decisions.
+
+    One document that says "Date: 7 November" may be an event's brief, and a poster with
+    another date is wrong. When several documents give one, it is about each of them.
+    """
+    stated: dict[str, set[str]] = {}
+    for claim in claims:
+        name = about_the_document(str(_get(claim, "claim", "")))
+        if name:
+            stated.setdefault(name, set()).add(str(_get(claim, "path", "")))
+    return {name for name, paths in stated.items() if len(paths) > 1}
 
 
 def _compared(a: _Said, b: _Said, weight) -> tuple[list[str], float]:
     """Why two lines should be compared, and how alike they are. No reason, no pair."""
     if a.label and b.label and a.label != b.label:
         # Two rows of a table, about two different things.
+        return [], 0.0
+    if a.own and b.own:
+        # "Date: 2026-03-01" and "Date: 2026-04-12": each is about its own document.
         return [], 0.0
     shared = a.words & b.words
     if not shared:
@@ -448,13 +488,18 @@ def past_dates(claims: Iterable[Any], *, today: date | None = None) -> list[dict
     `valid_until` ends a line, and campaign briefs rarely have one. Nothing here
     ends anything, because "Kaveri opened its first café on 12 June 1998" is
     history, not a deadline. A line that already has a `valid_until`, or names
-    no year ("ends on 31 January"), is not listed. Each item is the line's
+    no year ("ends on 31 January"), is not listed. Nor is "Date: 2026-03-01" where every
+    document has a date of its own (`own_fields`). Each item is the line's
     `{"id", "claim", "path"}` and the `date` as written.
     """
     today = today or datetime.now(timezone.utc).date()
+    claims = list(claims)
+    fields = own_fields(claims) - {"review date"}
     found: list[dict[str, str]] = []
     for claim in claims:
         if _get(claim, "valid_until"):
+            continue
+        if about_the_document(str(_get(claim, "claim", ""))) in fields:
             continue
         dates = _full_dates(str(_get(claim, "claim", "")))
         if not dates:

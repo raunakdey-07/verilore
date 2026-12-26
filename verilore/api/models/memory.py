@@ -116,6 +116,13 @@ class Candidate(Contract):
     quotes: list[str]
 
 
+class Replaced(Contract):
+    """A line that stopped holding, and the one in force that took its place."""
+
+    was: str
+    now_id: str
+
+
 class Disagreement(Contract):
     """An approved line that `review` pairs with one in the answer.
 
@@ -233,6 +240,9 @@ class MemoryResponse(Contract):
     #: Approved lines from other documents that `review` pairs with a line in this
     #: answer. When one states a difference, `match_status` is `ambiguous`.
     disagreements: list[Disagreement] = Field(default_factory=list, exclude=True)
+    #: What the lines in `current_memories` replaced, for `check`: a draft that repeats
+    #: a replaced line is wrong however well it reads. Only for a `current` answer.
+    replaced: list[Replaced] = Field(default_factory=list, exclude=True)
     #: Approved claims in scope that `current` and `pack` left out because their
     #: `valid_until` has passed. A diagnostic like the others: it lets a brief
     #: say "2 expired" without changing a byte of what was answered.

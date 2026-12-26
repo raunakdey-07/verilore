@@ -41,6 +41,7 @@ from functools import lru_cache
 from typing import Any, Iterable
 
 from verilore.memo import per_line
+from verilore.review import about_the_document, own_fields
 from verilore.words import (
     INDIC_STOPWORDS,
     LETTERS,
@@ -67,7 +68,8 @@ __all__ = [
 class Finding:
     """One way a draft breaks one approved claim."""
 
-    #: "banned", "number" (differs from an approved value), "bound" (past a
+    #: "banned", "replaced" (states what a newer approved line replaced),
+    #: "number" (differs from an approved value), "bound" (past a
     #: limit a rule sets, such as "under 48 hours"), "unsupported" (a price,
     #: percentage or date no approved line states) or "limit" (longer, or with
     #: more hashtags or emojis, than the channel allows).
@@ -1410,6 +1412,7 @@ def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
     if not facts:
         return []
     weights = _weights(facts)
+    fields = own_fields(claims)
     units = _statements(draft)
     findings: list[Finding] = []
     for index, statement in enumerate(units):
@@ -1418,6 +1421,9 @@ def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
         written = [value for value in _values(statement) if value[2] not in deltas]
         if not written:
             continue
+        # Where every document has its own date, a draft's is not another document's.
+        own = about_the_document(statement)
+        own = own if own in fields else None
         alone = _subject(statement)
         before = units[index - 1] if index else ""
         with_before = _subject(f"{before} {statement}") if before else frozenset()
@@ -1446,7 +1452,7 @@ def _number_findings(draft: str, claims: list[dict[str, str]]) -> list[Finding]:
             agreed = False
             for fact in facts:
                 mine = [v for v in fact.values if v[0] == kind]
-                if not mine:
+                if not mine or (own and about_the_document(fact.claim["claim"]) == own):
                     continue
                 score = max(_about(fact, words, weights.get(kind, {})) for words in windows)
                 if not score:
@@ -1938,6 +1944,7 @@ def _unsupported_findings(
         if parts is not None:
             lines.append(_Fact(claim, *parts))
     weights = _weights(lines)
+    fields = own_fields(claims)
     statements = _statements(draft)
     findings: list[Finding] = []
     seen: set[str] = set()
@@ -1952,6 +1959,9 @@ def _unsupported_findings(
             continue
         having = [part for part in statements if exact in part]
         statement = having[min(nth, len(having) - 1)] if having else draft
+        if about_the_document(statement) in fields:
+            # When a draft was written is for its writer to say.
+            continue
         about = []
         words = _subject(statement)
         delta = exact in _deltas(statement)
@@ -2734,7 +2744,14 @@ def check_draft(
                     near=draft,
                 )
             )
-    for finding in _number_findings(draft, claims):
+    numbers = _number_findings(draft, claims)
+    for finding in _replaced_findings(draft, claims, _get(current, "replaced", []) or []):
+        # "3 times" where the line now says "5 times" is told as a number, once.
+        if not any(
+            other.quote in finding.quote or finding.quote in other.quote for other in numbers
+        ):
+            add(finding)
+    for finding in numbers:
         add(finding)
     for finding in _count_findings(draft, claims):
         add(finding)
@@ -2778,6 +2795,93 @@ def check_draft(
             )
         ),
     )
+
+
+#: A sentence that tells what used to be so, or that it is not so now, states nothing old.
+_PAST = re.compile(
+    r"(?<![\w'])(?:not|no longer|never|instead of|rather than|was|were|had|used to|until|"
+    r"formerly|previously|originally|earlier|before|old|legacy|former|history|historical|"
+    r"replac\w+|supersed\w+|retir\w+|deprecat\w+|migrat\w+|mov(?:e|ed|ing) (?:from|off|away)|"
+    r"switch\w*|chang\w+|dropp?\w*|remov\w+|to be|isn['’]t|aren['’]t|don['’]t|"
+    r"won['’]t|if|unless|whether|versus|vs|compared)(?![\w'])",
+    re.IGNORECASE,
+)
+
+
+def _replaced_findings(draft: str, claims: list[dict[str, str]], replaced: Any) -> list[Finding]:
+    """Statements of the draft that repeat a line a newer one replaced.
+
+    "Orders are stored in MySQL 8" has no number that differs from an approved one, and a
+    person who knows the decision was replaced sees at once that it is wrong. The archive
+    knows too. A statement repeats the old line when it says what only the old line said
+    (MySQL), about the same thing (orders, stored), and nothing that only the new one says
+    (PostgreSQL). One that no approved line contradicts by itself is left alone: the words
+    may still hold somewhere else.
+    """
+    from verilore.review import _numbers, _terms
+
+    if not replaced:
+        return []
+    by_id = {claim["id"]: claim for claim in claims}
+    bags = {claim["id"]: _terms(claim["claim"]) for claim in claims}
+    stated = [
+        (statement, _terms(statement), _numbers(statement))
+        for statement in _statements(draft)
+        if not _PAST.search(statement)
+    ]
+    found = []
+    for one in replaced:
+        now = by_id.get(str(_get(one, "now_id", "")))
+        if now is None:
+            continue
+        was = str(_get(one, "was", ""))
+        before, after = _terms(was), bags[now["id"]]
+        only_before, only_after, shared = before - after, after - before, before & after
+        # Words have to differ on both sides: a line that only grew still holds, and one
+        # whose number changed is found as a number.
+        if not only_before or not only_after or not shared:
+            continue
+        old_numbers = _numbers(was) - _numbers(now["claim"])
+        # What the line is about comes first in it: "Orders are stored in MySQL" says
+        # nothing about where events are stored.
+        subject = next(term for word in was.split() for term in _terms(word) if term in shared)
+        for statement, words, numbers in stated:
+            if subject not in words or not only_before <= words or only_after & words:
+                continue
+            about = shared & words
+            said = len(only_before) + bool(old_numbers & numbers)
+            if 2 * len(about) < len(shared) or len(about) + said < 3:
+                continue
+            if any(only_before | about <= bag for bag in bags.values()):
+                continue  # another approved line says it
+            quote = _span(statement, only_before, old_numbers)
+            found.append(
+                Finding(
+                    "replaced",
+                    now["id"],
+                    now["claim"],
+                    now["path"],
+                    quote,
+                    f'The draft says "{quote}", from a line that has been replaced: "{was}"',
+                    expected=now["claim"],
+                    near=statement,
+                )
+            )
+    return found
+
+
+def _span(statement: str, words: frozenset[str], numbers: frozenset[str]) -> str:
+    """The part of a statement that holds these words: "MySQL 8"."""
+    from verilore.review import _WORD, _terms
+
+    places = [match for match in _WORD.finditer(statement) if _terms(match.group(0)) & words]
+    if not places:
+        return statement
+    start, end = places[0].start(), places[-1].end()
+    after = re.match(r"\s+(\d+(?:[.,]\d+)*)", statement[end:])
+    if after and after.group(1).replace(",", "") in numbers:
+        end += after.end()
+    return statement[start:end]
 
 
 @per_line
@@ -3104,6 +3208,8 @@ def render_feedback(check: Check) -> str:
                 # model removes #tea and keeps the other three.
                 what = f"{_CLASS_NAMES[kind]} (such as {finding.quote})"
             lines.append(f"- Remove {what}. Approved rule: {finding.claim}")
+        elif finding.kind == "replaced":
+            lines.append(f'- Correct "{finding.quote}": it was replaced. Approved: {finding.claim}')
         elif finding.kind == "limit":
             count, unit = finding.quote.split(" ", 1)
             plural = unit if unit.endswith("s") else unit + "s"
