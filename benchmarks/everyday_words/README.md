@@ -36,5 +36,24 @@ The two older question sets were scored as well. The 157 go from 123 to 128. The
 stay at 45, with none of the ten that have no answer answered; `policy.json` is the policy
 that run names.
 
+## Drafts
+
+`drafts.json` has 65 correct drafts in everyday words, and each again with one fact
+wrong. 48 were used while the check was changed. The other 17, about two more sets of
+documents (`more/`), were written afterwards, and led to one fix.
+
+| `verilore check` | v0.12.4 | now |
+|---|---|---|
+| wrong drafts called wrong | 16/65 | 16/65 |
+| ... listed for a person, beside the approved line | 0 | **42** |
+| ... passed in silence | 49 | **7** |
+| right drafts called wrong | 2/65 | 2/65 |
+| right drafts with a value listed | 0 | 3 |
+
+`check` runs no model and calls a draft wrong only when the approved line's own words are
+in it. In everyday words that is a quarter of them. What it can do for the rest is not say
+"no problems" and stop: it names the value and the line to read it against. The two right
+drafts it calls wrong are letters that mention a date no approved line states.
+
 These are small documents and one person wrote every question, so the numbers say that a
 change helped or hurt. They are not the accuracy to expect on yours.

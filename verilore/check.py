@@ -41,6 +41,7 @@ from functools import lru_cache
 from typing import Any, Iterable
 
 from verilore.memo import per_line
+from verilore.moments import moments
 from verilore.review import about_the_document, own_fields
 from verilore.words import (
     INDIC_STOPWORDS,
@@ -48,6 +49,7 @@ from verilore.words import (
     NOT_AFTER_WORD,
     NOT_BEFORE_WORD,
     composed,
+    stem,
 )
 
 __all__ = [
@@ -2069,7 +2071,8 @@ _COUNT = re.compile(
 )
 _RATE_UNITS = {"s": "second", "sec": "second", "min": "minute", "h": "hour", "hr": "hour"}
 _RATE = re.compile(
-    rf"(?<![\w.,/$€£₹-])(?P<n>{_AMOUNT})\s?(?:[a-z]+\s+)?(?:[a-z]+\s*)?(?:\bper\s+|/\s?)"
+    rf"(?<![\w.,/$€£₹-])(?P<n>{_AMOUNT})\s?(?:[a-z]+\s+)?(?:[a-z]+\s*)?"
+    r"(?:\b(?:per|an?|each|every)\s+|/\s?)"
     r"(?P<unit>second|sec|s|minute|min|hour|hr|h|day|week|month|year)\b"
 )
 _VERSION = re.compile(r"\b(?P<name>[A-Z][A-Za-z+#]*)\s+v?(?P<n>\d+(?:\.\d+)*)(?![\w%,.-]*\w)")
@@ -2244,11 +2247,47 @@ def _measures(text: str) -> tuple[tuple[str, str, str], ...]:
     return _values(text) + _tallies(text)
 
 
+def _stated(text: str) -> tuple[tuple[str, str, str], ...]:
+    """Every value a person can compare: the amounts, and the times, days and months."""
+    return _measures(text) + moments(text)
+
+
+#: Words that say when and not what about: a line about a year's notice is not about
+#: everything else that happens in a year.
+_CALENDAR = frozenset(stem(word) for word in "day days week weeks month months year years".split())
+
+
+def _topic(text: str, values: Iterable[tuple[str, str, str]]) -> frozenset[str]:
+    """What a sentence is about once its values are gone, whatever form the words are in.
+
+    `_subject` keeps "cancel" and "cancelled" apart, which is safe where a shared word
+    makes a finding. Here it only brings a line to a reader.
+    """
+    values = tuple(values)
+    for _kind, _value, exact in moments(text):
+        text = text.replace(exact, " ")
+    text = _without(text, [one for one in values if one[0].split(":")[0] in ("count", "rate")])
+    for _kind, pattern in _VALUES:
+        text = pattern.sub(" ", text)
+    words = (word.lower() for word in _WORD.findall(composed(text)))
+    kept = {stem(word) for word in words if word not in _STOP and len(word) > 1}
+    return (frozenset(kept) - _CALENDAR) | frozenset(_BARE_NUMBER.findall(text))
+
+
 @per_line
 def _measured(text: str, section: str) -> tuple[tuple, frozenset[str]]:
     """An approved line's numbers, and the words that say what they are about."""
-    numbers = _measures(text)
-    return numbers, _subject(f"{section} {_without(text, numbers)}") if numbers else frozenset()
+    values = _stated(text)
+    return values, _topic(f"{section} {text}", values) if values else frozenset()
+
+
+def _states(kind: str, value: str, other_kind: str, other: str) -> bool:
+    """`_same_amount`, except that 30 days is not a month: one is near enough to the other
+    not to be called wrong, and too far from it to be passed over in silence."""
+    long = [one.removeprefix("duration:") in ("month", "year") for one in (kind, other_kind)]
+    if kind.startswith("duration:") and long[0] != long[1]:
+        return False
+    return _same_amount(kind, value, other_kind, other)
 
 
 def _not_compared(
@@ -2263,13 +2302,18 @@ def _not_compared(
     "Refunds are open for 60 days" shares one word with "Customers can ask for a
     refund within 30 days", too few to call it wrong, so it passed under "No
     problems found". It is listed with the approved line nearest to it, for a
-    person. A number is settled by a finding, by an approved line that shares a word
-    and states it, by a limit it keeps to, or by the request. A number about
-    something no approved line with a number mentions is not listed: memory is
+    person, and with the line that states the same amount if there is one: "Your video
+    visit costs $60" is nearest in words to the price of a missed appointment, and right
+    by the price of telehealth.
+
+    Times, days of the week, months, days of the month and durations in words are listed
+    the same way (`verilore.moments`). A value is settled by a finding, by an approved line
+    that shares a word and states it, by a limit it keeps to, or by the request. A value
+    about something no approved line with such a value mentions is not listed: memory is
     silent on it.
     """
     settled = {quote.casefold() for quote in settled}
-    given = [found for text in also for found in _measures(text)]
+    given = [found for text in also for found in _stated(text)]
     lines = []
     count: dict[str, int] = {}
     for claim in claims:
@@ -2291,11 +2335,15 @@ def _not_compared(
     found: list[dict[str, Any]] = []
     listed: set[str] = set()
     for index, statement in enumerate(units):
-        numbers = _measures(statement)
+        numbers = _stated(statement)
         if not numbers:
             continue
-        own = _subject(_without(statement, numbers))
-        before = _subject(" ".join(units[max(0, index - 2) : index]))
+        own = _topic(statement, numbers)
+        earlier = " ".join(units[max(0, index - 2) : index])
+        before = _topic(earlier, _stated(earlier))
+        # The first half of the same sentence: "As a new patient, get here 10 minutes early".
+        previous = units[index - 1].rstrip() if index else "."
+        opening = frozenset() if previous.endswith((".", "!", "?")) else _topic(previous, ())
         deltas = _deltas(statement)
         for kind, value, exact in numbers:
             quote = exact.casefold()
@@ -2305,11 +2353,11 @@ def _not_compared(
                 continue
             if kind in UNSUPPORTED_KINDS and not unsupported:
                 continue
-            if any(_same_amount(kind, value, k, v) for k, v, _t in given):
+            if any(_states(kind, value, k, v) for k, v, _t in given):
                 continue
             near = [(line, shared) for line in lines if (shared := line[2] & (own | before))]
             if any(
-                _same_amount(kind, value, k, v)
+                _states(kind, value, k, v)
                 for (_c, numbers_, _w), _s in near
                 for k, v, _t in numbers_
             ):
@@ -2323,17 +2371,31 @@ def _not_compared(
                 continue
             family = kind.split(":")[0]
             # Only a line with a number of the same sort helps a reader: a duration for
-            # a duration, and a count of the same thing for a count.
-            nearest = [
-                (any(k == kind for k in kinds), weight(shared), line[0])
-                for line in lines
-                if (shared := (line[2] & own) - common)
-                and (kinds := [k for k, _v, _t in line[1] if k.split(":")[0] == family])
-                and (kind in kinds or family not in ("count", "version"))
-            ]
-            if not nearest:
+            # a duration, and a count of the same thing for a count. "Tours begin at
+            # 11:00 and 15:30" is two statements, and the second is about the first's.
+            for words in (own, opening):
+                nearest = [
+                    (any(k == kind for k in kinds), weight(shared), line[0])
+                    for line in lines
+                    if (shared := line[2].intersection(words) - common)
+                    and (kinds := [k for k, _v, _t in line[1] if k.split(":")[0] == family])
+                    and (kind in kinds or family not in ("count", "version"))
+                ]
+                if nearest:
+                    break
+            else:
                 continue
             claim = max(nearest, key=lambda item: item[:2])[2]
+            # The line that states this very amount, in other words than the draft's.
+            same = next(
+                (
+                    line[0]
+                    for line in lines
+                    if line[0] is not claim
+                    and any(_states(kind, value, k, v) for k, v, _t in line[1])
+                ),
+                None,
+            )
             listed.add(quote)
             at = _with_span(draft, Finding("", "", "", "", exact, "", near=statement))
             found.append(
@@ -2345,9 +2407,15 @@ def _not_compared(
                     "claim_id": claim["id"],
                     "claim": claim["claim"],
                     "path": claim["path"],
+                    **({"same_amount": same["claim"], "same_path": same["path"]} if same else {}),
                 }
             )
     return found
+
+
+_AHEAD = re.compile(
+    rf"(?:{_DURATION_UNIT})['’]?\s+(?:before|beforehand|in advance|ahead|prior|notice)\b", re.I
+)
 
 
 def _kept_limit(kind: str, value: str, claim: dict[str, str]) -> bool:
@@ -2360,6 +2428,9 @@ def _kept_limit(kind: str, value: str, claim: dict[str, str]) -> bool:
                 return float(value) <= float(limit)
             if other == kind and re.search(r"(?:at least|no less than|minimum of) $", before):
                 return float(value) >= float(limit)
+        return False
+    if kind.startswith("duration:") and _AHEAD.search(claim["claim"]):
+        # "Cancel up to 48 hours before" is not kept to at 24 hours before.
         return False
     bound = bound_rule(claim["claim"], claim.get("section", ""))
     measured = _magnitude(kind, value)
@@ -3099,17 +3170,24 @@ def _needs_review(check: Check) -> list[str]:
     return lines
 
 
+def _values_named(items: tuple[dict[str, Any], ...]) -> str:
+    """ "2 numbers", or "2 values" when one of them is a day or a time in words."""
+    figures = all(any(map(str.isdigit, item["quote"])) for item in items)
+    return f"{len(items)} {'number' if figures else 'value'}{'s' if len(items) != 1 else ''}"
+
+
 def _left_to_compare(check: Check) -> list[str]:
     if not check.not_compared:
         return []
-    count = len(check.not_compared)
     lines = [
-        f"Not compared: {count} number{'s' if count != 1 else ''} in the draft. "
+        f"Not compared: {_values_named(check.not_compared)} in the draft. "
         "Read each against the approved line nearest to it."
     ]
     for item in check.not_compared:
         lines.append(f'- {item["quote"]}, in "{item["statement"]}"')
         lines.append(f"    approved: {item['claim']}  [{item['path']}]")
+        if item.get("same_amount"):
+            lines.append(f"    or this:  {item['same_amount']}  [{item['same_path']}]")
     return lines
 
 
@@ -3133,7 +3211,7 @@ def render_check(check: Check) -> str:
     if check.ok:
         left, sides = len(check.not_compared), len(check.disputed)
         buts = [
-            *([f"{left} number{'s' if left != 1 else ''} could not be compared"] if left else []),
+            *([f"{_values_named(check.not_compared)} could not be compared"] if left else []),
             *([f"the sources disagree on {sides} of its numbers"] if sides else []),
         ]
         but = f", but {' and '.join(buts)}" if buts else ""

@@ -1,0 +1,278 @@
+{
+ "clinic": [
+  {
+   "right": "Hi Sam, you can still cancel for free if you do it 48 hours before your visit.",
+   "wrong": "Hi Sam, you can still cancel for free if you do it 24 hours before your visit."
+  },
+  {
+   "right": "Your video appointment will take about 15 minutes and costs $60.",
+   "wrong": "Your video appointment will take about 25 minutes and costs $60."
+  },
+  {
+   "right": "As a new patient, please get here 20 minutes early to do the paperwork.",
+   "wrong": "As a new patient, please get here 10 minutes early to do the paperwork."
+  },
+  {
+   "right": "We'll have your refill ready within two business days.",
+   "wrong": "We'll have your refill ready within five business days."
+  },
+  {
+   "right": "Because it is a controlled medicine, we need to see you every 90 days.",
+   "wrong": "Because it is a controlled medicine, we need to see you every 6 months."
+  },
+  {
+   "right": "If you miss the appointment there is a $40 charge.",
+   "wrong": "If you miss the appointment there is a $25 charge."
+  },
+  {
+   "right": "We are open weekdays from 8:00 to 18:00.",
+   "wrong": "We are open weekdays from 8:00 to 20:00."
+  },
+  {
+   "right": "Your records will reach you within 10 days, free of charge.",
+   "wrong": "Your records will reach you within 30 days, free of charge."
+  }
+ ],
+ "saas": [
+  {
+   "right": "Pay for a year up front and you save 15%.",
+   "wrong": "Pay for a year up front and you save 25%."
+  },
+  {
+   "right": "Your refund should land on your card within 5 business days.",
+   "wrong": "Your refund should land on your card within 10 business days."
+  },
+  {
+   "right": "You can bring the workspace back for 30 days after deleting it.",
+   "wrong": "You can bring the workspace back for 90 days after deleting it."
+  },
+  {
+   "right": "Try it free for 14 days, no card needed.",
+   "wrong": "Try it free for 30 days, no card needed."
+  },
+  {
+   "right": "The Team plan is $20 per person per month.",
+   "wrong": "The Team plan is $25 per person per month."
+  },
+  {
+   "right": "Files of up to 2 GB are fine.",
+   "wrong": "Files of up to 5 GB are fine."
+  },
+  {
+   "right": "You are limited to 100 requests per minute on each key.",
+   "wrong": "You are limited to 1,000 requests per minute on each key."
+  },
+  {
+   "right": "We store everything in Frankfurt, inside the EU.",
+   "wrong": "We store everything in Virginia, in the US."
+  }
+ ],
+ "hr": [
+  {
+   "right": "You have 25 days of holiday this year.",
+   "wrong": "You have 30 days of holiday this year."
+  },
+  {
+   "right": "You may carry over up to 5 unused days until 31 March.",
+   "wrong": "You may carry over up to 10 unused days until 31 March."
+  },
+  {
+   "right": "Your hotel can cost up to 140 EUR a night.",
+   "wrong": "Your hotel can cost up to 200 EUR a night."
+  },
+  {
+   "right": "You will be paid on the 25th.",
+   "wrong": "You will be paid on the 28th."
+  },
+  {
+   "right": "New parents take 16 weeks with full pay.",
+   "wrong": "New parents take 12 weeks with full pay."
+  },
+  {
+   "right": "You can work from home three days a week.",
+   "wrong": "You can work from home four days a week."
+  },
+  {
+   "right": "In your first year the notice period is one month.",
+   "wrong": "In your first year the notice period is three months."
+  },
+  {
+   "right": "Referring a friend earns you 1,500 EUR once they pass probation.",
+   "wrong": "Referring a friend earns you 1,000 EUR once they pass probation."
+  }
+ ],
+ "rental": [
+  {
+   "right": "Rent is due on the 1st of the month.",
+   "wrong": "Rent is due on the 5th of the month."
+  },
+  {
+   "right": "If you pay after the 5th we add $50.",
+   "wrong": "If you pay after the 5th we add $75."
+  },
+  {
+   "right": "You'll have your deposit back within 21 days of leaving.",
+   "wrong": "You'll have your deposit back within 45 days of leaving."
+  },
+  {
+   "right": "Please tell us 60 days before you move out.",
+   "wrong": "Please tell us 30 days before you move out."
+  },
+  {
+   "right": "A cat is fine with a deposit of $300.",
+   "wrong": "A cat is fine with a deposit of $200."
+  },
+  {
+   "right": "Someone will fix the tap within 5 working days.",
+   "wrong": "Someone will fix the tap within 2 working days."
+  },
+  {
+   "right": "Please keep it quiet between 22:00 and 7:00.",
+   "wrong": "Please keep it quiet between 23:00 and 7:00."
+  },
+  {
+   "right": "The bins go out on Mondays and Thursdays.",
+   "wrong": "The bins go out on Tuesdays and Fridays."
+  }
+ ],
+ "school": [
+  {
+   "right": "School starts at 8:40 and ends at 15:15.",
+   "wrong": "School starts at 8:55 and ends at 15:15."
+  },
+  {
+   "right": "A school lunch is £2.80.",
+   "wrong": "A school lunch is £3.20."
+  },
+  {
+   "right": "Keep her home for 48 hours after she was last sick.",
+   "wrong": "Keep her home for 24 hours after she was last sick."
+  },
+  {
+   "right": "The after-school club is open until 17:45 and costs £9 a day.",
+   "wrong": "The after-school club is open until 18:30 and costs £9 a day."
+  },
+  {
+   "right": "Text us before 8:30 if he can't come in.",
+   "wrong": "Text us before 9:30 if he can't come in."
+  },
+  {
+   "right": "Homework is given out on Friday and due on Wednesday.",
+   "wrong": "Homework is given out on Monday and due on Friday."
+  },
+  {
+   "right": "We send reports home in December and July.",
+   "wrong": "We send reports home in March and July."
+  },
+  {
+   "right": "It's fine to send peanut-free snacks; nuts are banned.",
+   "wrong": "It's fine to send peanut butter sandwiches."
+  }
+ ],
+ "ops": [
+  {
+   "right": "Update the status page every 30 minutes until the SEV1 is closed.",
+   "wrong": "Update the status page every 60 minutes until the SEV1 is closed."
+  },
+  {
+   "right": "On-call must respond to a page in 10 minutes.",
+   "wrong": "On-call must respond to a page in 30 minutes."
+  },
+  {
+   "right": "The postmortem is due within 3 working days.",
+   "wrong": "The postmortem is due within 10 working days."
+  },
+  {
+   "right": "User sessions expire after 12 hours.",
+   "wrong": "User sessions expire after 24 hours."
+  },
+  {
+   "right": "We keep application logs for 14 days.",
+   "wrong": "We keep application logs for 90 days."
+  },
+  {
+   "right": "Orders live in PostgreSQL 17.",
+   "wrong": "Orders live in PostgreSQL 15."
+  },
+  {
+   "right": "Give internal calls a 2 second timeout and two retries.",
+   "wrong": "Give internal calls a 10 second timeout and two retries."
+  },
+  {
+   "right": "Do not deploy on Friday; the window is Monday to Thursday before 16:00.",
+   "wrong": "You can deploy on Friday; the window is Monday to Friday before 16:00."
+  }
+ ],
+ "gym": [
+  {
+   "right": "You can pause your membership for up to three months a year.",
+   "wrong": "You can pause your membership for up to six months a year."
+  },
+  {
+   "right": "Let us know 30 days before you want to stop.",
+   "wrong": "Let us know 14 days before you want to stop."
+  },
+  {
+   "right": "The pool shuts at 9 pm.",
+   "wrong": "The pool shuts at 10 pm."
+  },
+  {
+   "right": "Cancel a class at least 12 hours before it starts.",
+   "wrong": "Cancel a class at least 4 hours before it starts."
+  },
+  {
+   "right": "Miss two classes in a month and you can't book for a week.",
+   "wrong": "Miss three classes in a month and you can't book for a week."
+  },
+  {
+   "right": "An hour with a trainer is £45.",
+   "wrong": "An hour with a trainer is £55."
+  },
+  {
+   "right": "Please empty your locker by Sunday evening.",
+   "wrong": "Please empty your locker by Friday evening."
+  },
+  {
+   "right": "A year's membership is £340.",
+   "wrong": "A year's membership is £300."
+  },
+  {
+   "right": "Hi Dana, thanks for coming in on Tuesday at 6 pm. We talked about your marathon on 12 April and your 5 km time of 28 minutes. Membership is £34 a month.",
+   "wrong": "Hi Dana, thanks for coming in on Tuesday at 6 pm. We talked about your marathon on 12 April and your 5 km time of 28 minutes. Membership is £39 a month."
+  }
+ ],
+ "museum": [
+  {
+   "right": "We're closed on Mondays.",
+   "wrong": "We're closed on Tuesdays."
+  },
+  {
+   "right": "On Thursdays we stay open until 8 pm.",
+   "wrong": "On Fridays we stay open until 8 pm."
+  },
+  {
+   "right": "An adult ticket is €12 and children under 18 are free.",
+   "wrong": "An adult ticket is €15 and children under 18 are free."
+  },
+  {
+   "right": "Arrive at least 45 minutes before we close.",
+   "wrong": "Arrive at least 15 minutes before we close."
+  },
+  {
+   "right": "Tours begin at 11:00 and 14:30.",
+   "wrong": "Tours begin at 11:00 and 15:30."
+  },
+  {
+   "right": "The tour takes 50 minutes.",
+   "wrong": "The tour takes 90 minutes."
+  },
+  {
+   "right": "Book your school group three weeks in advance.",
+   "wrong": "Book your school group one week in advance."
+  },
+  {
+   "right": "Dear Ms Okoro, thank you for your letter of 3 March. The painting your grandfather gave in 1962 hangs on the second floor, beside two works from the 1890s, and Dr Lind will be glad to show it to you on Wednesday at 15:00. Admission is €12.",
+   "wrong": "Dear Ms Okoro, thank you for your letter of 3 March. The painting your grandfather gave in 1962 hangs on the second floor, beside two works from the 1890s, and Dr Lind will be glad to show it to you on Monday at 15:00. Admission is €12."
+  }
+ ]
+}

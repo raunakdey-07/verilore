@@ -89,6 +89,24 @@ def write(half: str | None = None, missed: list[str] | None = None) -> Counter:
     return counts
 
 
+def drafts(missed: list[str] | None = None) -> Counter:
+    """65 correct drafts, and each again with one fact wrong. `check` runs no model."""
+    counts: Counter = Counter()
+    for name, pairs in json.loads((HERE / "drafts.json").read_text(encoding="utf-8")).items():
+        folder = DOCUMENTS / name
+        memory = _corpus(folder if folder.is_dir() else HERE / "more" / name)
+        for pair in pairs:
+            right, wrong = memory.check(pair["right"]), memory.check(pair["wrong"])
+            counts["drafts"] += 1
+            counts["right ones called wrong"] += not right.ok
+            counts["right ones with a value listed"] += bool(right.ok and right.not_compared)
+            said = "called wrong" if not wrong.ok else "listed" if wrong.not_compared else "silent"
+            counts[said] += 1
+            if said == "silent" and missed is not None:
+                missed.append(f"{name}: {pair['wrong']}")
+    return counts
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--missed", action="store_true", help="name what was missed")
@@ -110,6 +128,16 @@ def main() -> int:
         )
         for one in missed or ():
             print(f"    missed: {one}")
+    missed = [] if args.missed else None
+    checked = drafts(missed)
+    print(
+        f"check\n  {checked['drafts']} wrong drafts: {checked['called wrong']} called wrong, "
+        f"{checked['listed']} listed beside the approved line, {checked['silent']} passed in "
+        f"silence\n  {checked['drafts']} right drafts: {checked['right ones called wrong']} called "
+        f"wrong, {checked['right ones with a value listed']} with a value listed"
+    )
+    for one in missed or ():
+        print(f"    silent: {one}")
     return 0
 
 
