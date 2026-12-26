@@ -445,6 +445,23 @@ does not require embeddings or claims for every archived version; it exercises
 the exact production feed query and lifecycle-table constraints. It does not
 modify the real research archive or add another database technology.
 
+## The database `verilore init` creates
+
+For one person on one machine: PostgreSQL 16 with pgvector, from the
+[`pixeltable-pgserver`](https://pypi.org/project/pixeltable-pgserver/) package, with its
+data in `~/.verilore/postgres` and its log in `~/.verilore/postgres.log`. It listens on
+127.0.0.1 only, as a superuser, so row policies do not apply to it: a server that
+several tenants share needs [its own PostgreSQL](#running-against-your-own-postgresql).
+
+To back it up, run `verilore database stop` and copy the `~/.verilore` folder. To move
+it, copy the folder to the new machine. PostgreSQL reads only what its own major version
+wrote; the package is held to 16, and Verilore says so instead of starting if they ever
+differ. The new machine's processor has to be one it runs on
+([which ones](quickstart.md#your-system)).
+
+It has no `pgcrypto` and no `pg_trgm`. The schema defines the one function it uses of
+each instead, and a server that has the extensions gets them.
+
 ## Running against your own PostgreSQL
 
 `verilore init` sets up a local PostgreSQL in a container. To use one you

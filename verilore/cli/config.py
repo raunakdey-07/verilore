@@ -67,6 +67,15 @@ def load_config(path: Path | None = None) -> dict[str, str]:
     return {str(key): str(value) for key, value in data.items()}
 
 
+#: The names `apply_to_environ` filled from the file, as against what a person exported.
+_FROM_FILE: set[str] = set()
+
+
+def exported(name: str) -> bool:
+    """Whether a person set this variable, rather than the config file."""
+    return name in os.environ and name not in _FROM_FILE
+
+
 def apply_to_environ() -> None:
     """Fill unset environment variables from the config file. Local mode only.
 
@@ -80,6 +89,7 @@ def apply_to_environ() -> None:
     for env_name, key in _KEYS.items():
         if env_name not in os.environ and key in config:
             os.environ[env_name] = config[key]
+            _FROM_FILE.add(env_name)
 
 
 def _escape(value: str) -> str:

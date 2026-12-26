@@ -57,7 +57,10 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
 
+    from verilore.migrations.without_extras import stand_in
+
     with connectable.connect() as connection:
+        stand_in(connection)
         context.configure(connection=connection, target_metadata=target_metadata)
 
         with context.begin_transaction():

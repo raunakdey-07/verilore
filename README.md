@@ -102,14 +102,14 @@ newcomer needs them.
 ## Quickstart
 
 The same commands work on any folder; these use a project's decisions. CI runs these commands against a built wheel (`scripts/cleanroom_quickstart.py`),
-and its `Laptop path on Podman` job runs the first three on a machine with no
-database and nothing exported.
+and its `Laptop path` job runs the first three on a machine with no database, no
+container engine and nothing exported.
 
 Lines starting with `$ ` are the commands CI runs; type them without the `$ `.
 
 **1. Install.** Verilore runs on Python 3.11 to 3.14, and uv downloads 3.13 if
 you do not have it. [Your system](docs/quickstart.md#your-system) says how to
-get uv and Podman on macOS, Ubuntu, WSL, Debian, Fedora and Arch.
+get uv on macOS, Ubuntu, WSL, Debian, Fedora and Arch.
 
 ```bash
 uv tool install --python 3.13 verilore
@@ -123,9 +123,9 @@ an install can fail halfway. A weekly CI job says when that changes.
 
 <!-- quickstart-commands: the five-minute path runs every command in the bash blocks below, verbatim -->
 
-**2. Set up.** With Podman or Docker installed, `init` starts a local PostgreSQL
-(its image downloads once), applies the schema, creates your first corpus and
-records the database for every later command. Running it again changes nothing.
+**2. Set up.** `init` creates a PostgreSQL of its own in `~/.verilore`, applies the
+schema, creates your first corpus and records the database for every later command.
+There is nothing else to install. Running it again changes nothing.
 
 ```bash
 verilore init

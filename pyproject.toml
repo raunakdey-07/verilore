@@ -89,6 +89,17 @@ dependencies = [
     # install the README and the website show.
     "psycopg2-binary>=2.9.0",
     "pgvector>=0.3.0",
+    # PostgreSQL's own programs and pgvector, so `verilore init` works on a laptop with
+    # no Podman or Docker (`verilore/cli/bundled_postgres.py`). Not a server's concern:
+    # with DATABASE_URL set, nothing here runs. The marker lets an install on another
+    # processor go on without it.
+    #
+    # One exact version, because what matters is how it was compiled. The pgvector in
+    # 0.7.2 has AVX-512 instructions, and on a processor without them the server is
+    # killed at `CREATE EXTENSION vector`. `tests/test_init_without_a_container.py`
+    # fails for a version built like that, and for one with another major version of
+    # PostgreSQL, which cannot read the data an older one wrote.
+    "pixeltable-pgserver==0.7.1; sys_platform != 'win32' and (platform_machine == 'x86_64' or platform_machine == 'arm64' or platform_machine == 'aarch64')",
     # The MCP server. The README's quickstart points a coding agent at
     # `verilore-mcp` right after `uv tool install verilore`, and as the `[mcp]`
     # extra that executable died with `No module named 'mcp'` -- the same failure

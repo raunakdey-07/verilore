@@ -16,16 +16,16 @@
 # Both install from binary wheels only (`--no-build`, `--only-binary=:all:`), so a
 # dependency that would need a compiler on someone's laptop fails here instead.
 #
-# Needs DATABASE_URL pointing at a PostgreSQL with pgvector. It is handed to
-# `verilore init --database-url` and then unset, so `remember` and `recall` find
-# the database the way a person's later commands do: from the config file init
-# wrote. Model-free (VERILORE_LEXICAL=1).
+# With DATABASE_URL set, it is handed to `verilore init --database-url` and then unset,
+# so `remember` and `recall` find the database the way a person's later commands do:
+# from the config file init wrote. Without it, `verilore init` creates its own, which
+# PostgreSQL does only for an ordinary user, and a container's root is not one.
+# Model-free (VERILORE_LEXICAL=1).
 
 set -euo pipefail
 
 dist_dir="$(cd "${1:?usage: install_and_run.sh <directory holding the wheel>}" && pwd)"
 wheel="$(ls "$dist_dir"/verilore-*.whl)"
-: "${DATABASE_URL:?DATABASE_URL must point at a PostgreSQL with pgvector}"
 
 as_root() {
   if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
@@ -122,7 +122,7 @@ fi
 # The first commands, with each install. Outside any checkout, so only the
 # installed package can answer, and with nothing exported but the data dir.
 cd "$work"
-database_url="$DATABASE_URL"
+database_url="${DATABASE_URL:-}"
 unset DATABASE_URL
 export VERILORE_LEXICAL=1 VERILORE_RUNTIME=0
 for entry in "${installs[@]}"; do
@@ -136,8 +136,14 @@ for entry in "${installs[@]}"; do
   "$bin/verilore" --help > /dev/null
   "$bin/verilore-proof" --help > /dev/null
   "$bin/verilore-mcp" --help > /dev/null
-  "$bin/verilore" init --database-url "$database_url"
+  if [ -n "$database_url" ]; then
+    "$bin/verilore" init --database-url "$database_url"
+  else
+    "$bin/verilore" init
+    "$bin/verilore" database status
+  fi
   "$bin/verilore" remember "The primary datastore is PostgreSQL." --key datastore
   "$bin/verilore" recall "What is the primary datastore?"
+  [ -n "$database_url" ] || "$bin/verilore" database stop
 done
 echo "== ok: ${installs[*]%%:*}"
