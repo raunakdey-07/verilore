@@ -1128,7 +1128,7 @@ async def run_reliability(mode, policy_file=None):
             "question_sha256": hashlib.sha256(question_bytes).hexdigest(),
             "question_spec": spec,
             "implementation_sha256": {
-                name: hashlib.sha256((root / "api/services" / name).read_bytes()).hexdigest()
+                name: hashlib.sha256((Path(__file__).parent / name).read_bytes()).hexdigest()
                 for name in (
                     "memory_relevance.py",
                     "memory_query.py",
