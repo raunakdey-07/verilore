@@ -163,23 +163,27 @@ def test_the_figures_quoted_are_the_measured_ones():
     """`benchmarks/everyday_words/results.json` is what `measure --write` found, and
     `tests/test_everyday_words.py` holds the code to it."""
     found = json.loads((ROOT / "benchmarks" / "everyday_words" / "results.json").read_text())
-    noticed = found["called wrong"] + found["listed"]
+    close = found["line shown"] - found["as the answer"]
     sentence = re.sub(
         r"<[^>]+>",
         "",
         re.search(r'<p class="note" id="measured">(.*?)</p>', _page(), re.S).group(1),
     )
     assert (
-        f"Asked {found['questions']} questions in a person's own words, it showed the approved "
-        f"line that answers for {found['line shown']}. Of {found['wrong drafts']} drafts with "
-        f"one fact wrong, {noticed} were called wrong or set beside the line they contradict"
+        f"Asked {found['questions']} questions in a person's own words, it gave the approved "
+        f"line as the answer to {found['as the answer']} and showed it among the closest for "
+        f"{close} more. Of {found['wrong drafts']} drafts with one fact wrong, it called "
+        f"{found['called wrong']} wrong, set {found['listed']} beside the line they contradict, "
+        f"and missed {found['silent']}"
     ) in sentence, sentence
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     for row, figure in (
         ("everyday questions: the approved line that answers is shown", found["line shown"]),
         ("given as the answer, and not as a close line", found["as the answer"]),
         ("questions the documents do not answer: answered anyway", found["answered anyway"]),
-        ("called wrong, or shown beside the line", noticed),
+        ("drafts with one fact wrong: called wrong", found["called wrong"]),
+        ("listed for a person, beside the approved line", found["listed"]),
+        ("passed in silence", found["silent"]),
         ("correct drafts: called wrong", found["right drafts called wrong"]),
     ):
         line = next(line for line in readme.splitlines() if row in line)

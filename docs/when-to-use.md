@@ -33,6 +33,11 @@ roughly right is enough.
 
 ## Do not use it when
 
+- **You only need the current line, and every document already says whether it is in force.**
+  A search that filters on that status finds it as well: 0.939 each on our 33 questions,
+  where any line Verilore returned counted and only the search's first did
+  ([measured](evaluation/stale-facts.md)). What Verilore adds is the review of what has no
+  status, telling a running agent what changed, and the check on what was written.
 - **You need an answer to everything.** When no approved line clearly answers, Verilore says
   so and shows the closest ones. On 90 everyday questions it gave the answer for 43 and
   showed the line among the closest for 39 more
