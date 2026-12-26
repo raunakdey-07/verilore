@@ -3,15 +3,15 @@
 The list of things that must be true before a tag exists, re-run for every
 tag. The owner alone decides when to cut one.
 
-State when `v0.12.4` was prepared:
+State when `v0.12.5` was prepared:
 
 | | |
 |---|---|
-| latest tag | **`v0.12.3`**, at `ff2c68f` |
-| `pyproject.toml` version | `0.12.4`, the release being prepared |
-| schema head | `018_sync_record` |
-| migrations shipped since the last tag | `018`: adds three columns that hold no authority; reversible |
-| runtime dependencies added | none; `langchain-text-splitters` removed |
+| latest tag | **`v0.12.4`**, at `aca09c4` |
+| `pyproject.toml` version | `0.12.5`, the release being prepared |
+| schema head | `019_erase_one_document` |
+| migrations shipped since the last tag | `019`: two erasure functions that verify the scope token; reversible |
+| runtime dependencies added | `pixeltable-pgserver` 0.7.1, the PostgreSQL that `init` starts; torch is out of the Docker image |
 
 ## Before a tag
 

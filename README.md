@@ -204,7 +204,7 @@ that verifies offline, with no database, model or network.
 
 ## What is measured
 
-| | v0.12.4 | now |
+| | v0.12.4 | v0.12.5 |
 |---|---|---|
 | 90 everyday questions: the approved line that answers is shown | 30 | **82** |
 | ... given as the answer, and not as a close line | 30 | 43 |

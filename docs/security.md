@@ -8,10 +8,11 @@ boundary. It is not. A corpus is a *namespace*; whether a caller may address one
 is a separate decision, and **before the 0.9.x train** there was no code making
 that decision at all.
 
-> **Which release this describes.** Everything below describes `v0.12.4`, whose
-> schema is migrations `001` to `018`; `017` (`v0.12.3`) drops an index and `018`
+> **Which release this describes.** Everything below describes `v0.12.5`, whose
+> schema is migrations `001` to `019`; `017` (`v0.12.3`) drops an index, `018`
 > (`v0.12.4`) adds three columns, and neither changes a policy, so the row-level
-> security is as of `v0.10.0`. Migrations `008` to `010` (the `{*}`
+> security is as of `v0.10.0`. `019` (`v0.12.5`) makes the functions that erase a corpus and
+> a document verify the scope token. Migrations `008` to `010` (the `{*}`
 > handling and the tenant scope binding) first shipped in `v0.9.1`, and `015` and
 > `016` (verified scope tokens in the row-level policies, evaluated once per
 > query) in `v0.10.0`. If you run an older tag, you do not have what those

@@ -8,7 +8,7 @@ the measurements and corrections of every release up to v0.12.4, is
 
 | | |
 |---|---|
-| package version | `0.12.4` (`pyproject.toml`) |
+| package version | `0.12.5` (`pyproject.toml`) |
 | latest tag | `v0.12.4`, on PyPI |
 | migration head | `019_erase_one_document` |
 | Memory Pack and receipt schemas | version 1, unchanged since `v0.6.0` and `v0.8.0` |
@@ -20,7 +20,7 @@ the measurements and corrections of every release up to v0.12.4, is
 [Everyday words](../benchmarks/everyday_words/README.md): short documents of six kinds,
 and questions, writing tasks and drafts in the words people use.
 
-| | v0.12.4 | now |
+| | v0.12.4 | v0.12.5 |
 |---|---:|---:|
 | 90 questions: the line that answers is shown | 30 | 82 |
 | ... as the answer | 30 | 43 |
@@ -36,7 +36,7 @@ and questions, writing tasks and drafts in the words people use.
 documents name every fact with a key. Both have been used to find faults, so they show
 whether a change broke something and are not a measure of accuracy.
 
-| | published | now |
+| | published | v0.12.5 |
 |---|---:|---:|
 | 157 questions, words first and then the model | 131, at `v0.8.0` | 128 |
 | 60 frozen questions, exact | 45, at `v0.8.0` | 45 |
