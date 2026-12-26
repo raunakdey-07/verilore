@@ -135,6 +135,19 @@ def test_a_draft_that_differs_is_reported_and_the_policy_itself_is_not(agent):
     assert agent.event("PostToolUse", tool_input=right) == ""
 
 
+def test_a_value_it_cannot_place_is_given_with_the_line_to_read_it_against(agent):
+    """The agent knows whether its 60 days are about refunds. It needs the line to see it."""
+    text = "Our refund window is 60 days."
+    told = agent.event("PostToolUse", tool_input={"file_path": "/x/faq.md", "content": text})
+    assert "differs from approved memory" not in told
+    assert "60 days" in told and "Approved: Refunds are accepted within 30 days" in told
+    assert "leave it if they are not" in told
+    same = agent.event(
+        "PostToolUse", tool_input={"file_path": "/x/faq.md", "content": text.replace("60", "30")}
+    )
+    assert same == ""
+
+
 def test_a_patch_as_codex_sends_it(agent):
     patch = (
         "*** Begin Patch\n"

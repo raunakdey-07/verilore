@@ -132,7 +132,7 @@ It prints the block to paste into `.claude/settings.json` for Claude Code, or
 | --- | --- |
 | A session starts | everything in force, or only the general rules when that is too long |
 | A prompt is sent | approved lines about it that this session has not had, and any line it was given that no longer holds |
-| A `.md`, `.txt`, `.html` or similar file is written | where its text differs from approved memory |
+| A `.md`, `.txt`, `.html` or similar file is written | where its text differs from approved memory, and the approved line for a value it could not compare |
 
 The second is what a long session needs. When the refund window changes at noon, the
 morning's answer is still in the model's context, so the next prompt carries:
@@ -143,8 +143,9 @@ These lines were given earlier in this session and are no longer in force:
   Now: Refunds are accepted within 14 days of delivery. [refunds.md]
 ```
 
-Most prompts add nothing. No model is called, and nothing leaves your machine except to
-the agent that asked. Which lines each session has had is kept beside the background runtime's own files,
+No language model is called. The lines a prompt is about are chosen by their words and by
+the small embedding model on your machine, and nothing leaves it except to the agent that
+asked. Which lines each session has had is kept beside the background runtime's own files,
 readable by you only, for 14 days at most. If the database cannot be reached the agent
 works on without it, and you are told when the session starts.
 

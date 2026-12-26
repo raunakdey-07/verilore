@@ -153,3 +153,26 @@ def test_a_value_in_the_request_or_a_finding_is_not_listed_again():
 
 def test_an_amount_inside_another_is_not_read():
     assert _check("Backups on every plan use 13,8 GB.", ["Backups on every plan use 5 GB."]).ok
+
+
+PRICES = [
+    "A missed appointment costs $40, and we waive it once a year.",
+    "Telehealth: Price: $60; Length: 15 min",
+]
+
+
+@pytest.mark.parametrize("draft", ["Your video visit costs $60.", "A no-show visit costs $60."])
+def test_the_line_that_states_the_same_amount_is_shown_too(draft):
+    """One of these is right by the second line and the other wrong by the first. The words
+    do not say which, and with both lines a reader sees it at once."""
+    check = _check(draft, PRICES)
+    (item,) = check.not_compared
+    assert item["claim"] == PRICES[0]
+    assert item["same_amount"] == PRICES[1]
+    shown = render_check(check)
+    assert PRICES[0] in shown and PRICES[1] in shown
+
+
+def test_an_amount_no_line_states_has_only_the_nearest():
+    (item,) = _check("Refunds are open for 60 days.", HANDBOOK).not_compared
+    assert "same_amount" not in item

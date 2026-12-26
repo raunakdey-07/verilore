@@ -30,6 +30,8 @@ from typing import Any
 #: Claude Code keeps 10,000 characters of what a hook adds, and Codex about 2,500 tokens.
 START_TOKENS = 2000
 PROMPT_TOKENS = 600
+#: The most values it could not compare that are named after one edit.
+DOUBTS = 5
 
 #: Files that are read as prose. A number in source code is seldom a statement.
 PROSE = frozenset({".md", ".mdx", ".markdown", ".txt", ".rst", ".adoc", ".html", ".htm", ".tex"})
@@ -193,11 +195,25 @@ def _differs(client: Any, where: Path, text: str, corpus: str, path_prefix) -> s
         for finding in checked.findings
         if not any(f"/{place}".endswith(f"/{path}") for path in (finding.path, *finding.also))
     )
-    if not findings:
-        return ""
-    return f"{where.name} differs from approved memory.\n" + render_feedback(
-        replace(checked, findings=findings)
-    )
+    said = []
+    if findings:
+        said.append(
+            f"{where.name} differs from approved memory.\n"
+            + render_feedback(replace(checked, findings=findings))
+        )
+    doubts = [item for item in checked.not_compared if not f"/{place}".endswith(f"/{item['path']}")]
+    if doubts:
+        # Too few words in common to call it wrong. The model that wrote it knows what it
+        # meant, and needs only the line.
+        said.append(
+            f"{where.name}: read each of these against the approved line. Correct it if both "
+            "are about the same thing, and leave it if they are not.\n"
+            + "\n".join(
+                f'- {item["quote"]}, in "{item["statement"]}" Approved: {item["claim"]}'
+                for item in doubts[:DOUBTS]
+            )
+        )
+    return "\n".join(said)
 
 
 def output(event: dict[str, Any], text: str) -> str:

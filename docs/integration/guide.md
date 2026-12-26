@@ -590,9 +590,12 @@ turns this off.
 **A number it could not compare is listed.** "Refunds are open for 60 days" shares
 one word with "Customers can ask for a refund within 30 days of paying", too few
 to call it wrong. `result.not_compared` holds each such number with the approved
-line nearest to it, `--json` has the same list, and the report prints it. It is not
+line nearest to it, and the one that states the same amount if there is one
+(`same_amount`), `--json` has the same list, and the report prints it. It is not
 a finding, so `ok` stays true: show the list to the person who approves the draft.
-A number about something no approved line covers is not listed.
+Times, weekdays, months, days of the month and durations in words are listed the same way:
+"open until 20:00" beside a line that says 18:00, "on Tuesdays" beside Mondays, "four days"
+beside 3. A value about something no approved line covers is not listed.
 
 **A number the sources disagree on is listed too.** Two approved documents say 48 and
 60 hours, and nobody has said which holds. A draft that says 48 took a side, so
