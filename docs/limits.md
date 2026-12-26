@@ -20,9 +20,10 @@ lists the few that decide whether it fits; this is the full list.
 - **`check` is exact, not a reader.** It finds banned words and marks, values
   that differ from approved ones, are past a limit or are stated nowhere, and
   channel limits. It compares a value when the draft names the subject in enough
-  of the approved line's words. A number it cannot place is listed under "Not
-  compared", beside the nearest approved line, and the check still passes. A wrong
-  word with no number in it ("We deploy by hand") is found only where approved memory
+  of the approved line's words. A number, time, day or month it cannot place is listed
+  under "Not compared", beside the nearest approved line, and the check still passes: of 65
+  drafts in everyday words with one fact wrong, it calls 16 wrong and lists 42. A wrong
+  word with no value in it ("We deploy by hand") is found only where approved memory
   once said it and a newer line replaced it. Tone, voice, a rule about an action ("Never
   claim health benefits") and what a sentence implies stay with a reviewer; its report
   lists those rules under "Needs a reviewer".

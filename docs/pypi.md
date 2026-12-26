@@ -2,13 +2,19 @@
 
 [Website](https://verilore.vercel.app/) · [GitHub](https://github.com/raunakdey-07/verilore) · [Changelog](https://github.com/raunakdey-07/verilore/blob/main/CHANGELOG.md)
 
-Give a model the version in force, and check what it wrote. Point Verilore at a
-folder of documents that change (policies, specs, prices, decisions or brand rules,
-in Markdown, Word, PowerPoint or PDF): it keeps every version, hands a model only
-the current, approved lines a task needs, checks what the model wrote for wrong
-values and banned words, and names the document behind each line. Every answer
-carries its source, the time it was true and the exact characters that support it,
-and a receipt verifies offline.
+**Hold your AI to your docs.**
+
+An AI can't tell your current policy from last year's, a proposal or somebody's notes. In a
+long session it goes on repeating what it read this morning, however often you change it.
+
+Point Verilore at the folder you already keep: decisions, policies, prices, specs or brand
+rules, in Markdown, Word, PowerPoint or PDF. It keeps every version, and then it
+
+- **before:** gives the model only the approved lines a task needs, each with its document;
+- **during:** tells a Claude Code or Codex session when a line it was given has changed;
+- **after:** checks what the model wrote, and sends it back with the line it got wrong.
+
+A person decides what is approved. It calls no language model and runs on your machine.
 
 ## Install
 
@@ -16,17 +22,10 @@ and a receipt verifies offline.
 uv tool install --python 3.13 verilore
 ```
 
-Or, with a Python from 3.11 to 3.14, `pipx install verilore`.
-
-Verilore runs on macOS and Linux, and on Windows through WSL 2, with Python 3.11
-to 3.14 (3.13 at most on an Intel Mac). uv downloads 3.13 if you do not have it,
-which also covers a system whose own Python is newer, such as Fedora 45's 3.15
-(Fedora's uv downloads only when asked: run `uv python install 3.13` first).
-`verilore init` creates its own PostgreSQL in `~/.verilore`, so there is no database
-or container engine to install. To use a PostgreSQL 15 or newer with pgvector that
-you already run, pass `verilore init --database-url ...`.
-[Your system](https://github.com/raunakdey-07/verilore/blob/main/docs/quickstart.md#your-system)
-says how to get uv on each.
+Or `pipx install verilore`. It runs on macOS, Linux and WSL 2, with Python 3.11 to 3.14
+([how to get uv on each system](https://github.com/raunakdey-07/verilore/blob/main/docs/quickstart.md#your-system)).
+`verilore init` creates its own PostgreSQL in `~/.verilore`, so there is nothing else to
+install; `--database-url` uses one you already run.
 
 ## Quickstart
 
@@ -38,8 +37,9 @@ verilore brief --corpus handbook --task "Reply to a customer who wants a refund"
 verilore check reply.txt --corpus handbook
 ```
 
-`init` sets up the database and records it for every later command, so nothing
-needs exporting. Something wrong? Run `verilore doctor`.
+Put your own folder in place of `./handbook`. Something wrong? Run `verilore doctor`.
+In Claude Code or Codex, `verilore hook --corpus handbook --settings` prints the settings that
+[tell a session about changes and check what it writes](https://github.com/raunakdey-07/verilore/blob/main/docs/mcp.md#without-it-asking); `verilore-mcp` serves other MCP clients.
 
 From Python:
 
@@ -54,7 +54,7 @@ print(f"{memory.claim}  [{memory.status}]")
 
 ## Links
 
-- [README](https://github.com/raunakdey-07/verilore#readme): what it is, and what it refuses to do
+- [README](https://github.com/raunakdey-07/verilore#readme): what it is, what it does not do, and what was measured
 - [Integration guide](https://github.com/raunakdey-07/verilore/blob/main/docs/integration/guide.md): wiring it into an app
 - [Changelog](https://github.com/raunakdey-07/verilore/blob/main/CHANGELOG.md)
 - [License: Apache-2.0](https://github.com/raunakdey-07/verilore/blob/main/LICENSE)

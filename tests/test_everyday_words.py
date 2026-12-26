@@ -159,12 +159,16 @@ def test_a_refusal_shows_the_closest_lines_and_calls_none_of_them_an_answer(clin
 
 
 def test_the_figures_in_the_readme_hold():
-    """Below these, something that helped people find their lines was lost."""
-    from benchmarks.everyday_words.measure import ask, write
+    """Two questions of room: another processor's arithmetic can swap two close lines."""
+    import json
 
+    from benchmarks.everyday_words.measure import HERE, ask, write
+
+    published = json.loads((HERE / "results.json").read_text())
     asked, written = ask(), write()
-    assert asked["line shown"] >= 80, f"{asked['line shown']}/90 was 82"
-    assert asked["answered anyway"] <= 4, f"{asked['answered anyway']}/24 was 4"
+    assert asked["line shown"] >= published["line shown"] - 2, asked
+    assert asked["answered"] >= published["as the answer"] - 2, asked
+    assert asked["answered anyway"] <= published["answered anyway"] + 1, asked
     assert written["in 300 tokens"] >= 32, f"{written['in 300 tokens']}/40 was 33"
     assert written["told"] >= 94, f"{written['told']}/130 was 96"
 

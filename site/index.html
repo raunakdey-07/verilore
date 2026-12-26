@@ -5,20 +5,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Verilore — memory your AI can cite</title>
-<meta name="description" content="Your documents change. Verilore gives your AI the version in force, checks what it writes against it, and names the document behind every line. Open source, on PyPI.">
+<title>Verilore — hold your AI to your docs</title>
+<meta name="description" content="Verilore gives it your approved facts, tells it when one changes, and sends back a draft that gets one wrong. Open source, on PyPI.">
 <meta name="google-site-verification" content="LJ-tpQGY-3I2OzFJNjLlKrk1Z7D3GqpGALhf3PMjdlI" />
 <meta name="theme-color" content="#0A0A0B">
 <link rel="canonical" href="https://verilore.vercel.app/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://verilore.vercel.app/">
 <meta property="og:site_name" content="Verilore">
-<meta property="og:title" content="Verilore — memory your AI can cite">
-<meta property="og:description" content="Your documents change. Verilore gives your AI the version in force, checks what it writes against it, and names the document behind every line.">
+<meta property="og:title" content="Verilore — hold your AI to your docs">
+<meta property="og:description" content="Verilore gives it your approved facts, tells it when one changes, and sends back a draft that gets one wrong.">
 <meta property="og:image" content="https://verilore.vercel.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Verilore: memory your AI can cite">
+<meta property="og:image:alt" content="Verilore: hold your AI to your docs">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -129,6 +129,16 @@ pre.run .hit { text-decoration: underline wavy var(--old); text-decoration-thick
 .diff.new .said { color: var(--strong); }
 .after-diff { padding-top: 14px; border-top: 1px solid var(--line); }
 
+/* One session, in order */
+.times { margin: 0; padding: 0; list-style: none; }
+.times li { position: relative; padding: 0 0 28px 28px; border-left: 1px solid var(--line); }
+.times li:last-child { padding-bottom: 0; border-left-color: transparent; }
+.times li::before { content: ""; position: absolute; left: -5px; top: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
+.times li:nth-child(n+3)::before { background: var(--accent); }
+.times .when { display: block; font-size: 17px; line-height: 1.25; font-weight: 600; color: var(--strong); }
+.times p { margin: 6px 0 0; font-size: 16px; line-height: 1.6; color: var(--muted); }
+.times .term { margin-top: 12px; }
+
 /* Where it fits */
 .uses { margin: 0; }
 .uses div { display: flex; flex-wrap: wrap; column-gap: 28px; row-gap: 4px; padding: 18px 0; border-top: 1px solid var(--line); }
@@ -193,6 +203,7 @@ footer nav { display: flex; gap: 24px; flex-wrap: wrap; }
   </a>
   <nav class="main" aria-label="Main">
     <a class="nav-opt" href="#why">Why</a>
+    <a class="nav-opt" href="#session">For agents</a>
     <a class="nav-opt" href="#how">How it works</a>
     <a href="#install">Install</a>
     <a href="https://github.com/raunakdey-07/verilore">
@@ -204,13 +215,13 @@ footer nav { display: flex; gap: 24px; flex-wrap: wrap; }
 
 <main>
 <section id="top" class="wrap hero">
-  <h1>Memory your AI can&nbsp;<em>cite</em>.</h1>
-  <p class="hero-lead">Your documents change. Verilore gives your AI the version in force, checks what it writes against it, and names the document behind every line.</p>
+  <h1>Hold your AI to <em>your&nbsp;docs</em>.</h1>
+  <p class="hero-lead">Verilore gives it your approved facts, tells it when one changes, and sends back a draft that gets one wrong.</p>
   <div class="actions">
     <a class="primary" href="#install">Get started</a>
     <button type="button" class="plain prompt-link" id="try-link" aria-expanded="false" aria-controls="try"><span>$</span><span id="try-label" style="color: inherit">see it run</span></button>
   </div>
-  <p class="note">Open source · on PyPI · for apps, Python, the terminal and AI assistants · calls no model itself</p>
+  <p class="note">Open source · runs on your machine · for coding agents, assistants, apps and the terminal</p>
 </section>
 
 <section id="try" class="wrap" aria-label="Recorded runs" inert>
@@ -233,7 +244,7 @@ footer nav { display: flex; gap: 24px; flex-wrap: wrap; }
   <div class="split">
     <div class="side">
       <h2 id="why-title">Search hands your AI whatever matches.</h2>
-      <p class="lead">It can't tell an old policy, a proposal or a note from the rule in force.</p>
+      <p class="lead">It can't tell an old policy, a proposal or a note from the current rule.</p>
     </div>
     <div class="exhibit">
       <p class="q">q: "How long do customers have to ask for a refund?"</p>
@@ -262,6 +273,27 @@ footer nav { display: flex; gap: 24px; flex-wrap: wrap; }
   </div>
 </section>
 
+<section id="session" class="wrap block" aria-labelledby="session-title">
+  <div class="split">
+    <div class="side">
+      <h2 id="session-title">A long session keeps the old answer.</h2>
+      <p class="lead">Your agent read the policy this morning. You changed it at noon. Nothing tells it.</p>
+      <p class="note">In Claude Code and Codex, <span class="mono">verilore hook</span> does. It needs no tool call: the agent is told with your next message, and again when it writes the old value. These are its words, recorded.</p>
+    </div>
+    <ol class="exhibit times">
+      <li><span class="when">Session starts</span><p>The agent is given the approved lines. The refund window is 30 days.</p></li>
+      <li><span class="when">You change the policy</span><p>30 days becomes 14, and the folder is read again.</p></li>
+      <li><span class="when">Your next message</span><div class="term"><pre class="run said-to" data-run="hook-prompt">These lines were given earlier in this session and no longer hold:
+- Customers can ask for a refund within 30 days of paying.
+  Now: Customers can ask for a refund within 14 days of paying. [policies/refunds.md]</pre></div></li>
+      <li><span class="when">It writes 30 days anyway</span><div class="term"><pre class="run said-to" data-run="hook-write">reply.md differs from approved memory.
+Revise the draft. Change only what is listed below and keep everything else as it is.
+- Replace 30 days with 14 days. Approved: Customers can ask for a refund within 14 days of paying.
+Return only the revised draft.</pre></div></li>
+    </ol>
+  </div>
+</section>
+
 <section id="fits" class="wrap block" aria-labelledby="fits-title">
   <div class="split">
     <div class="side">
@@ -269,9 +301,10 @@ footer nav { display: flex; gap: 24px; flex-wrap: wrap; }
       <p class="lead">One folder, or one for each team, product or client.</p>
     </div>
     <dl class="exhibit uses">
-      <div><dt>Policies and handbooks</dt><dd>An assistant answers from the policy in force, not last year's or a proposal.</dd></div>
+      <div><dt>Decisions and runbooks</dt><dd>A coding agent follows the choice you made last, and its own notes wait for your approval.</dd></div>
+      <div><dt>Policies and handbooks</dt><dd>An assistant answers from the current policy, not last year's or a proposal.</dd></div>
       <div><dt>Prices and product facts</dt><dd>A reply with an old price, or one nobody set, is caught before it is sent.</dd></div>
-      <div><dt>Decisions and runbooks</dt><dd>A coding agent follows the current choice, and its own notes wait for your approval.</dd></div>
+      <div><dt>Specs and protocols</dt><dd>Mark a file as an amendment, and it replaces only the lines it restates. The rest still holds.</dd></div>
       <div><dt>Brand rules and copy</dt><dd>Banned words and posts over a channel's limit are caught, and offers that have ended stay out.</dd></div>
     </dl>
   </div>
@@ -285,9 +318,9 @@ footer nav { display: flex; gap: 24px; flex-wrap: wrap; }
         <li><button type="button" class="plain step-btn" role="tab" data-run="ingest" aria-selected="false" aria-controls="how-out"><span class="n">01</span><span class="t"><strong>Bring the folder</strong><span class="d">Policies, specs, prices, brand rules: Markdown, Word, PowerPoint or PDF.</span></span></button></li>
         <li><button type="button" class="plain step-btn" role="tab" data-run="review" aria-selected="false" aria-controls="how-out"><span class="n">02</span><span class="t"><strong>Review it</strong><span class="d">A person approves or rejects what's waiting, without editing a file.</span></span></button></li>
         <li><button type="button" class="plain step-btn" role="tab" data-run="brief" aria-selected="true" aria-controls="how-out"><span class="n">03</span><span class="t"><strong>Ask for a brief</strong><span class="d">The approved lines a task needs, sized for a prompt.</span></span></button></li>
-        <li><button type="button" class="plain step-btn" role="tab" data-run="check" aria-selected="false" aria-controls="how-out"><span class="n">04</span><span class="t"><strong>Check what it wrote</strong><span class="d">Wrong prices, periods and dates, and banned words, each with its rule. What it can't test goes to a person.</span></span></button></li>
+        <li><button type="button" class="plain step-btn" role="tab" data-run="check" aria-selected="false" aria-controls="how-out"><span class="n">04</span><span class="t"><strong>Check what it wrote</strong><span class="d">Wrong prices, periods and dates, and banned words, each with its rule. A value it can't place is shown beside the line to read it against.</span></span></button></li>
       </ol>
-      <p class="note" id="measured">On a harder kit of brand rules, a 500-token brief carried 44 of 47 rules and leaked nothing; the kit cut to that size carried 22 and leaked 32 times (measured without a model, <a href="https://github.com/raunakdey-07/verilore/issues/207">#207</a> · <a href="https://github.com/raunakdey-07/verilore/blob/main/benchmarks/governed_context/hard/measures.md">numbers</a>).</p>
+      <p class="note" id="measured">Asked 90 questions in a person's own words, it showed the approved line that answers for 82. Of 65 drafts with one fact wrong, 58 were called wrong or set beside the line they contradict (<a href="https://github.com/raunakdey-07/verilore/blob/main/benchmarks/everyday_words/README.md">what was measured, and what it misses</a>).</p>
     </div>
     <div class="exhibit term" role="tabpanel" id="how-out" aria-live="polite"><div class="term-bar">examples/handbook</div><pre class="run" id="how-run">$ verilore brief --corpus handbook --task "Reply to a customer who wants a refund" --max-tokens 500
 Approved memory for "handbook".
@@ -313,7 +346,7 @@ Not included: 3 draft, 1 superseded.</pre></div>
     <div class="side">
       <h2 id="get-title">What your AI sees is what you approved.</h2>
       <p class="lead">And you can prove it later.</p>
-      <p class="note">In Python, <span class="mono">write(task, your_model)</span> runs brief, draft, check and one revision. Over HTTP, an app gets the same brief and check, and where in the draft each problem is. Over MCP, an agent's writes wait as drafts until a person approves them.</p>
+      <p class="note">In Python, <span class="mono">write(task, your_model)</span> runs brief, draft, check and one revision. Over HTTP, an app gets the same brief and check, and where in the draft each problem is. Over MCP, an agent's writes wait as drafts until a person approves them. In CI, <a href="https://github.com/raunakdey-07/verilore/blob/main/docs/integration/ci-gate.md">one job</a> stops a pull request that contradicts a decision.</p>
     </div>
     <div class="exhibit term">
       <div class="term-bar"><span><span class="acc">$</span> verilore --help</span></div>
@@ -338,8 +371,8 @@ Not included: 3 draft, 1 superseded.</pre></div>
   <div class="split">
     <div class="side">
       <h2 id="install-title">Try it on your own documents.</h2>
-      <p class="lead">Three steps. It starts its own database.</p>
-      <p class="note" id="os-note">Needs Podman or Docker.</p>
+      <p class="lead">Three steps, and nothing else to install.</p>
+      <p class="note" id="os-note">It brings its own database, and downloads a small search model with the first question.</p>
       <p class="guide">Building it into an app?<br><a class="underline" href="https://github.com/raunakdey-07/verilore/blob/main/docs/integration/guide.md">Read the developer guide →</a></p>
     </div>
     <div class="exhibit">
@@ -380,7 +413,7 @@ Not included: 3 draft, 1 superseded.</pre></div>
  },
  "review": {
   "cmd": "verilore review --corpus handbook",
-  "out": "Review for \"handbook\": 3 to look at.\n\nDrafts waiting for approval (3): not served.\n  - Customers can ask for a refund within 45 days of paying.  [notes/planning-2026.md, 5376a976bd1e]\n  - The Team plan costs $25 a month for each person.  [notes/planning-2026.md, b9f02dd8657f]\n  - Customers can ask for a refund within 14 days of paying.  [policies/drafts/refunds-2027.md, 066392352a06]",
+  "out": "Review for \"handbook\": 3 to look at.\n\nDrafts waiting for approval (3): not served.\n  - Customers can ask for a refund within 45 days of paying.  [notes/planning-2026.md, acf44d684b75]\n  - The Team plan costs $25 a month for each person.  [notes/planning-2026.md, 9376b248c7d1]\n  - Customers can ask for a refund within 14 days of paying.  [policies/drafts/refunds-2027.md, 7cc58d410dea]",
   "exit": 0
  },
  "brief": {
@@ -390,12 +423,12 @@ Not included: 3 draft, 1 superseded.</pre></div>
  },
  "check": {
   "cmd": "echo 'Good news: your plan now has unlimited storage. The Team plan costs $25 a month for each person, and customers can ask for a refund within 60 days of paying.' | verilore check --corpus handbook -",
-  "out": "3 problem(s) against 7 approved lines:\n- The draft uses \"unlimited storage\", which an approved rule bans.\n    rule: Never say \"unlimited storage\".  [product/plans.md, e3d2880e66a8]\n- The draft says $25 where approved memory says $20 (money).\n    rule: The Team plan costs $20 a month for each person.  [product/plans.md, 332c0c47b6f7]\n- The draft says 60 days where approved memory says 30 days (duration).\n    rule: Customers can ask for a refund within 30 days of paying.  [policies/refunds.md, ff1dcb0b2944]\nNeeds a reviewer: check cannot test this 1 rule exactly.\n- Never promise a refund before the payments team has checked the order.  [policies/refunds.md]",
+  "out": "3 problem(s) against 7 approved lines:\n- The draft uses \"unlimited storage\", which an approved rule bans.\n    rule: Never say \"unlimited storage\".  [product/plans.md, 6f8961e82b54]\n- The draft says $25 where approved memory says $20 (money).\n    rule: The Team plan costs $20 a month for each person.  [product/plans.md, c5d5a27b096f]\n- The draft says 60 days where approved memory says 30 days (duration).\n    rule: Customers can ask for a refund within 30 days of paying.  [policies/refunds.md, 6fd8a4a4ca12]\nNeeds a reviewer: check cannot test this 1 rule exactly.\n- Never promise a refund before the payments team has checked the order.  [policies/refunds.md]",
   "exit": 1
  },
  "recall-refund": {
   "cmd": "verilore recall --corpus handbook \"How long do customers have to ask for a refund?\"",
-  "out": "Customers can ask for a refund within 30 days of paying.\n   source: policies/refunds.md @ 366473ad103c (claim ff1dcb0b2944)\n   time:   true as of 2026-12-26 07:01 UTC\n\nclear answer\n\nAsk for the basis with: verilore explain \"<question>\"",
+  "out": "Customers can ask for a refund within 30 days of paying.\n   source: policies/refunds.md @ b97c793dcf16 (claim 6fd8a4a4ca12)\n   time:   true as of 2026-12-26 07:27 UTC\n\nclear answer\n\nAsk for the basis with: verilore explain \"<question>\"",
   "exit": 0
  },
  "recall-ceo": {
@@ -405,7 +438,17 @@ Not included: 3 draft, 1 superseded.</pre></div>
  },
  "reject": {
   "cmd": "verilore reject --corpus handbook --path policies/drafts/refunds-2027.md",
-  "out": "rejected: Customers can ask for a refund within 14 days of paying.  [policies/drafts/refunds-2027.md, 066392352a06]",
+  "out": "rejected: Customers can ask for a refund within 14 days of paying.  [policies/drafts/refunds-2027.md, 7cc58d410dea]",
+  "exit": 0
+ },
+ "hook-prompt": {
+  "cmd": "verilore hook --corpus handbook",
+  "out": "These lines were given earlier in this session and no longer hold:\n- Customers can ask for a refund within 30 days of paying.\n  Now: Customers can ask for a refund within 14 days of paying. [policies/refunds.md]",
+  "exit": 0
+ },
+ "hook-write": {
+  "cmd": "verilore hook --corpus handbook",
+  "out": "reply.md differs from approved memory.\nRevise the draft. Change only what is listed below and keep everything else as it is.\n- Replace 30 days with 14 days. Approved: Customers can ask for a refund within 14 days of paying.\nReturn only the revised draft.",
   "exit": 0
  }
 }
@@ -558,7 +601,7 @@ Not included: 3 draft, 1 superseded.</pre></div>
   function renderInstall() {
     document.querySelectorAll('#installers button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.installer === state.installer)); });
     $('shell').textContent = { win: 'Windows · inside WSL 2 · bash', mac: 'macOS · zsh', linux: 'Linux · bash' }[state.os];
-    $('os-note').textContent = 'Needs Podman or Docker.' + (state.os === 'win' ? ' On Windows, run these inside WSL 2.' : '');
+    $('os-note').textContent = 'It brings its own database, and downloads a small search model with the first question.' + (state.os === 'win' ? ' On Windows, run these inside WSL 2.' : '');
     var box = $('steps');
     box.textContent = '';
     stepsFor(state.installer).forEach(function (st) {
@@ -578,10 +621,12 @@ Not included: 3 draft, 1 superseded.</pre></div>
       head.appendChild(copy);
       row.appendChild(head);
       var pre = el('pre');
-      st.lines.forEach(function (line, i) {
-        if (i) pre.appendChild(document.createTextNode('\n'));
-        pre.appendChild(el('span', 'acc', '$ '));
-        pre.appendChild(document.createTextNode(line));
+      st.lines.forEach(function (line) {
+        // A block each, so that the hanging indent starts again with every command.
+        var row = el('div');
+        row.appendChild(el('span', 'acc', '$ '));
+        row.appendChild(document.createTextNode(line));
+        pre.appendChild(row);
       });
       row.appendChild(pre);
       box.appendChild(row);

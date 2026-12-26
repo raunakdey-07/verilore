@@ -6,8 +6,8 @@ each one is named.
 
 ## The one job
 
-Keep a model on the version of your documents that is in force, and catch what it writes
-that contradicts it. Everything Verilore does serves one of these steps:
+Hold your AI to your docs: it works from the approved lines, hears when one changes, and
+has what it writes checked against them. Everything Verilore does serves one of these steps:
 
 1. **Read** the folder you already keep, and keep every version of it.
 2. **Settle** what is a draft and where two documents disagree. A person does that.
@@ -19,107 +19,48 @@ and prices, protocols and specs, brand rules. It is not a chatbot, not a store f
 user said in a conversation, and not a search engine for a pile of text where being
 roughly right is enough.
 
-## Use it when the answer has to be right, and the cost of being wrong is real
+## Use it when
 
-The property Verilore is built around is that it declines. On 157 questions
-written by someone other than the authors, it answered when it should have
-declined **once**:
-
-| Outcome | held-out v1 (n=157) | frozen benchmark (n=60) |
-|---|---:|---:|
-| correct | 116 (73.9%) | 37 (61.7%) |
-| abstained when the archive had an answer | 11 (7.0%) | 5 (8.3%) |
-| answered wrong | 14 (8.9%) | 8 (13.3%) |
-| abstained correctly | 15 (9.6%) | 10 (16.7%) |
-| **answered when it should have abstained** | **1** | **0** |
-
-```bash
-python scripts/quality_frame.py     # reads the two frozen artifacts, writes the JSON
-```
-
-That is a good fit when:
-
-* **The facts change over time and you need to know what is true now.** Every
-  memory carries validity and supersession, so `--as-of` answers what was true
-  then, and the old answer stays readable afterwards.
-* **Two records disagree and you need to know that.** Two live claims are
-  reported as a conflict, not silently merged.
-* **Somebody has to be able to check the answer.** `explain` returns the exact
-  character span of the archived text that supports a claim; `receipt` returns a
-  digest that verifies offline with no database, no model and no network.
-* **Your users will act on an answer without re-reading your source.** That is the
-  case the one confident-wrong answer above is the risk in, and one in 157 is a
-  risk you can state to a reviewer.
+- **The facts change, and a wrong one costs something.** A refund window, a price, a
+  database, a dose. Verilore keeps what held before, so it can say what replaced it and
+  answer for an earlier day (`--as-of`).
+- **More than one document says it.** A policy, its proposal, last year's and the notes from
+  a call. A search returns all four.
+- **An agent works for hours.** What it read at the start stays in its context after you
+  change it. `verilore hook` tells it.
+- **Somebody has to check the answer.** Each line has its file and its place in it, and
+  `receipt` writes an answer that verifies later with no database, model or network.
 
 ## Do not use it when
 
-* **You need answers right now, every time.** Roughly one held-out question in six
-  is a product limitation: 11 where it declined something the archive knew, 14
-  where it answered something wrong. If your interface cannot show "I don't know",
-  this is the wrong tool — the abstention is the feature, and hiding it makes the
-  wrong answers worse.
-* **Two users must not see each other's memory inside one corpus.**
-  [Per-resource authorization is withdrawn](archive/withdrawn/README.md). A corpus is a
-  *namespace*; every credential that can reach a corpus can reach every document
-  in it. The supported answer is **one corpus per confidentiality boundary**, and
-  for mutually distrusting tenants, one database per tenant.
-* **You are storing data you must be able to prove you deleted.** Deleting a
-  corpus removes it from the database. It does **not** remove content from
-  backups, replicas or snapshots you took elsewhere, and cryptographic erasure is
-  **not implemented**. See
-  [deletion and erasure](deletion-and-erasure.md).
-* **You want a chat interface.** There is a retrieval layer, a claim model and a
-  temporal model under it, and an application that generates prose is expected to
-  sit on top. See [What it does not do](../README.md#what-it-does-not-do).
+- **You need an answer to everything.** When no approved line clearly answers, Verilore says
+  so and shows the closest ones. On 90 everyday questions it gave the answer for 43 and
+  showed the line among the closest for 39 more
+  ([measured](../benchmarks/everyday_words/README.md)). An interface that cannot say "I am
+  not certain" should not hide it.
+- **The answer is spread over a document.** Verilore quotes lines. It does not summarise a
+  page, combine three sentences into a conclusion or explain why, unless a line says why.
+- **You want a chat history or a user's preferences.** It holds documents and facts, and a
+  person approves them.
+- **Two people must not see each other's lines in one corpus.** Whoever can reach a corpus
+  can read all of it. Use one corpus for each confidentiality boundary, and one database for
+  each tenant who does not trust the others ([deployment](deployment.md)).
+- **You must prove that something was erased.** `verilore corpus forget` removes a document
+  and every version of it from the database, and not from your backups and replicas
+  ([deletion and erasure](deletion-and-erasure.md)).
 
-## The measured limits worth knowing before you commit
+## What it costs
 
-### Keyed conflict detection, and nothing more
+- **One status line in each document**, and a person who settles what `review` lists.
+- **A download of about 90 MB** on the first question, for the model that finds lines by
+  meaning. `VERILORE_LEXICAL=1` does without it and goes by shared words.
+- **0.3 seconds** for a command once the background process is up, and about 1.5 for the
+  first. 25,000 lines work; [speed and scale](STATUS.md) has the figures.
 
-`--key` is how you say "these two statements are about the same fact", and it is
-the only conflict detection there is. Two records that are about the same fact and
-that you did not give the same key are two claims, and they will both be reported
-as current. There is no fuzzy or inferred supersession. On the frozen benchmark
-that shows up as **10 of 60 questions missing a subject key** — the largest single
-contributor to the 8 wrong answers above.
+## What it cannot see
 
-### Narrow relationship reasoning
-
-The weakest category is asking *why* a decision was made, and asking for a rule or
-a release rather than a fact: 19 of the 26 held-out failures are lexical ranking on
-"what reasoning led to picking the present datastore". Asking for what is true
-works. Asking for the reasoning behind it, phrased indirectly, does not.
-
-### Latency depends on a model you did not choose
-
-The first `recall` downloads an embedding model (about 90 MB) and builds an ONNX
-session, which takes roughly 1.4 seconds; afterwards the warm runtime brings it to
-about 0.3 s. `VERILORE_LEXICAL=1` removes the model entirely, at the cost of
-needing shared vocabulary between question and record.
-
-The 6-second first recall in older notes was the `sentence-transformers` import, and
-that is now the `[torch]` extra. If you install it you get those timings back, and
-nothing else changes: the two backends produce the same vectors.
-
-### Not a security product
-
-Verification establishes integrity and recorded provenance. It does **not**
-establish that a source was factually correct, and it does not establish
-authenticity unless a digest is pinned out of band. Access control is real but it
-is a boundary, not a defence against a compromised application process — see
-[security.md](security.md), which says exactly what a compromised process gets.
-
-## If you decide to use it
-
-Follow the README literally, in this order:
-
-1. [The five-minute path](../README.md#quickstart) — install, `init`,
-   `remember`, `recall`, `explain`.
-2. [What it does not do](../README.md#what-it-does-not-do) — read before you build.
-3. If more than one user: [deployment and authentication](deployment.md) **first**.
-   The defaults are single-user and are documented as such.
-4. If you are storing anything regulated: [deletion and erasure](deletion-and-erasure.md).
-
-Then run [`integration_conformance.py`](../scripts/integration_conformance.py) against your own
-installation. It is a checklist, not a test suite, and it includes the negative
-checks.
+Two lines that disagree are found when they state different amounts about the same thing, or
+nearly the same words. "Refunds take five days" and "we never give refunds" are not paired.
+`check` finds amounts, dates, times and banned words, and not a wrong claim in other words:
+"we store everything in Virginia" passes when the approved line says Frankfurt.
+[Limits](limits.md) has the rest.

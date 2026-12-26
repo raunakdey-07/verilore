@@ -7,7 +7,7 @@
 
 Four documents were written, reported as deliverables, and **never committed**:
 `docs/archive/wedge-decision-note.md`, `docs/release/tag-checklist.md`,
-`docs/release/v1.0.0-readiness.md` and
+`docs/release/v1.0.0-readiness.md` (now in `docs/archive/`) and
 `docs/evaluation/m007-jev-decision-layer-spike.md`. All four were silently
 dropped by a blanket `*.md` in `.gitignore` under a hand-maintained list of
 exceptions. A clone of the repository did not have them, and
@@ -29,7 +29,8 @@ author's.
 ## Scope, and what is deliberately outside it
 
 **Blocking:** the documents that carry the project's claims -- `README.md`,
-`CHANGELOG.md`, `docs/STATUS.md`, `docs/archive/PROGRESS.md`, `docs/release-map.md`.
+`CHANGELOG.md`, `docs/STATUS.md`, `docs/archive/PROGRESS.md`, `docs/release-map.md`,
+`docs/release/tag-checklist.md`.
 
 **Advisory, not blocking:** `docs/research/` and
 `examples/`. Those carry rot that predates this gate -- stale paths to files
@@ -58,13 +59,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 #: The documents whose claims this gate protects. Exactly the set the brief
 #: names: docs/archive/PROGRESS.md, STATUS.md, the release map and the changelog, plus the
-#: README because it is the first thing anybody reads.
+#: README because it is the first thing anybody reads, and the tag checklist because
+#: a release is made from it.
 DOCS = (
     "README.md",
     "CHANGELOG.md",
     "docs/STATUS.md",
     "docs/archive/PROGRESS.md",
     "docs/release-map.md",
+    "docs/release/tag-checklist.md",
 )
 
 #: Advisory only. Reported, never fatal.

@@ -130,7 +130,7 @@ It prints the block to paste into `.claude/settings.json` for Claude Code, or
 
 | When | What the model is given |
 | --- | --- |
-| A session starts | everything in force, or only the general rules when that is too long |
+| A session starts | every approved line, or only the general rules when that is too long |
 | A prompt is sent | approved lines about it that this session has not had, and any line it was given that no longer holds |
 | A `.md`, `.txt`, `.html` or similar file is written | where its text differs from approved memory, and the approved line for a value it could not compare |
 
@@ -138,7 +138,7 @@ The second is what a long session needs. When the refund window changes at noon,
 morning's answer is still in the model's context, so the next prompt carries:
 
 ```text
-These lines were given earlier in this session and are no longer in force:
+These lines were given earlier in this session and no longer hold:
 - Refunds are accepted within 30 days of delivery.
   Now: Refunds are accepted within 14 days of delivery. [refunds.md]
 ```

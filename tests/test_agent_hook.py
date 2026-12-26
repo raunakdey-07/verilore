@@ -85,7 +85,7 @@ def test_a_session_is_told_once_and_told_again_when_it_changes(agent):
 
     agent.write("refunds.md", POLICY.replace("30 days", "14 days"))
     told = agent.event("UserPromptSubmit", **prompt)
-    assert "no longer in force:\n- Refunds are accepted within 30 days of delivery." in told
+    assert "no longer hold:\n- Refunds are accepted within 30 days of delivery." in told
     assert "Now: Refunds are accepted within 14 days of delivery. [refunds.md]" in told
     assert "order number" not in told
     assert agent.event("UserPromptSubmit", **prompt) == ""
