@@ -65,7 +65,7 @@ async def test_a_question_and_a_corpus_are_all_recall_needs(server, service):
     assert not result.is_error
     service.execute.assert_awaited_once_with("query", MemoryRequest(query="Which?", corpus="docs"))
     text = result.content[0].text
-    assert text.startswith("No memory matched that question.")
+    assert text.startswith("No approved line is about that.")
     assert "verilore explain" not in text, "a command line hint is no use to a model"
     assert result.structured_content is None
 

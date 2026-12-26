@@ -79,6 +79,37 @@ INDIC_STOPWORDS = frozenset(composed("""
     """).split())
 
 
+def stem(word: str) -> str:
+    """The form a word shares with its other forms: "cancelled" and "cancel" are `cancel`.
+
+    Cutting the ending is not enough. "Cancelled" less "ed" is "cancell", "stored"
+    less "ed" is "stor" and "policies" less "s" is "policie", none of which is the
+    word a question uses. So a last "e" goes, a doubled last letter becomes one and a
+    last "y" or "ie" becomes "i", in every form alike. The result is a key to compare
+    by and not always a word.
+
+    Words of four letters and fewer keep their endings: "runs" in "runs at tier 1" and
+    "run" in "cannot run without" are not the same word, and joining them cost ten
+    answers on the 157-question set.
+
+    `word` is lowercase. A word of another script has none of these endings and comes
+    back as it went in.
+    """
+    for ending in ("ation", "ing", "ed", "s"):
+        if word.endswith(ending) and len(word) > len(ending) + 3:
+            word = word[: -len(ending)]
+            break
+    if len(word) < 4:
+        return word
+    if word[-1] == "e":
+        word = word[:-1]
+    if len(word) > 3 and word[-1] == word[-2] and word[-1].isalpha() and word[-1] not in "aeiou":
+        word = word[:-1]
+    if word[-1] == "y" and word[-2] not in "aeiou":
+        word = word[:-1] + "i"
+    return word
+
+
 def mostly_another_script(text: str) -> bool:
     """Whether most of the letters of `text` are not Latin ones."""
     letters = [ch for ch in text if ch.isalpha()]

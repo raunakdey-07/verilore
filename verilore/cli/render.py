@@ -73,6 +73,34 @@ def _near_tie(response: MemoryResponse) -> bool:
     )
 
 
+def _nothing_answers(response: MemoryResponse) -> list[str]:
+    """An abstention, with the closest lines in force for the reader to judge.
+
+    The refusal is about certainty: the line that settles it is often the nearest one,
+    in words the question did not use. So the lines are shown and are not called an
+    answer.
+    """
+    closest = getattr(response, "closest", None) or []
+    if not closest:
+        lines = ["No approved line is about that."]
+        if response.constraints:
+            lines.append(f"  {', '.join(response.constraints)}")
+        lines.append(
+            "\nIf your documents do say it, look at the lines Verilore read from them:\n"
+            f"  verilore brief --corpus {response.corpus}"
+        )
+        return lines
+    lines = ["No approved line clearly answers that."]
+    if response.constraints:
+        lines.append(f"  {', '.join(response.constraints)}")
+    lines.append("\nClosest approved lines. Use one only if it does answer the question:")
+    for line in closest:
+        lines.append(f"  - {_sentence(line.claim)}")
+        lines.append(f"      {line.path}")
+    lines.append("\nIf none does, your documents do not say.")
+    return lines
+
+
 def _confidence_line(response: MemoryResponse) -> list[str]:
     """How far the ranking can be acted on, and what to read if it cannot.
 
@@ -100,19 +128,25 @@ def _confidence_line(response: MemoryResponse) -> list[str]:
             return lines
     if response.match_status == "ambiguous":
         lines.append("")
-        if len(response.candidates) > 1:
-            lines.append(
-                "Two or more claims score almost the same, so the top one is not safe to "
-                "act on alone. Check the quote that matches your case:"
-            )
-        else:
+        if len(response.candidates) < 2:
             # Ambiguous with one candidate means the best match is weak in
             # absolute terms, not that another claim is close to it. Saying
-            # "two or more" above a list of one was a contradiction (B5).
+            # "two or more" above a list of one was a contradiction (B5), and the
+            # one line is printed above already.
             lines.append(
-                "The best match is weak, so it is not safe to act on alone. "
-                "Check that its quote answers your question:"
+                "This is the best match and not a certain one. Read the line before you use it."
             )
+            closest = getattr(response, "closest", None) or []
+            if closest:
+                lines.append("Also close:")
+            for line in closest:
+                lines.append(f"  - {_sentence(line.claim)}")
+                lines.append(f"      {line.path}")
+            return lines
+        lines.append(
+            "Two or more claims score almost the same, so the top one is not safe to "
+            "act on alone. Check the quote that matches your case:"
+        )
         for candidate in response.candidates:
             mark = " " if candidate.status == "CURRENT" else "?"
             # The claim id is here so `--supersedes` can name it without a JSON
@@ -133,7 +167,7 @@ def _confidence_line(response: MemoryResponse) -> list[str]:
             lines.append(f"  - {part}")
     elif response.match_margin is not None:
         lines.append("")
-        lines.append(f"clear answer (margin {response.match_margin:.3f})")
+        lines.append("clear answer")
     return lines
 
 
@@ -194,20 +228,7 @@ def render_recall(
                 "  each is right somewhere: ask with --path-prefix <folder>"
             )
             return "\n".join(lines)
-        lines.append("No memory matched that question.")
-        if response.constraints:
-            lines.append(f"  {', '.join(response.constraints)}")
-        # Prose with nothing claim-shaped in it is archived and searchable but
-        # contributes no memory, and an abstention has to say which of the two it
-        # is. "Nothing matched" alone sends the reader looking for a retrieval
-        # fault when the document simply states nothing assertable.
-        lines.append(
-            "\nA document becomes memory from its list items, `Key: Value` lines,\n"
-            "table rows and the sentences of its paragraphs, or from an authored\n"
-            "`claims:` block. A document marked `prose: off` with none of those\n"
-            "contributes nothing here. See docs/authoring.md."
-        )
-        lines.append("\nNothing was invented: Verilore records only what was remembered.")
+        lines.extend(_nothing_answers(response))
         return "\n".join(lines)
 
     for index, claim in enumerate(current, 1):
@@ -271,7 +292,7 @@ def render_explain(response: MemoryResponse, *, changes=None) -> str:
 
 def _explain_answer(response: MemoryResponse, current: list) -> str:
     if not current:
-        return "ANSWER\n  Nothing matched this question, so there is nothing to explain."
+        return "ANSWER\n  " + "\n".join(_nothing_answers(response)).replace("\n", "\n  ")
     lines = ["ANSWER"]
     for claim in current:
         lines.append(f"  {_sentence(claim.claim)}")

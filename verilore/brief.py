@@ -17,12 +17,13 @@ decides what to keep, in an order anyone can predict:
 
 1. Every line under a path the caller named in `must`, before anything else.
 2. With `task="Instagram caption for Diwali"`, the lines the task is about,
-   ranked by the words they share with the task, their heading and their
-   file; then rules that hold for any task; then the rest. A rule is a line
-   that says never, must, always or do not, or sits under a heading such as
-   "Never" or "Legal". However many lines the task is about, a sixth of the
-   room is kept for those rules: a post about the Pro plan has 500 lines to
-   quote and is still bound by "never promise a delivery date".
+   ranked by how close the embedding model puts them to it and by the words
+   they share with it, their heading and their file; then rules that hold for
+   any task; then the rest. A rule is a line that says never, must, always or
+   do not, or sits under a heading such as "Never" or "Legal". However many
+   lines the task is about, a sixth of the room is kept for those rules: a
+   post about the Pro plan has 500 lines to quote and is still bound by
+   "never promise a delivery date".
 3. Without a task, rules, then the rest, in the order the documents list them.
 
 Each line in that order is kept if it still fits, and the last line counts
@@ -61,7 +62,7 @@ from datetime import datetime, timezone
 from typing import Any, Iterable
 
 from verilore.memo import per_line
-from verilore.words import INDIC_STOPWORDS, PLAIN_WORD, composed
+from verilore.words import INDIC_STOPWORDS, PLAIN_WORD, composed, stem
 
 __all__ = [
     "Brief",
@@ -233,14 +234,6 @@ _STOP = INDIC_STOPWORDS | frozenset(
 )
 
 
-def _stem(word: str) -> str:
-    """Enough to match "captions" to "caption" and "launching" to "launch"."""
-    for suffix in ("ing", "es", "ed", "s"):
-        if len(word) > len(suffix) + 3 and word.endswith(suffix):
-            return word[: -len(suffix)]
-    return word
-
-
 @per_line
 def _terms(text: str) -> frozenset[str]:
     """The stemmed words of `text`, without stop words.
@@ -252,10 +245,39 @@ def _terms(text: str) -> frozenset[str]:
     be stale; frozen, so no caller can change it for the next one.
     """
     return frozenset(
-        _stem(word)
+        stem(word)
         for word in (word.lower() for word in PLAIN_WORD.findall(composed(text or "")))
         if word not in _STOP and (len(word) > 1 or word.isdigit())
     )
+
+
+#: The most of a task that is compared by its meaning. The model reads less than this.
+ABOUT = 2000
+#: How much the shared words count beside a likeness of up to 1, and what a line has to
+#: score to be about the task: this alone, or less when it also shares a word with it.
+WORDS, ALIKE, ALIKE_WITH_A_WORD = 0.2, 0.30, 0.20
+
+
+def ranked_by(
+    task: str, entries: list[dict[str, Any]], likeness: dict[str, float] | None
+) -> list[tuple[bool, float]]:
+    """For each entry, whether the task is about it, and how much.
+
+    `likeness` is what `current` says when the task went with the request: how close the
+    embedding model puts each claim to it. "Help someone who erased their workspace" and
+    "Deleted workspaces can be restored" share one word, and so does every other line
+    about a workspace. Without a model the shared words decide alone.
+    """
+    shared = _scores(task, entries)
+    if not likeness:
+        return [(score > 0, score) for score in shared]
+    most = max(shared, default=0.0) or 1.0
+    ranked = []
+    for entry, score in zip(entries, shared):
+        alike = max((likeness.get(claim_id, 0.0) for claim_id in entry["ids"]), default=0.0)
+        about = alike >= ALIKE or (score > 0 and alike >= ALIKE_WITH_A_WORD)
+        ranked.append((about, alike + WORDS * score / most))
+    return ranked
 
 
 def _scores(task: str, entries: list[dict[str, Any]]) -> list[float]:
@@ -530,6 +552,18 @@ def _within(lines: list[str], room: int, size) -> list[str]:
     return shortened(count)
 
 
+def brief_of(ask, task: str | None, **options: Any) -> Brief:
+    """The brief of what `ask` returns, asked again about the task if it did not all fit.
+
+    `ask(about)` returns a `current` response. Saying how close each line is to the task
+    takes the embedding model, and a brief that carries every line has no use for it.
+    """
+    made = render_brief(ask(""), task=task, **options)
+    if not task or not task.strip() or not made.omitted:
+        return made
+    return render_brief(ask(task[:ABOUT]), task=task, **options)
+
+
 def render_brief(
     response: Any,
     *,
@@ -645,7 +679,7 @@ def render_brief(
     ]
     # The order lines are offered room in. Not the order they are printed in.
     if task:
-        relevance = _scores(task, entries)
+        relevance = ranked_by(task, entries, _get(response, "likeness", None))
         named = {name for name, terms in subjects.items() if terms and terms <= _terms(task)}
 
         def rank(entry: dict[str, Any]) -> tuple:
@@ -654,11 +688,11 @@ def render_brief(
             see `RULES_SHARE`); then the rest. A rule
             about another named thing ("never tag a competitor on Instagram",
             for an email) is "the rest": it cannot be broken by this task."""
-            score = relevance[entry["position"]]
+            related, score = relevance[entry["position"]]
             elsewhere = bool(entry["about"]) and not entry["about"] & named
             if entry["must"]:
                 band = 0
-            elif score > 0 and not elsewhere:
+            elif related and not elsewhere:
                 band = 1
             elif entry["rule"] and not elsewhere:
                 band = 2

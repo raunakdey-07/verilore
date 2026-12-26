@@ -95,7 +95,7 @@ def _validate(operation: str, request: MemoryRequest) -> None:
         raise MemoryError("invalid_request", f"{required[operation]} is required", 422)
     allowed = {"corpus", "query"}
     allowed |= {
-        "current": {"path", "path_prefix", "valid_at", "include_states"},
+        "current": {"path", "path_prefix", "valid_at", "include_states", "about"},
         "as-of": {"path", "as_of", "valid_at"},
         "history": {"path", "path_prefix", "as_of", "valid_at"},
         "changes": {"path", "as_of", "valid_at"},
@@ -547,6 +547,7 @@ def bounded_pack(full: MemoryResponse, budget: int) -> MemoryResponse:
         match_margin=full.match_margin,
         candidates=list(full.candidates),
         unmatched_subparts=list(full.unmatched_subparts),
+        closest=list(full.closest),
         disagreements=list(full.disagreements),
         truncated=True,
     )
@@ -690,7 +691,7 @@ async def execute_in_session(db, operation: str, request: MemoryRequest):
             # The caller owns this one; its lists are not the cached ones.
             for name in ("current_memories", "conflicts", "evidence", "sources"):
                 setattr(full, name, list(getattr(full, name)))
-            return full
+            return await _likened(db, corpus["id"], full, request, view.derived)
         return await _answered(db, corpus["id"], full, request, view.derived)
     if cutoff is None and read_cache.enabled():
         # Opt-in (`VERILORE_READ_CACHE=1`): the current archive, reloaded only when
@@ -718,6 +719,8 @@ async def execute_in_session(db, operation: str, request: MemoryRequest):
         )
         return await _answered(db, corpus["id"], full, request)
     result = _projected(versions, request, operation, state, saved)
+    if operation == "current":
+        await _likened(db, corpus["id"], result, request)
     result = bounded_pack(result, request.budget) if operation == "pack" else result
     return _with_receipt(result, request)
 
@@ -731,6 +734,17 @@ def _projected(versions, request, operation, state, saved=None):
         _withhold(result, request.include_states)
     if operation == "current":
         result.replaced = _replaced(versions, result)
+    return result
+
+
+async def _likened(db, corpus_id, result, request, derived: dict | None = None):
+    """`result`, with how close each line is to what the request says it is about."""
+    if request.about:
+        from verilore.api.services.memory_query import likeness
+
+        result.likeness = await likeness(
+            result, request.about, db=db, corpus_id=corpus_id, derived=derived
+        )
     return result
 
 

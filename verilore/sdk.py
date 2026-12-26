@@ -1065,7 +1065,11 @@ class MemoryClient:
         path: str | None = None,
         path_prefix: str | list[str] | None = None,
         include_states: list[str] | None = None,
+        about: str = "",
     ) -> MemoryResponse:
+        """Every approved line in force. With `about`, `likeness` on the response says how
+        close each line is to it; the lines are the same."""
+        asked = {"about": about} if about else {}
         return self._execute(
             "current",
             corpus,
@@ -1074,6 +1078,7 @@ class MemoryClient:
             path=path,
             path_prefix=path_prefix,
             include_states=include_states,
+            **asked,
         )
 
     def history(
@@ -1260,15 +1265,18 @@ class MemoryClient:
         also carries the proof. Use `pack` to hand memory to another system, and
         `brief` to hand it to a model.
         """
-        from verilore.brief import render_brief
+        from verilore.brief import brief_of
 
         options = dict(max_chars=max_chars, max_tokens=max_tokens, task=task, must=must)
         scope = dict(valid_at=valid_at, path_prefix=path_prefix)
         made = self._made_by_runtime("brief", corpus, options, **scope)
         if made is not None:
             return made
-        response = self.current(corpus, "", **scope)
-        return render_brief(response, path_prefix=path_prefix, **options)
+        return brief_of(
+            lambda about: self.current(corpus, "", about=about, **scope),
+            path_prefix=path_prefix,
+            **options,
+        )
 
     def catch_up(
         self,
@@ -1288,6 +1296,7 @@ class MemoryClient:
         `known` that no longer hold, which `text` names with what replaced them.
         `changes_only` leaves out the lines that are merely new.
         """
+        from verilore.brief import ABOUT
         from verilore.catch_up import catch_up
 
         options = dict(
@@ -1296,7 +1305,8 @@ class MemoryClient:
         made = self._made_by_runtime("catch_up", corpus, options, path_prefix=path_prefix)
         if made is not None:
             return made
-        response = self.current(corpus, "", path_prefix=path_prefix)
+        about = (task or "")[:ABOUT]
+        response = self.current(corpus, "", path_prefix=path_prefix, about=about)
         return catch_up(response, path_prefix=path_prefix, **options)
 
     def check(

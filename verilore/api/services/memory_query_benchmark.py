@@ -498,6 +498,8 @@ def _frozen_policy(path):
 
     File contract: {"frozen": true, "policy": {approach, minimum, strong,
     relative, max_topics}, "sha256": <sha256 of sorted compact policy JSON>}.
+    `unaided` may be there too. A policy frozen before it existed had one bar for a claim
+    that shares no word with the question, which was `strong`.
     This validates an external freeze, not proof of when/how parameters were chosen.
     """
     from verilore.api.services.memory_relevance import RelevancePolicy
@@ -505,7 +507,8 @@ def _frozen_policy(path):
     raw = Path(path).read_bytes()
     document = json.loads(raw)
     params = document.get("policy", {})
-    if document.get("frozen") is not True or set(params) != set(asdict(RelevancePolicy())):
+    required = set(asdict(RelevancePolicy())) - {"unaided"}
+    if document.get("frozen") is not True or set(params) - {"unaided"} != required:
         raise ValueError("Policy file requires frozen=true and all five policy parameters")
     if type(params["max_topics"]) is not int:
         raise ValueError("max_topics must be an integer")
@@ -514,7 +517,7 @@ def _frozen_policy(path):
     ).hexdigest()
     if document.get("sha256") != digest:
         raise ValueError("Frozen policy SHA-256 mismatch")
-    return RelevancePolicy(**params), {
+    return RelevancePolicy(**{"unaided": params["strong"], **params}), {
         "policy": params,
         "sha256": digest,
         "file_sha256": hashlib.sha256(raw).hexdigest(),

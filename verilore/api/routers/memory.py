@@ -380,16 +380,19 @@ async def revalidate(request: RevalidateRequest) -> dict:
 
 async def _approved(corpus: str, path_prefix, valid_at) -> MemoryResponse:
     """Current approved memory in scope, as `brief` and `check` read it in the SDK."""
+    return await execute_memory("current", _approved_request(corpus, path_prefix, valid_at))
+
+
+def _approved_request(corpus: str, path_prefix, valid_at) -> MemoryRequest:
     from pydantic import ValidationError
 
     try:
-        request = MemoryRequest(corpus=corpus, query="", path_prefix=path_prefix, valid_at=valid_at)
+        return MemoryRequest(corpus=corpus, query="", path_prefix=path_prefix, valid_at=valid_at)
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
             detail={"code": "invalid_request", "message": exc.errors()[0]["msg"]},
         ) from exc
-    return await execute_memory("current", request)
 
 
 def _check_result(checked) -> CheckResult:
@@ -406,21 +409,12 @@ async def brief(request: BriefRequest) -> BriefResult:
     `max_tokens`. With `task`, the lines it is about are kept first when not
     everything fits. The same brief `verilore brief` prints and the SDK returns.
     """
-    import asyncio
+    from verilore.api import rendered as maker
 
-    from verilore.brief import render_brief
-
-    response = await _approved(request.corpus, request.path_prefix, request.valid_at)
+    asked = _approved_request(request.corpus, request.path_prefix, request.valid_at)
+    options = {name: getattr(request, name) for name in ("max_chars", "max_tokens", "task", "must")}
     try:
-        rendered = await asyncio.to_thread(
-            render_brief,
-            response,
-            path_prefix=request.path_prefix,
-            max_chars=request.max_chars,
-            max_tokens=request.max_tokens,
-            task=request.task,
-            must=request.must,
-        )
+        rendered = await maker.brief(asked.model_dump(mode="json"), options, execute_memory)
     except ValueError as exc:
         raise HTTPException(
             status_code=422, detail={"code": "invalid_request", "message": str(exc)}

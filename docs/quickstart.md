@@ -220,15 +220,16 @@ Ask for the basis with: verilore explain "<question>"
 Answer, source, and when it was true — that is the default. `--json` gives the
 canonical response if a program wants it instead of a person.
 
-Verilore never invents an answer. A question the archive does not cover
-abstains rather than guessing:
+Verilore never invents an answer. When no approved line clearly answers, it says so,
+and shows the closest ones if any are near:
 
 ```console
 $ verilore recall "What is our incident response SLA?"
-No memory matched that question.
+No approved line is about that.
   NO_RELEVANT_MEMORY
 
-Nothing was invented: Verilore records only what was remembered.
+If your documents do say it, look at the lines Verilore read from them:
+  verilore brief --corpus default
 ```
 
 ### 5. Explain

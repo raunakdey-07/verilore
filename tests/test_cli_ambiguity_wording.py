@@ -40,5 +40,5 @@ def test_a_near_tie_names_two_or_more_claims():
 def test_a_weak_lone_match_is_not_called_a_near_tie():
     text = "\n".join(_confidence_line(_response([_candidate("a", 0.31)])))
     assert "Two or more" not in text
-    assert "The best match is weak" in text
-    assert "The a line." in text
+    assert "not a certain one" in text
+    assert "The a line." not in text, "the answer above already says it"

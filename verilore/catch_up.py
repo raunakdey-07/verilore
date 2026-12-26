@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable
 
-from verilore.brief import _expired, _get, _one_line, _scores, is_rule, render_brief
+from verilore.brief import _expired, _get, _one_line, _scores, is_rule, ranked_by, render_brief
 
 #: How many lines are withdrawn at a time. The rest are said with the next request, so
 #: that a rewritten handbook does not fill an agent's context.
@@ -96,6 +96,7 @@ def catch_up(
             "current_memories": chosen,
             "evidence": _get(current, "evidence", []) or [],
             "conflicts": groups,
+            "likeness": _get(current, "likeness", None),
         }
         return render_brief(response, path_prefix=path_prefix, max_tokens=max_tokens, task=task)
 
@@ -106,11 +107,12 @@ def catch_up(
                 "sentence": _one_line(_get(claim, "claim")),
                 "heading": headings.get(str(_get(claim, "id"))),
                 "paths": [str(_get(claim, "path", ""))],
+                "ids": [str(_get(claim, "id"))],
             }
             for claim in fresh
         ]
-        scores = _scores(task, entries)
-        fresh = [claim for claim, score in zip(fresh, scores) if score > 0]
+        ranked = ranked_by(task, entries, _get(current, "likeness", None))
+        fresh = [claim for claim, (about, _score) in zip(fresh, ranked) if about]
         groups = []
     brief = rendered(fresh, groups) if fresh or groups else None
     if brief is not None and not task and brief.omitted:

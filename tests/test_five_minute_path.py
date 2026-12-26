@@ -852,7 +852,7 @@ async def test_the_cli_recall_renders_an_abstention_as_an_abstention(store, surf
         surfaces.base_url,
     )
     assert result.exit_code == 0, result.output
-    assert "No memory matched that question." in result.output
+    assert "No approved line" in result.output
     assert "NO_RELEVANT_MEMORY" in result.output
 
 
