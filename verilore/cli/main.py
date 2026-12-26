@@ -40,8 +40,6 @@ COMMANDS = {
         "doctor",
         "corpora",
         "corpus",
-        "ingest",
-        "search",
         "reindex",
         "database",
         "runtime",
@@ -57,14 +55,17 @@ COMMANDS = {
 }
 _PANEL = {name: panel for panel, names in COMMANDS.items() for name in names}
 
-#: Commands that ask a model on a running server to write, or list its documents. That
-#: is not what Verilore is for; 0.13 removes them. What to use instead of each.
+#: Commands that only work against a running server: a model there writes, or it lists or
+#: searches documents. That is not what Verilore is for, and each has a command that needs
+#: no server. 0.13 removes them. What to use instead of each.
 REMOVED_NEXT = {
     "ask": 'verilore recall "<question>"',
     "summarize": "verilore brief --path-prefix <file>",
     "interview": "your own model, with the text of verilore brief",
-    "related": 'verilore search "<words>"',
+    "related": 'verilore recall "<question>"',
     "timeline": 'verilore history "<subject>"',
+    "ingest": "verilore ingest-repo <folder>",
+    "search": 'verilore recall "<question>"',
 }
 
 
@@ -668,10 +669,19 @@ def init(
     # so the file exists even when the database cannot be started. A second
     # `init` is a no-op: existing keys are never overwritten, and secrets are
     # generated once and reused.
-    local_config.ensure_config(
-        database_url=effective_url,
-        flag_url=effective_flag,
-    )
+    try:
+        local_config.ensure_config(
+            database_url=effective_url,
+            flag_url=effective_flag,
+        )
+    except OSError as exc:
+        where = local_config.data_dir()
+        typer.echo(
+            f"Verilore keeps its settings in {where}, and cannot write there: {exc.strerror}.\n"
+            "Set VERILORE_DATA_DIR to a folder you own, and run `verilore init` again.",
+            err=True,
+        )
+        raise typer.Exit(code=1) from exc
 
     # A failure here used to be swallowed (`except Exception: pass`), so the
     # user saw a generic "storage unavailable" with no cause. Now the engine's
@@ -2262,11 +2272,12 @@ def corpora() -> None:
         typer.echo(row["name"])
 
 
-@app.command()
+@app.command(hidden=True)
 def ingest(
-    path: str = typer.Argument(..., help="Path to a Markdown file or directory"),
+    path: str = typer.Argument(..., help="Path to a Markdown file"),
 ) -> None:
-    """Ingest Markdown file(s) into the knowledge store."""
+    """Send one Markdown file to a running server."""
+    _leaving("ingest")
     import httpx
 
     from verilore.api.services.ingest_paths import IngestPathRefused, require_permitted
@@ -2280,6 +2291,9 @@ def ingest(
         # path here is a local file read whose contents are then posted to a
         # socket -- the exposure does not wait for the server.
         resolved = require_permitted(path)
+        if resolved.is_dir():
+            typer.echo(f"That is a folder. Run: verilore ingest-repo {path}", err=True)
+            raise typer.Exit(code=2)
         content = resolved.read_text(encoding="utf-8")
         resp = httpx.post(url, json={"content": content, "path": str(resolved)}, timeout=30)
         resp.raise_for_status()
@@ -2295,8 +2309,7 @@ def ingest(
         typer.echo(f"[ERROR] {exc}", err=True)
         raise typer.Exit(code=1)
     except httpx.HTTPError as e:
-        typer.echo(f"[ERROR] API error: {e}", err=True)
-        raise typer.Exit(code=1)
+        _server_failed(e)
 
 
 def _unmarked_note(warning: dict) -> str:
@@ -2410,6 +2423,15 @@ def ingest_repo(
     # reaches the SDK as a short result dict with no count keys, so it would
     # surface as KeyError('added'). Check it, or this change would trade one
     # opaque failure for a worse one.
+    if resolved.is_file():
+        folder = Path(path).parent
+        typer.echo(
+            "That is a file, and a sync reads a folder. "
+            f"Run: verilore ingest-repo {folder if str(folder) != '.' else './'}\n"
+            'For one fact without a file: verilore remember "<the fact>"',
+            err=True,
+        )
+        raise typer.Exit(code=2)
     if not resolved.is_dir():
         typer.echo(f"[ERROR] Path not found: {resolved}", err=True)
         raise typer.Exit(code=1)
@@ -2520,7 +2542,7 @@ def ingest_repo(
         raise typer.Exit(code=1)
 
 
-@app.command()
+@app.command(hidden=True)
 def search(
     query: str = typer.Argument(..., help="Search query"),
     corpus: Optional[str] = typer.Option(
@@ -2533,7 +2555,8 @@ def search(
     tags: Optional[str] = typer.Option(None, "--tags", help="Comma-separated tags to filter by"),
     hybrid: bool = typer.Option(False, "--hybrid", help="Enable hybrid search"),
 ) -> None:
-    """Semantic search over ingested content."""
+    """Search the text of the documents on a running server."""
+    _leaving("search")
     import httpx
 
     url = "http://localhost:8000/api/search"
@@ -2563,8 +2586,22 @@ def search(
             typer.echo(f"{r['text'][:300]}")
             typer.echo()
     except httpx.HTTPError as e:
-        typer.echo(f"[ERROR] API error: {e}", err=True)
-        raise typer.Exit(code=1)
+        _server_failed(e)
+
+
+def _server_failed(error: Exception) -> None:
+    """Report a failed call to the HTTP server and exit. Most often none is running."""
+    import httpx
+
+    if isinstance(error, httpx.ConnectError):
+        typer.echo(
+            "This command asks the HTTP server on localhost:8000, and none is running. "
+            "`verilore serve` starts it.",
+            err=True,
+        )
+    else:
+        typer.echo(f"[ERROR] API error: {error}", err=True)
+    raise typer.Exit(code=1)
 
 
 def _leaving(name: str) -> None:
@@ -2611,8 +2648,7 @@ def ask(
         if data["sources"]:
             typer.echo(f"[SOURCES] Sources: {', '.join(data['sources'])}")
     except httpx.HTTPError as e:
-        typer.echo(f"[ERROR] API error: {e}", err=True)
-        raise typer.Exit(code=1)
+        _server_failed(e)
 
 
 @app.command(hidden=True)
@@ -2640,8 +2676,7 @@ def summarize(
         if data["sources"]:
             typer.echo(f"[SOURCES] Source: {', '.join(data['sources'])}")
     except httpx.HTTPError as e:
-        typer.echo(f"[ERROR] API error: {e}", err=True)
-        raise typer.Exit(code=1)
+        _server_failed(e)
 
 
 @app.command(hidden=True)
@@ -2679,8 +2714,7 @@ def interview(
         if data["sources"]:
             typer.echo(f"[SOURCES] Source: {', '.join(data['sources'])}")
     except httpx.HTTPError as e:
-        typer.echo(f"[ERROR] API error: {e}", err=True)
-        raise typer.Exit(code=1)
+        _server_failed(e)
 
 
 @app.command(hidden=True)
@@ -2706,8 +2740,7 @@ def related(
         data = resp.json()
         typer.echo(f"\n[RELATED] Related Documents ({data['latency_ms']}ms):\n{data['answer']}\n")
     except httpx.HTTPError as e:
-        typer.echo(f"[ERROR] API error: {e}", err=True)
-        raise typer.Exit(code=1)
+        _server_failed(e)
 
 
 @app.command(hidden=True)
@@ -2743,8 +2776,7 @@ def timeline(
         data = resp.json()
         typer.echo(f"\n[TIMELINE] Timeline ({data['latency_ms']}ms):\n{data['answer']}\n")
     except httpx.HTTPError as e:
-        typer.echo(f"[ERROR] API error: {e}", err=True)
-        raise typer.Exit(code=1)
+        _server_failed(e)
 
 
 @app.command()
