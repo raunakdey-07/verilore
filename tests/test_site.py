@@ -224,6 +224,22 @@ def test_the_closed_demo_is_out_of_the_keyboards_reach():
         assert gone not in page, gone
 
 
+def test_the_film_is_there_and_loads_only_when_asked():
+    """Its links are plain links to a file the site has, and the page fetches none of it."""
+    page = _page()
+    links = re.findall(r'<a href="/([^"#]+)(?:#t=\d+)?" data-film>', page)
+    assert links and set(links) == {"demo.mp4"}
+    data = (ROOT / "site" / "demo.mp4").read_bytes()
+    assert data[4:8] == b"ftyp"
+    # The index comes before the frames, so it plays while it downloads.
+    assert data.find(b"moov") < data.find(b"mdat")
+    player = re.search(r"<video[^>]*>", page).group(0)
+    assert 'preload="none"' in player
+    assert "src=" not in player and "autoplay" not in player
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "https://verilore.vercel.app/demo.mp4" in readme
+
+
 def test_copy_works_where_the_clipboard_api_is_refused():
     assert "document.execCommand('copy')" in _page()
 

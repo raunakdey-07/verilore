@@ -7,7 +7,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/raunakdey-07/verilore/ci.yml?branch=main&label=CI)](https://github.com/raunakdey-07/verilore/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
-[Website](https://verilore.vercel.app/) · [Changelog](CHANGELOG.md) · [Quickstart](#quickstart) · [Developer guide](docs/integration/guide.md)
+[Website](https://verilore.vercel.app/) · [Demo, 2 minutes](https://verilore.vercel.app/demo.mp4) · [Changelog](CHANGELOG.md) · [Quickstart](#quickstart) · [Developer guide](docs/integration/guide.md)
 
 An AI can't tell your current policy from last year's, a proposal or somebody's notes. In a
 long session it goes on repeating what it read this morning, however often you change it.

@@ -6,6 +6,11 @@ through [`docs/release-map.md`](docs/release-map.md).
 
 ## [Unreleased]
 
+### Added
+
+- A two-minute film of Verilore, linked from the README and the website. The website
+  fetches it only when a link to it is clicked.
+
 ### Changed
 
 - **The README and the website give each result on its own.** They added the 16 wrong
