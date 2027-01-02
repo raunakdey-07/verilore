@@ -33,6 +33,7 @@ more projects, the first sentence of the decision itself was among the lines sho
 and for 139 with the best search.
 
     python -m benchmarks.replaced_decisions.decided --projects /somewhere/with/5GB
+    python -m benchmarks.replaced_decisions.whole --projects /somewhere/with/5GB
 
 ## Does it know what is in force?
 

@@ -1,0 +1,134 @@
+"""A decision is shown the way its author wrote it, and nothing withheld comes with it.
+
+Three lines picked out of a decision by likeness gave a model "is a function of five inputs:"
+without the inputs, and two of four points without the other two. In a model test that lost to
+a search that shows the section as it stands.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from verilore.api.services.as_written import CODE_LINES, fitted, section
+
+
+def _spans(text, *parts):
+    return [(text.index(one), text.index(one) + len(one)) for one in parts]
+
+
+def test_a_formula_comes_with_the_line_over_it():
+    text = "It has two inputs:\n\n    f(Method, Data)\n\n**Data** is pinned."
+    shown = section(text, _spans(text, "It has two inputs:", "**Data** is pinned."))
+    assert shown == ["It has two inputs:", "    f(Method, Data)", "**Data** is pinned."]
+
+
+def test_code_under_a_line_that_is_not_in_force_stays_out():
+    text = "Use Go:\n\n```\ngo build\n```\n\nWe use Rust."
+    assert section(text, _spans(text, "We use Rust."), _spans(text, "Use Go:")) == ["We use Rust."]
+
+
+def test_a_long_block_is_cut_and_says_so():
+    code = "\n".join(f"setting_{n} = {n}" for n in range(30))
+    text = f"Set this:\n\n```toml\n{code}\n```"
+    shown = section(text, _spans(text, "Set this:"))
+    assert len(shown) == CODE_LINES + 4 and "... (22 more lines)" in shown and shown[-1] == "```"
+
+
+def test_points_keep_their_order_and_the_line_over_them():
+    text = "1. **Linting**:\n   - Markdown is linted.\n   - YAML is linted.\n2. We keep Prettier."
+    parts = ("Markdown is linted.", "YAML is linted.", "We keep Prettier.")
+    assert section(text, _spans(text, *parts)) == text.splitlines()
+
+
+def test_a_heading_over_nothing_in_force_is_not_shown():
+    text = "1. **Later**:\n   - Go is used.\n2. We keep Prettier."
+    shown = section(text, _spans(text, "We keep Prettier."), _spans(text, "Go is used."))
+    assert shown == ["2. We keep Prettier."]
+
+
+def test_the_end_of_a_wrapped_sentence_is_kept():
+    text = "The ports are `Quote`,\n`Alert` and `Watchlist`.\n\nNot read."
+    assert section(text, _spans(text, "The ports are `Quote`,")) == text.splitlines()[:2]
+
+
+@pytest.mark.parametrize("end", ["~~and Go~~ as well", "TBD: the port", "<!-- and Go -->"])
+def test_an_open_or_withdrawn_end_is_not(end):
+    text = f"We use Rust\n{end}"
+    assert section(text, _spans(text, "We use Rust")) == ["We use Rust"]
+
+
+def test_a_line_that_also_says_something_withheld_is_cut_to_what_holds():
+    text = "- We use Rust. The tool ships as 90 MB."
+    shown = section(text, _spans(text, "We use Rust."), _spans(text, "The tool ships as 90 MB."))
+    assert shown == ["- We use Rust."]
+
+
+def test_whole_lines_are_kept_and_the_rest_is_counted():
+    assert fitted(["a" * 6, "b" * 6, "c" * 6], room=15) == (["a" * 6, "b" * 6], 1)
+    assert fitted(["a" * 50], room=10) == (["a" * 50], 0)
+
+
+OLD = "# 1. Four inputs\n\nStatus: Superseded by [2](0002-five.md)\n\n## Decision\n\nA score is a pure function of four inputs.\n"  # noqa: E501
+NEW = """# 2. The environment is an input
+
+Status: Accepted. Supersedes [1](0001-four.md)
+
+## Context
+
+The first record said that a score is a pure function of four inputs. That was false.
+
+## Decision
+
+A score is a function of five inputs:
+
+    score = f(Method, Data, Labels, Protocol, Environment)
+
+- The environment pins the interpreter version.
+- ~~The platform is pinned too.~~
+- [ ] The network card is pinned.
+- The platform is recorded and not pinned.
+
+### Alternatives considered
+
+Pin the whole machine image.
+"""
+
+
+@pytest.fixture
+def folder(tmp_path, monkeypatch):
+    from verilore import Verilore
+
+    monkeypatch.setenv("VERILORE_LEXICAL", "1")
+    (tmp_path / "0001-four.md").write_text(OLD, encoding="utf-8")
+    (tmp_path / "0002-five.md").write_text(NEW, encoding="utf-8")
+    client = Verilore(f"written-{tmp_path.name}", runtime=False)
+    client.sync(str(tmp_path))
+    return client
+
+
+def test_the_replacement_says_all_of_what_it_decided(folder):
+    from verilore.cli.render import render_recall
+
+    answer = folder.memory.recall("Is a score a pure function of four inputs?")
+    shown = render_recall(answer)
+    assert "Protocol, Environment)" in shown
+    assert (
+        shown.index("five inputs") < shown.index("pins the interpreter") < shown.index("recorded")
+    )
+    for withheld in ("platform is pinned too", "network card", "machine image"):
+        assert withheld not in shown
+    # Its background says how things were, in the words of the question. It is no answer.
+    assert "pure function of four" not in shown and "clear answer" not in shown
+
+
+def test_a_decision_in_force_is_shown_whole_too(folder):
+    from verilore.cli.render import render_recall
+
+    shown = render_recall(folder.memory.recall("The environment is an input"))
+    assert "Protocol, Environment)" in shown and "machine image" not in shown
+
+
+def test_what_is_written_is_not_part_of_the_receipt(folder):
+    answer = folder.memory.recall("Is a score a pure function of four inputs?")
+    assert answer.moved[0].written and '"written":' not in answer.canonical_json()
+    assert answer.diagnostics()["moved"][0]["written"] == answer.moved[0].written

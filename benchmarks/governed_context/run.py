@@ -223,7 +223,7 @@ def ask(
             ENDPOINT,
             headers={"Authorization": f"Bearer {key}", "X-Title": "verilore governed-context"},
             json={"model": model, "messages": chat, "temperature": 0, "max_tokens": max_tokens},
-            timeout=120,
+            timeout=900,
         )
     except httpx.HTTPError as error:
         raise Stop(f"no answer from the provider: {type(error).__name__}") from error

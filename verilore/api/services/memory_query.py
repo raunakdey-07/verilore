@@ -16,6 +16,7 @@ from typing import Protocol, Sequence
 
 from verilore.api.models.memory import Closest, MemoryRequest, MemoryResponse, Moved
 from verilore.words import mostly_another_script, words
+from verilore.api.services.as_written import decision
 from verilore.api.services.read_cache import once
 
 logger = logging.getLogger("verilore.ops")
@@ -1022,11 +1023,13 @@ async def led_to(
         if score < floor or len(out) == MOVED_LIMIT:
             break
         lines = _what_it_decided(now_in.get(lead[path], ()), full, value)
+        written = await decision(db, corpus_id, full, lead[path], lines[0].id) if lines else ""
         out.append(
             Moved(
                 was=path,
                 path=lead[path],
                 title=full.titles.get(lead[path], ""),
+                written=written,
                 waiting=lead[path] not in now_in,
                 score=round(score, 6),
                 lines=[
@@ -1224,6 +1227,15 @@ async def query(
             derived=derived,
             known={**cached, **fresh},
         )
+
+    if result.decided and db is not None:
+        told = {claim.id: (claim.path, claim.claim) for claim in result.current_memories}
+        told |= {line.claim_id: (line.path, line.claim) for line in result.closest}
+        for one in result.decided:
+            path, line = told.get(one, ("", ""))
+            said = await decision(db, corpus_id, full, path) if path else ""
+            if len(said) > len(line) + 40:
+                result.written[one] = said
 
     # `wanted` is empty when the cache lookup above failed, and `store` matches on
     # it, so warming then would encode the corpus and persist nothing.
