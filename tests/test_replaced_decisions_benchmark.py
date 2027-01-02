@@ -182,6 +182,15 @@ def test_the_figures_for_what_was_decided_are_the_committed_ones():
     assert len(folders) == 60 and all(len(one["commit"]) == 40 for one in folders)
 
 
+def test_the_figures_for_a_part_that_changed_are_the_committed_ones():
+    held = json.loads((measure.HERE / "in_part.json").read_text(encoding="utf-8"))
+    page = (measure.HERE / "README.md").read_text(encoding="utf-8")
+    for got in held["scored once"].values():
+        assert f"| {got['without the note']} of {got['asked']} | **{got['named']}** |" in page
+    assert len(held["pairs"]) == 100 == len({one["repo"] for one in held["pairs"]})
+    assert all(len(one["commit"]) in (40, 64) for one in held["pairs"])
+
+
 def test_a_number_that_two_files_have_names_neither():
     twice = {**ONE, "files": ONE["files"] + "\n\n=== 0009-nats.md ===\nother"}
     assert run.verdict("FILE: ADR-0009\nDECISION: Kafka.", twice) == "other"

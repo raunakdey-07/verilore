@@ -252,14 +252,17 @@ def plan(
             one.problem = "only_for_a_time"
             continue
         one.since = window.get("valid_from")
+        note = {"by": by, **({"since": one.since} if one.since else {})}
         if kind == "amends":
+            # Whatever lines it reaches, a reader of the old document has to know.
+            mark = result.marks.setdefault(of, {"document": [], "lines": {}})
+            mark.setdefault("changed", []).append(note)
             mine, theirs = lines_of(by), lines_of(of)
             replaced = sorted(set(pair_lines(mine, theirs).values()))
             one.lines = [theirs[at] for at in replaced]
             if not one.lines:
                 continue  # nothing in the old document is about to change
         mark = result.marks.setdefault(of, {"document": [], "lines": {}})
-        note = {"by": by, **({"since": one.since} if one.since else {})}
         if kind == "supersedes":
             mark["document"].append(note)
         else:

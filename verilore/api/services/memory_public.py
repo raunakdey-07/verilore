@@ -593,6 +593,7 @@ def bounded_pack(full: MemoryResponse, budget: int) -> MemoryResponse:
         considered=list(full.considered),
         decided=list(full.decided),
         written=dict(full.written),
+        changed_later=list(full.changed_later),
         disagreements=list(full.disagreements),
         truncated=True,
     )
@@ -770,6 +771,7 @@ async def _execute(db, operation: str, request: MemoryRequest):
             # The caller owns this one; its lists are not the cached ones.
             for name in ("current_memories", "conflicts", "evidence", "sources"):
                 setattr(full, name, list(getattr(full, name)))
+            await _noted(db, corpus["id"], full, request, view.derived)
             return await _likened(db, corpus["id"], full, request, view.derived)
         return await _answered(db, corpus["id"], full, request, view.derived)
     if cutoff is None and read_cache.enabled():
@@ -799,6 +801,7 @@ async def _execute(db, operation: str, request: MemoryRequest):
         return await _answered(db, corpus["id"], full, request)
     result = _projected(versions, request, operation, state, saved)
     if operation == "current":
+        await _noted(db, corpus["id"], result, request)
         await _likened(db, corpus["id"], result, request)
     result = bounded_pack(result, request.budget) if operation == "pack" else result
     return _with_receipt(result, request)
@@ -814,6 +817,16 @@ def _projected(versions, request, operation, state, saved=None):
     if operation == "current":
         result.replaced = _replaced(versions, result)
     return result
+
+
+async def _noted(db, corpus_id, result, request, derived: dict | None = None) -> None:
+    """Which documents of `result` say, or have it said of them, that a part has changed."""
+    if request.as_of is None and request.snapshot_id is None:
+        from verilore.api.services.memory_query import changed_in_a_brief
+
+        result.changed_later = await changed_in_a_brief(
+            result, db=db, corpus_id=corpus_id, derived=derived
+        )
 
 
 async def _likened(db, corpus_id, result, request, derived: dict | None = None):

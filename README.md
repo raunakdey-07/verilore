@@ -221,12 +221,12 @@ An earlier round gave 101 and 95 of 108: ahead, and by little. Verilore names th
 that was replaced and the one that replaced it, so the reader sees that something changed.
 
 **Showing the whole decision**, and not its first line, its background or an option it turned
-down. 120 more public projects, asked in the words of a title. At least 70% of the words of the
+down. 99 more public projects, asked in the words of a title. At least 70% of the words of the
 decision have to be there:
 
 | | plain search | the best search | Verilore |
 |---|---|---|---|
-| A decision that has been replaced | 32 of 120 | 64 | **88** |
+| A decision that has been replaced | 20 of 78 | 43 | **66** |
 | A decision in force | 72 of 115 | 75 | **102** |
 
 These count what is put in front of a model, not what it answers. In a test with a model, on 15

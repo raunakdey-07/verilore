@@ -86,9 +86,9 @@ neither kind, at most 1.3 times the text of `script`), and scored once:
 
 | | Plain search | `script` | Verilore |
 |---|---|---|---|
-| A decision that has been replaced, asked by its old and its new title | 32 of 120 | 64 | **88** |
+| A decision that has been replaced, asked by its old and its new title | 20 of 78 | 43 | **66** |
 | A decision in force, asked by its title | 72 of 115 | 75 | **102** |
-| Characters shown, all questions | 463,567 | 482,796 | 454,346 |
+| Characters shown, all questions | 374,276 | 389,845 | 363,286 |
 
 The measure was made after the fault was known, so it asks for what was missing. It counts what
 is shown, and not whether a model answers better with it.
@@ -107,8 +107,33 @@ marked `left_out` in `decisions.json`.
 The table above is the same first answers without those pairs. On round 2 the mark is the one
 that was judged on the day, by 109 against 106: a correction does not make it a pass.
 
+**The same mistake again.** The 120 projects of `whole.py` were drawn without that check. In 21 of
+the 60 replaced pairs only a part had been replaced. The page first said 32, 64 and 88 of 120; the
+table above leaves those 21 out, by the same answers.
+
 Verilore now reads such sentences, and shows 15 of the 16. They are the cases it was changed
 for, so that number says the fault is gone and not how often it will be right on yours.
+
+## When only a part was replaced
+
+"Accepted; the choice of model is superseded by 0014" leaves a decision in force, and `script`
+hides it: of 18 such decisions it showed none, and Verilore 13. But Verilore then said nothing of
+0014, and a reader took the old model for the current one. Now the answer names the newer document,
+quotes the sentence that says so, and shows what it decided.
+
+100 pairs from 100 other projects, asked by the older title, with the code frozen and the mark, 80,
+written down before:
+
+    python -m benchmarks.replaced_decisions.in_part --projects /somewhere/with/5GB
+
+| The newer document is named | Without the note | With it |
+|---|---|---|
+| The older record says that a part was replaced | 13 of 50 | **44** |
+| Only the newer record says it | 9 of 50 | **40** |
+
+Of 40 notes read by hand, none was wrong about which document changed which, and one had no
+sentence to quote. Such an answer is half as long again. Three of the projects have changed since
+(`changed_since`), so they can score otherwise today.
 
 ## Where the difference comes from
 

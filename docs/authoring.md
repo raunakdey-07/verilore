@@ -156,6 +156,10 @@ is replaced and the dose still holds. The sync names each line it replaced:
     no longer: Samples are stored for 48 hours.
 ```
 
+From then on an answer or a brief that quotes the older document says that a part of it was
+changed, and by which document. "Superseded by 0014 for the choice of model", written in the
+older one, does the same.
+
 **When a line is replaced.** An amendment's line replaces the one line of the older
 document it restates: the same subject with another number, the same `Field:` with
 another value, or at least half of the same words. A line that could mean two of them

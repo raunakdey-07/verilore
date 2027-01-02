@@ -182,6 +182,11 @@ there because it is what the answer's document decided, `written` has that decis
 under the same id, and `considered` the lines, there or
 in the answer, that say what a decision was chosen from: never repeat one as what is done.
 
+`changed_later` is filled when a document of the answer still holds and a newer one has changed
+a part of it. `path` is that document, `by` and `title` the newer one, `said` the sentence in
+which one of the two says so, and `written` what `by` decided. Read both before you answer: a line
+of `path` can be the part that changed.
+
 `disagreements` names those lines: `other_claim`, `other_path` and the reasons, such
 as "different numbers: 48 / 60". Report both; do not choose.
 

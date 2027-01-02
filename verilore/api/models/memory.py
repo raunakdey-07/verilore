@@ -147,6 +147,20 @@ class Moved(Contract):
     waiting: bool = False
 
 
+class ChangedLater(Contract):
+    """A document of the answer still holds, and `by` has changed a part of it since.
+
+    `said` is how the authors put it, and `written` what `by` decided, when the question is
+    about `path`.
+    """
+
+    path: str
+    by: str
+    title: str = ""
+    said: str = ""
+    written: str = ""
+
+
 class Replaced(Contract):
     """A line that stopped holding, and the one in force that took its place."""
 
@@ -284,6 +298,8 @@ class MemoryResponse(Contract):
     decided: list[str] = Field(default_factory=list, exclude=True)
     #: What that document decided, as it stands there, by the id of the line in `decided`.
     written: dict[str, str] = Field(default_factory=dict, exclude=True)
+    #: What newer documents changed in the ones this answer comes from.
+    changed_later: list[ChangedLater] = Field(default_factory=list, exclude=True)
     #: The same for a whole view, to work `considered` out. Never returned.
     options: set[str] = Field(default_factory=set, exclude=True, repr=False)
     #: Where each line stands in its document, by claim id. Never returned.
@@ -323,6 +339,7 @@ class MemoryResponse(Contract):
         "considered",
         "decided",
         "written",
+        "changed_later",
         "options",
         "places",
         "likeness",
@@ -372,6 +389,7 @@ class MemoryResponse(Contract):
             "considered": list(self.considered),
             "decided": list(self.decided),
             "written": dict(self.written),
+            "changed_later": [one.model_dump(mode="json") for one in self.changed_later],
             "disagreements": [d.model_dump(mode="json") for d in self.disagreements],
             "expired_count": self.expired_count,
             "omitted_counts": dict(self.omitted_counts),
@@ -410,6 +428,7 @@ class MemoryWire(MemoryResponse):
     considered: list[str] = Field(default_factory=list)
     decided: list[str] = Field(default_factory=list)
     written: dict[str, str] = Field(default_factory=dict)
+    changed_later: list[ChangedLater] = Field(default_factory=list)
     likeness: dict[str, float] | None = Field(default=None, exclude_if=lambda v: v is None)
     disagreements: list[Disagreement] = Field(default_factory=list)
     expired_count: int = 0

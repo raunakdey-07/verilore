@@ -14,9 +14,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol, Sequence
 
-from verilore.api.models.memory import Closest, MemoryRequest, MemoryResponse, Moved
+from verilore.api.models.memory import ChangedLater, Closest, MemoryRequest, MemoryResponse, Moved
 from verilore.words import mostly_another_script, words
-from verilore.api.services.as_written import decision
+from verilore.api.services.as_written import ROOM, decision, said_of
 from verilore.api.services.read_cache import once
 
 logger = logging.getLogger("verilore.ops")
@@ -933,12 +933,7 @@ async def led_to(
     now_in: dict[str, list] = {}
     for claim in full.current_memories:
         now_in.setdefault(claim.path, []).append(claim)
-    ways = (derived or {}).get("ways")
-    if ways is None:
-        ways = await replaced_by(db, corpus_id)
-        if derived is not None:
-            derived["ways"] = ways
-    ways, waiting = ways
+    ways, waiting, _changed = await _ways(db, corpus_id, derived)
     lead = {
         path: _in_force(path, ways, now_in) or waiting.get(path)
         for path in {claim.path for claim in full.gone}
@@ -1089,9 +1084,109 @@ def _in_force(path: str, ways: dict[str, str], now_in: dict[str, list]) -> str |
     return None
 
 
-async def replaced_by(db, corpus_id: str) -> tuple[dict[str, str], dict[str, str]]:
-    """Which document replaced which, as the last sync of the folder worked it out, and
-    which replaced ones wait for a document that is still a draft."""
+async def _ways(db, corpus_id: str, derived: dict | None) -> tuple[dict, dict, dict]:
+    """`replaced_by`, read once for a view that is kept."""
+    ways = (derived or {}).get("ways")
+    if ways is None:
+        ways = await replaced_by(db, corpus_id)
+        if derived is not None:
+            derived["ways"] = ways
+    return ways
+
+
+#: Of how many documents of an answer it is said that a part has changed, and by how many.
+CHANGED_LIMIT = 3
+
+
+def _changes(paths, ways: dict, changed: dict, now_in: dict) -> list[tuple[str, str]]:
+    """Each of `paths` with every document in force that changed a part of it, newest first."""
+    from datetime import datetime, timezone
+
+    from verilore.api.services.markdown_claims import _moment
+
+    now = datetime.now(timezone.utc)
+    pairs: list[tuple[str, str]] = []
+    for path in paths:
+        by = [
+            note["by"] if note["by"] in now_in else _in_force(note["by"], ways, now_in)
+            for note in changed.get(path, ())
+            if not note.get("since") or _moment(note["since"]) <= now
+        ]
+        newest = sorted({one for one in by if one and one != path}, reverse=True)
+        pairs += [(path, one) for one in newest[:CHANGED_LIMIT]]
+    return pairs
+
+
+async def changed_in_a_brief(
+    full: MemoryResponse, *, db, corpus_id: str, derived: dict | None = None
+) -> list[ChangedLater]:
+    """The same for every document that a brief quotes, by name alone."""
+    ways, _waiting, changed = await _ways(db, corpus_id, derived)
+    now_in = dict.fromkeys(claim.path for claim in full.current_memories)
+    return [ChangedLater(path=a, by=b) for a, b in _changes(now_in, ways, changed, now_in)]
+
+
+async def changed_later(
+    full: MemoryResponse, result: MemoryResponse, *, db, corpus_id: str, derived: dict | None = None
+) -> list[ChangedLater]:
+    """What newer documents changed in the ones an answer comes from.
+
+    "Accepted; the choice of model is superseded by 0014" leaves the decision in force, and
+    whoever is shown it without 0014 takes the old model for the current one. The first document
+    comes first, and what changed it is quoted as well.
+    """
+    from sqlalchemy import text
+
+    named = [one.path for one in result.moved if not one.waiting]
+    if not named:
+        # What stands beside a replacement is not what the question is about.
+        named = [claim.path for claim in result.current_memories]
+        named = named or [line.path for line in result.closest]
+    ways, _waiting, changed = await _ways(db, corpus_id, derived)
+    named = [path for path in dict.fromkeys(named) if path in changed]
+    if not named:
+        return []
+    now_in = dict.fromkeys(claim.path for claim in full.current_memories)
+    pairs = _changes(named[:CHANGED_LIMIT], ways, changed, now_in)
+    if not pairs:
+        return []
+    rows = await db.execute(
+        text(
+            "SELECT DISTINCT ON (d.id) d.path, v.content "
+            "FROM memory_versions v JOIN memory_documents d "
+            "ON d.corpus_id = v.corpus_id AND d.id = v.memory_document_id "
+            "WHERE v.corpus_id = :corpus AND d.path = ANY(:paths) "
+            "ORDER BY d.id, v.version_number DESC"
+        ),
+        {"corpus": corpus_id, "paths": sorted({path for pair in pairs for path in pair})},
+    )
+    bodies = {path: content or "" for path, content in rows}
+    asked = [pair for pair in pairs if pair[0] == pairs[0][0]]
+    shown = {one.path for one in result.moved if one.written}
+    out = []
+    for path, by in pairs:
+        quote = (path, by) in asked and by not in shown
+        out.append(
+            ChangedLater(
+                path=path,
+                by=by,
+                title=full.titles.get(by, ""),
+                said=said_of(bodies.get(path, ""), by) or said_of(bodies.get(by, ""), path),
+                written=(
+                    await decision(db, corpus_id, full, by, room=ROOM // len(asked))
+                    if quote
+                    else ""
+                ),
+            )
+        )
+    return out
+
+
+async def replaced_by(
+    db, corpus_id: str
+) -> tuple[dict[str, str], dict[str, str], dict[str, list[dict]]]:
+    """Which document replaced which, as the last sync of the folder worked it out, which
+    replaced ones wait for a document that is still a draft, and what changed a part of one."""
     from sqlalchemy import text
 
     from verilore.api.services.markdown_claims import REPLACED_KEY
@@ -1107,13 +1202,16 @@ async def replaced_by(db, corpus_id: str) -> tuple[dict[str, str], dict[str, str
     )
     found: dict[str, str] = {}
     waiting: dict[str, str] = {}
+    changed: dict[str, list[dict]] = {}
     for path, mark in rows:
         documents = (mark or {}).get("document") or []
         if documents:
             found[path] = documents[-1]["by"]
         elif (mark or {}).get("waiting"):
             waiting[path] = mark["waiting"]
-    return found, waiting
+        if (mark or {}).get("changed") and path not in found:
+            changed[path] = mark["changed"]
+    return found, waiting, changed
 
 
 async def query(
@@ -1236,6 +1334,11 @@ async def query(
             said = await decision(db, corpus_id, full, path) if path else ""
             if len(said) > len(line) + 40:
                 result.written[one] = said
+
+    if intent.name in {*_LEADS_ON, "conflict"} and request.as_of is None and db is not None:
+        result.changed_later = await changed_later(
+            full, result, db=db, corpus_id=corpus_id, derived=derived
+        )
 
     # `wanted` is empty when the cache lookup above failed, and `store` matches on
     # it, so warming then would encode the corpus and persist nothing.
