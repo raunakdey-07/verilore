@@ -867,6 +867,10 @@ class IngestionService:
                 # 5 November stops being served on the 6th.
                 derived["claims"] = _with_document_validity(derived["claims"], metadata, path)
                 derived["claims"] = markdown_claims.apply_replaced(derived["claims"], metadata)
+                if not str(metadata.get("status") or "").strip():
+                    unread = _mc.unread_status(body)
+                    if unread:
+                        _warnings = [*_warnings, f"unknown_status:{unread}"]
                 for _warning in _warnings:
                     # `unknown_status:<value>`: report it like any other
                     # frontmatter warning, code first, the value in `field`.
@@ -1345,6 +1349,8 @@ class IngestionService:
                             named = ""
                             if warning["code"] == "supersession_unresolved":
                                 named = f" ({warning['field']} is not one document here)"
+                            elif warning["code"] == "unknown_status":
+                                named = f" ({warning['field']!r} is not a status it knows)"
                             elif warning.get("count") and warning.get("hint"):
                                 named = f" ({warning['count']} left out: {warning['hint']})"
                             errors.append(f"{rel_path}: {warning['code']}{named}")

@@ -12,7 +12,27 @@ from pathlib import PurePosixPath
 from typing import Any
 
 import frontmatter
+import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+
+class _Loader(yaml.SafeLoader):
+    """YAML in which `supersedes: [021]` names decision 021. YAML 1.1 reads it as octal, 17,
+    and the wrong decision was withdrawn."""
+
+
+_Loader.yaml_implicit_resolvers = {
+    first: [(tag, pattern) for tag, pattern in resolvers if tag != "tag:yaml.org,2002:int"]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+_Loader.add_implicit_resolver(
+    "tag:yaml.org,2002:int", re.compile(r"^[-+]?(?:0|[1-9][0-9_]*)$"), list("-+0123456789")
+)
+
+
+class _Frontmatter(frontmatter.YAMLHandler):
+    def load(self, fm, **kwargs):
+        return yaml.load(fm, Loader=_Loader)
 
 
 class FrontmatterWarning:
@@ -246,7 +266,9 @@ def parse_markdown(
     try:
         if re.match(r"\s*\+\+\+[ \t]*\n.*?\n\+\+\+[ \t]*(?:\n|$)", raw, re.S):
             raise ValueError("TOML frontmatter is not read")
-        post = frontmatter.loads(raw)
+        # Named only when there is frontmatter: a named handler splits at any `---` line.
+        handler = _Frontmatter() if _Frontmatter().detect(raw) else None
+        post = frontmatter.loads(raw, handler=handler)
         raw_metadata = _known_fields(post.metadata) if post.metadata else {}
         body = post.content.strip()
     except Exception as exc:

@@ -28,9 +28,10 @@ status: approved
 
 | `status:` | What happens |
 |---|---|
-| `approved`, `accepted`, `active`, `final` | served |
-| `draft`, `proposed`, `in review` | held as a draft: `review` lists it, nothing serves it |
-| `superseded`, `deprecated`, `archived`, `rejected` | withheld, and kept in `history` |
+| `approved`, `accepted`, `active`, `final`, `implemented` and the like | served |
+| `draft`, `proposed`, `in review`, `deferred`, `on hold` and the like | held as a draft: `review` lists it, nothing serves it |
+| `superseded`, `deprecated`, `retired`, `rejected`, `withdrawn` and the like | withheld, and kept in `history` |
+| a word Verilore does not know | held as a draft, and the sync names the word |
 | none, in a folder where no file has one | served |
 | none, beside files that say `approved` | held as a draft, and the sync says which files |
 
@@ -73,14 +74,25 @@ their limits is also what `check` counts a post against
 
 **A decision's own Status is read.** When the document has no `status:` in its
 frontmatter and its own Status says it is superseded, deprecated, obsolete, archived,
-replaced by another or rejected, no read serves it, as if the frontmatter said so.
-`Proposed`, `Draft`, `In review` and `Pending approval` make it a draft, which `review`
-lists. `Accepted` and `Approved` serve it, also beside files that say `status:
-approved`. Two places count: a `Status:` line above the first section, and the lines
-of one `## Status` section, which is where adr-tools and MADR put it. In a section that
+retired, replaced by another, rejected or withdrawn, no read serves it, as if the
+frontmatter said so. `Proposed`, `Draft`, `In review`, `Deferred` and `Pending approval`
+make it a draft, which `review` lists. `Accepted` and `Approved` serve it, also beside files that say `status:
+approved`. These places count:
+
+- a `Status:` line above the first section, or a `Status` row in a table there;
+- the lines of one `## Status` section, which is where adr-tools and MADR put it;
+- a header block at the very top of the file, as Bitcoin's and Stellar's proposals have;
+- a sentence at the top in which the document speaks of itself, such as "This decision has
+  been superseded by ADR 9", or a mark in the title, such as "(deprecated)".
+
+A short status under a
+heading that Verilore does not know is served and named by the sync. In a section that
 is a log, what withdraws the decision counts first, then what accepts it. A sync names
-each file it withholds. "This was superseded in 2024" in a sentence changes nothing,
-and neither does "Superseded in part".
+each file it withholds. "This was superseded in 2024" further down changes nothing,
+and neither does "Superseded in part". "Parts of this were superseded by ADR 20" is read
+as an amendment: only the lines ADR 20 states anew are replaced. So are "its queue is
+superseded by ADR 20", "superseded by ADR 20 for the queue" and "supersedes ADR 12 (only the
+queue)". "Superseded by: none (ADR 20 extends it)" names nothing.
 
 **Not extracted:** fenced and indented code, HTML comments, link reference
 definitions, horizontal rules, block quotes, and a document's own `# title`. A

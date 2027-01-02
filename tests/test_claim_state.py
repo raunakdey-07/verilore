@@ -115,10 +115,10 @@ def test_status_final_is_approved_with_no_warnings():
     assert warnings == []
 
 
-def test_unknown_status_warns_and_approves():
-    # #7
+def test_a_status_nobody_knows_is_named_and_is_not_approval():
+    # #7. Whoever wrote "Stagnant" or "Parked" did not write "approved".
     state, warnings = document_state({"status": "banana"})
-    assert state == "approved"
+    assert state == "draft"
     assert warnings == ["unknown_status:banana"]
 
 

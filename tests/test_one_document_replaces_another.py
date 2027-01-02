@@ -250,3 +250,160 @@ def test_two_lines_that_could_each_be_meant_are_left_for_a_person():
 )
 def test_what_counts_as_restating_a_line(new, old, replaces):
     assert bool(replacements.pair_lines([new], [old])) is replaces
+
+
+#: Each of these withdrew the whole of a decision whose author says that the rest holds. The
+#: wordings are from public decision records.
+PARTS = [
+    "Accepted; its list of required checks is superseded by [ADR-0081](0081-checks.md)",
+    "Accepted — except the DMA rule, which was\nsuperseded by [ADR-0081](0081-checks.md)",
+    'Decided; "any other type is valid" is\n  superseded by [ADR 81](0081-checks.md)',
+    "Accepted (§3's empty field superseded by [ADR-0081](0081-checks.md))",
+    "Accepted. Decisions 3 and 4 superseded by ADR-0081",
+    "Accepted; its run path (every run saves) is replaced by ADR-0081. The editor stays.",
+    "Superseded by [ADR-0081](0081-checks.md) for import spelling",
+    "Superseded by ADR-0081 concerning the implementation of access rules",
+    "Runtime version gating is superseded by\n[ADR-0081](0081-checks.md).",
+    "Accepted (the cadence note superseded by ADR-0081)",
+    "Accepted \u2014 **mechanism superseded by [ADR-0081](0081-checks.md)** (2026-07-20)",
+    "Accepted. Scope amended in May, and the role half\nsuperseded by [ADR-0081](0081-a.md)",
+    "Superseded by: decision 7's rule for a read that fails, replaced by [ADR-0081](0081-a.md)",
+    "Accepted. Its terminal boundary is superseded by [ADR-0081](0081-checks.md); the rest stands.",
+    "Superseded by ADR-0081 (the inference part) for engine decisions",
+]
+
+
+@pytest.mark.parametrize("status", PARTS)
+def test_a_decision_replaced_in_part_still_holds(status):
+    body = f"# 12. Checks\n\n## Status\n\n{status}\n\n## Decision\n\n- Run the tests.\n"
+    links = markdown_claims.document_links({}, body)
+    assert (links.superseded_by, len(links.amended_by)) == ([], 1)
+    assert markdown_claims.stated_state(body) != "superseded"
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        "Superseded by [ADR-0081](0081-checks.md)",
+        "This decision is superseded by\n[ADR-0081](0081-checks.md), which replaces the script.",
+        "Accepted on 2026-10-01, superseded by ADR-0081",
+        "Superseded by [ADR-0081](0081-checks.md) for the reasons given there",
+        "**ARCHIVED:** This document has been superseded by [ADR-0081](0081-checks.md)",
+        "This document has been superseded by [ADR-0081](0081-checks.md) for ongoing work",
+        "Superseded by ADR-0081 (flows are now compiled, the old engine was removed)",
+        "Superseded by [ADR-0081](0081-checks.md) \u2014 there is no server here any more",
+        "Superseded by [ADR-0081](0081-checks.md) (2026-06-17) \u2014 its rules were not kept",
+        "Deprecated, superseded by [ADR-0081](0081-checks.md) \u00a77: a chain is a range",
+    ],
+)
+def test_a_decision_replaced_whole_is_still_read_as_that(status):
+    body = f"# 12. Checks\n\n## Status\n\n{status}\n\n## Decision\n\n- Run the tests.\n"
+    links = markdown_claims.document_links({}, body)
+    assert len(links.superseded_by) == 1
+    if not status.startswith("Accepted"):
+        assert markdown_claims.stated_state(body) == "superseded"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "- **Superseded By**: None ([ADR-0014](0014-v3.md) adds v3 alongside v2)",
+        "- Supersedes: none (extends [ADR-0014](0014-v3.md))",
+        "- Supersedes: — (refines ADR-0014)",
+        "**Supersedes:** nothing. It fixes how ADR-0014's outcomes are produced.",
+    ],
+)
+def test_none_with_a_note_names_no_document(line):
+    links = markdown_claims.document_links({}, f"# 2. Format v2\n\n{line}\n\nText.\n")
+    assert not any(links)
+
+
+def test_how_much_was_replaced_is_said_on_a_line_of_its_own():
+    body = (
+        "# 21. Examples\n\n- Status: accepted, supersedes ADR-0020\n"
+        "- Supersedes: ADR-0020 (only its decision on the queue; the others stand)\n"
+    )
+    links = markdown_claims.document_links({}, body)
+    assert (links.supersedes, links.amends) == ([], ["ADR-0020"])
+    section = "# Drivers\n\nSupersedes: [storage](0001-storage.md#drivers)\n"
+    assert markdown_claims.document_links({}, section).supersedes == []
+
+
+def test_a_rule_replaced_inside_a_list_item_is_that_rule():
+    body = (
+        "# 13. State\n\n## Decision\n\n- Marks key on the hash of the group.\n"
+        "  Superseded by [ADR 25](0025-marks.md): marks key on the hunk.\n- Keep a sidecar.\n"
+    )
+    assert markdown_claims.document_links({}, body).superseded_by == []
+
+
+def test_a_decision_that_says_nothing_replaced_it_is_served(folder):
+    note = "Superseded By: None ([ADR-0014](0014-v3.md) adds v3 alongside v2)"
+    old = f"# 2. Format v2\n\n- **Status**: Accepted\n- {note}\n\n## Decision\n\n"
+    folder.sync(
+        **{
+            "0002-v2": f"{old}- The trailer of format v2 has 56 bytes.\n",
+            "0014-v3": _decision("14. Format v3", "Accepted", "Format v3 shares its blocks."),
+        }
+    )
+    assert "The trailer of format v2 has 56 bytes." in folder.lines()
+
+
+def test_a_proposal_replaced_in_part_is_still_a_proposal():
+    for said in ("Proposed; its queue is superseded by ADR-0081", "Proposed, 11 December 2026."):
+        body = f"# 12. Checks\n\n## Status\n\n{said}\n\nSupersedes: ADR-0008 (the queue only).\n"
+        assert markdown_claims.stated_state(body) == "draft"
+
+
+@pytest.mark.parametrize(
+    "top, whole",
+    [
+        (
+            "Supersedes ADR-0002 (kinds), ADR-0003 and ADR-0008.",
+            ["ADR-0002", "ADR-0003", "ADR-0008"],
+        ),
+        ("Status: Accepted\nSupersedes 0002", ["0002"]),
+        ("## Status\n\nAccepted. Supersedes ADR-0002 (a file) for the format of the file.", []),
+        ("Status: accepted (clarifies ADR-0013; supersedes ADR-0012 \u00a713)", []),
+        ("Status: accepted. Supersedes ADR 13 D13.", []),
+        ("- Supersedes: the synchronous access in [0002](0002-store.md)", []),
+        ("Supersedes ADR-0054. It keeps ADR-0054 in full except its last rule.", []),
+        ("The change was made in October and\nsupersedes ADR-0030. It is in use.", []),
+    ],
+)
+def test_a_newer_document_names_what_it_replaces_by_number(top, whole):
+    assert markdown_claims.document_links({}, f"# 14. Files\n\n{top}\n").supersedes == whole
+    titled = "# 14. Files (supersedes ADR-0002)\n\nStatus: Accepted\n"
+    assert markdown_claims.document_links({}, titled).supersedes == ["ADR-0002"]
+
+
+def test_a_field_left_empty_replaces_nothing():
+    """Every template has the field, and a dash in it had withdrawn an accepted decision."""
+    for empty in ("\u2014", "-", "none", "N/A", "nothing", "", "*(none)*", "~", "\u306a\u3057"):
+        body = (
+            f"# 7. Paper\n\n**Status:** Accepted\n**Superseded by:** {empty}\n\n## Decision\n\nx\n"
+        )
+        links = markdown_claims.document_links({}, body)
+        assert (markdown_claims.stated_state(body), links.superseded_by) == ("approved", [])
+
+
+def test_a_file_of_several_decisions_is_not_replaced_with_one_of_them():
+    body = (
+        "# Decisions\n\n## 4. Queue\n\nStatus: Superseded by ADR-5\n\nJobs go to RabbitMQ.\n\n"
+        "## 5. Queue again\n\nStatus: Accepted\n\nJobs go to Postgres.\n"
+    )
+    assert markdown_claims.document_links({}, body).superseded_by == []
+
+
+def test_what_is_said_of_one_rule_is_not_said_of_the_record():
+    body = (
+        "# 26. Words\n\nStatus: Accepted\nThe presentation decision in this record is superseded "
+        "by\n[0086](0086-popup.md). The rest is in use.\n\n## Context\n\nx\n"
+    )
+    assert markdown_claims.stated_state(body) == "approved"
+    limited = (
+        "# 17. D1\n\nStatus: Accepted\nSuperseded by: [ADR 51](0051-d1.md) for the later stages\n"
+    )
+    assert markdown_claims.stated_state(limited) == "approved"
+    titled = "# 5. `CurlForm` is the old form, marked `[Obsolete]`\n\nStatus: Accepted\n"
+    assert markdown_claims.stated_state(titled) == "approved"

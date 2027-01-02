@@ -191,10 +191,92 @@ _LINKED_DECLARATION = re.compile(
     r"(?:\*\*|__)?\s+(?P<value>\[[^\]]*\]\([^)]+\).*)$",
     re.IGNORECASE,
 )
+#: "This decision is superseded by" at the end of a line, and the document on the next.
+_BY_ON_THE_NEXT_LINE = re.compile(
+    r"\b((?:super[sc]eded|replaced|obsoleted)(?:\s+\([^)\n]*\))?\s+by)[ \t]*\n[ \t>]*"
+    r"(?=\[|`?(?:ADR|RFC)[-_ #]*\d)",
+    re.IGNORECASE,
+)
 #: And inside a status: "Accepted, supersedes ADR-0003".
 _STATUS_LINK = re.compile(
-    rf"\b(?P<name>{_LINK_WORDS})\s+"
-    r"(?P<value>\[[^\]]*\]\([^)]+\)|[\w./-]+\.md\b|(?:ADR|RFC)[-_ #]*\d{1,5}\b)",
+    rf"\b(?P<name>{_LINK_WORDS}|(?:replaced|obsoleted)\s+by)\s+"
+    r"(?:the\s+)?`?(?P<value>\[[^\]]*\]\([^)]+\)|[\w./-]+\.md\b|(?:ADR|RFC)[-_ #]*\d{1,5}\b"
+    r"|0\d{2,3}\b)",
+    re.IGNORECASE,
+)
+#: "Parts of this were superseded by ADR-0020", "Superseded in part by ADR-0020": the rest
+#: of the document still holds, which is what an amendment says.
+_IN_PART = re.compile(r"\b(?:in\s+part|parts?|half|partly|partial|partially|some)\b", re.IGNORECASE)
+#: What limits the reference before it: "for default routing", "concerning access rules",
+#: "in two ways". Not "for the reasons below", which limits nothing.
+_LIMITED = re.compile(
+    r"^[\s`*_)\]]*(?:\([^()]*\)\s*)?(?:concerning|regarding|as\s+regards|as\s+far\s+as|"
+    r"with\s+(?:respect|regard)\s+to|"
+    r"in\s+(?:\w+\s+)?(?:ways|respects|places|points)|"
+    r"for\s+(?!(?:the\s+|this\s+|these\s+)?(?:reasons?|good|details?|more|now|context|clarity|"
+    r"history|reference|current|latest|full|further|information|rationale|why|what|project|"
+    r"any|anything|all|everything|ongoing|active|future|scope\s+clarity)\b))\b"
+    r"|^['\u2019]s\s+(?!decision\b)"
+    r"|\bthe\s+rest\s+(?:of\b[^.;]*\s)?(?:stands?|holds?|remains?|stays?|applies|still)\b",
+    re.IGNORECASE,
+)
+#: "Supersedes ADR-0012 \u00a713", "supersedes ADR 13 D13": one rule of it. After "superseded by"
+#: the same words say where in the newer document to look.
+_RULES_OF_IT = re.compile(
+    r"^[\s`*_)\]]*(?:\([^()]*\)\s*)?"
+    r"(?:\u00a7|(?:D|R|(?:decision|rule|point|section|item|clause)s?\s)\s*\d)",
+    re.IGNORECASE,
+)
+#: What says so in front of it: "Accepted, except the DMA rule, which was superseded by".
+_EXCEPT = re.compile(r"\b(?:except|apart\s+from|sub-?decision)\b", re.IGNORECASE)
+#: "Its frontend sections are superseded by", "(§3's empty field superseded by": something in
+#: the document was replaced, and not the document. Without "are", only what begins as such.
+_SOMETHING_IS = re.compile(
+    r"(?P<what>\S.*?)\s+(?:is|are|was|were|(?:has|have)\s+been)"
+    r"(?:\s+(?:now|since|later|also))?\W*$",
+    re.IGNORECASE,
+)
+_SOMETHING = re.compile(
+    r"^\W*(?:(?:and|but)\s+)?(?:(?:the|its|both)\s+\S|"
+    r"(?:decision|section|rule|point|clause|item)s?\s+\d|[\w-]+['\u2019]s\s)|^[\s*_]*\u00a7",
+    re.IGNORECASE,
+)
+_HOLDS = re.compile(
+    r"[\s>*_-]*(?:status[*_]*\s*:[\s*_]*)?"
+    r"(?:accepted|approved|implemented|active|current|decided)\b",
+    re.IGNORECASE,
+)
+#: "Accepted (the cadence note superseded by ADR-011)": what stands in the bracket before it.
+_IN_A_BRACKET = re.compile(r"\((?P<what>[^()]*[A-Za-z][^()]*)$")
+_ONLY_WHEN = re.compile(
+    r"^\W*(?:(?:now|later|since|then|but|and|was|is|been|has|already|originally|formerly|accepted|"
+    r"approved|implemented|deprecated|amended|status|on|in|as\s+of|\d[\d-]*)\b\W*)*$",
+    re.IGNORECASE,
+)
+#: "This decision", "the original ADR", "it", "all of it".
+_ITSELF = re.compile(
+    r"^\W*(?:(?:and|but|now|note|warning|important|update|archived|deprecated|superseded)\W+)*"
+    r"(?:(?:this|it|which|that|all|every\w*)\b(?!['\u2019])|(?:adr|rfc)[-_ #]*\d+\b(?!['\u2019])|"
+    r"(?:the\s+)?(?:(?:whole|entire|original|above|earlier|current|present|same)\s+)*"
+    r"(?:adr|rfc|decision|record|document|doc|page|proposal|policy|plan|spec|specification|"
+    r"standard|guide|design|note|version|status|approach|file)\b(?!s?\s+(?:\d|point|gating)))",
+    re.IGNORECASE,
+)
+#: "This document has been superseded by the roadmap for planning" is about the document.
+_ALL_OF_IT = re.compile(
+    r"\bthis\s+(?:[\w-]+\s+){1,3}(?:is|was|has\s+been)\b(?:\s+(?:now|since))?\W*$", re.IGNORECASE
+)
+#: "This decision supersedes [ADR 8](8.md)", at the top of the newer document. "Supersedes the
+#: second rule of [ADR 8]" is about a part, so nothing may stand between but its name.
+_REPLACES_ANOTHER = re.compile(
+    r"\bthis(?:\s+[\w-]+){0,3}?\s+(?:super[sc]edes|replaces|obsoletes)\s+"
+    r"(?:(?!(?:of|in|for|from|on|all|any|sections?|rules?|parts?)\b)[\w'-]+:?\s+){0,4}\W{0,2}?"
+    r"(?P<value>\[[^\]]*\]\([^)]+\)|(?:ADR|RFC)[-_ #]*\d{1,5}\b|\[(?:ADR|RFC)[-_ #]*\d{1,5}\]\[\])",
+    re.IGNORECASE,
+)
+_LINK_ROW = re.compile(
+    rf"^\s*\|\W*(?P<name>{_LINK_WORDS}|replaced\s+by|obsoleted\s+by)\W*\|"
+    r"\s*(?P<value>[\[(*_`]*(?!none\b|n/a\b|no\b)\w[^|]*(?:\d|\.md)[^|]*)\|\s*$",
     re.IGNORECASE,
 )
 #: A line that opens a new sentence. Used to end a `Key: Value` statement.
@@ -226,6 +308,18 @@ _STATUS_MARKS = frozenset("✓✔☑☐✗✘✕×⨯-–—_.*·•")
 #: every decision record that has not been replaced yet -- which is all of them,
 #: at the moment it matters most.
 _NO_REFERENCE = frozenset({"none", "n/a", "na", "-", "--", "null", "nil", "tbd", "unknown"})
+#: "None ([ADR-0014](0014.md) adds a format beside it)": none, whatever the note names.
+_NONE_AND_A_NOTE = re.compile(
+    r"^[\s*_`(]*"
+    r"(?:(?:none|n/a|nil|nothing|tbd|not\s+yet|no\s+(?:one|adr|decision))\b(?![\w/.-]*\.\w)"
+    r"|\u306a\u3057|\u65e0|~|[-\u2013\u2014]+(?=\W*$|\s))|^[\s*_`()]*$",
+    re.IGNORECASE,
+)
+#: "adr/0001-storage.md#drivers" is one section of it. An anchor on its own title is not.
+_ONLY_A_PART = re.compile(
+    r"\d[\])]*(?:\([^)]*\))?\W*(?:only|partial|partly|partially|in\s+part)\b", re.IGNORECASE
+)
+_ONE_SECTION = re.compile(r"\.(?:md|markdown)#(?!(?:[a-z]{1,6})?[-_]?\d)[\w-]", re.IGNORECASE)
 
 
 class Links(NamedTuple):
@@ -253,14 +347,25 @@ def document_links(metadata: dict, body: str) -> Links:
     when one file beside this document has that number (`replacements.resolve`).
     """
     out: dict[str, list[str]] = {name: [] for name in _LINK_NAMES}
+    limited: set[str] = set()
+    body = _BY_ON_THE_NEXT_LINE.sub(r"\1 ", body)
 
     def add(name: str, value: str) -> None:
+        if _NONE_AND_A_NOTE.match(value):
+            return
         target = _canonical_name(name)
+        if _about_a_part(value) or (target == _SUPERSEDES and _ONE_SECTION.search(value)):
+            target = _AS_AMENDMENT.get(target, target)
         links = _ANY_LINK.findall(value)
+        listed = None if links else _LISTED.match(value)
+        if listed:
+            links = re.findall(r"(?:ADR|RFC)[-_ #]*\d{1,5}", listed.group(0), re.IGNORECASE)
         for one in links if links else [value]:
             cleaned = _clean(one)
             if target and cleaned and "://" not in cleaned and cleaned not in out[target]:
                 out[target].append(cleaned)
+                if _ONLY_A_PART.search(value):
+                    limited.add(cleaned)
 
     for name, raw in metadata.items():
         if _canonical_name(str(name)) is None:
@@ -268,24 +373,152 @@ def document_links(metadata: dict, body: str) -> Links:
         for value in raw if isinstance(raw, list) else [raw]:
             add(str(name), str(value))
 
-    in_status = False
+    in_status, above, headings = False, "", 0
+    # A file of several decisions has a status for each, and none of them is the file's.
+    several = sum(bool(_STATUS_LINE.match(line)) for line in body.splitlines()) > 1
     for _number, raw, kind in _scan(_HTML_COMMENT.sub("", body)):
+        before, above = above, raw if kind == "prose" else ""
         if kind == "heading":
+            headings += 1
             level, title = _HEADING.match(raw).groups()
             in_status = len(level) <= 2 and title.strip("*_ ").lower().rstrip(":") == "status"
         if kind != "prose" and kind != "heading":
             continue
         declaration = _declaration(raw)
-        if declaration:
-            add(*declaration)
-        elif in_status or _STATUS_LINE.match(raw):
+        if (
+            raw.lstrip()[:1].islower()
+            and not _DECLARATION.match(raw)
+            and (in_status or declaration or _STATUS_LINE.match(before))
+            and before.strip()
+            and before.rstrip()[-1] not in ".:;!"
+        ):
+            # "Accepted, except the DMA rule, which was" / "superseded by [25](25.md)".
             for link in _STATUS_LINK.finditer(raw):
-                add(link.group("name"), link.group("value"))
+                name, said = link.group("name"), f"{before.strip()} {raw[: link.start()]}"
+                rules = _canonical_name(name) == _SUPERSEDES and _RULES_OF_IT.search(
+                    raw[link.end() :]
+                )
+                if rules or _of_a_part(said, raw[link.end() :]):
+                    add(_AS_AMENDMENT.get(_canonical_name(name), name), link["value"])
+                elif (
+                    in_status
+                    or (declaration and not _goes_on(raw, before))
+                    or not re.split(r"[.;]\s", said)[-1].strip()
+                ):
+                    add(name, link["value"])
+        elif declaration and (in_status or not _goes_on(raw, before)):
+            add(*declaration)
+        elif in_status or (
+            any(map(_STATUS_LINE.match, _fields(raw))) and not (several and headings > 1)
+        ):
+            for link in _STATUS_LINK.finditer(raw):
+                add(_partly(link, raw), link.group("value"))
+    for _headings, line, kind in _top(body):
+        if kind == "table":
+            # "| **Superseded by** | ADR-026 |"
+            for row in map(_LINK_ROW.match, line.splitlines()):
+                if row:
+                    add(row["name"], row["value"].strip())
+        found = _REPLACES_ANOTHER.search(line) if kind in ("prose", "heading") else None
+        if found and not _IN_PART.search(line[: found.end()]):
+            add(
+                _SUPERSEDES,
+                (
+                    re.sub(r"\]\[\]$", "", found["value"]).lstrip("[")
+                    if found["value"].endswith("[]")
+                    else found["value"]
+                ),
+            )
+        for one in _replaced_by_name(line, kind) if kind in ("prose", "heading") else ():
+            add(_SUPERSEDES, one)
+    for _said, line in _notices(body):
+        for link in _STATUS_LINK.finditer(line):
+            add(_partly(link, line), link.group("value"))
     status = metadata.get("status")
     if isinstance(status, str):
         for link in _STATUS_LINK.finditer(status):
-            add(link.group("name"), link.group("value"))
+            add(_partly(link, status), link.group("value"))
+    # "Status: accepted, supersedes ADR-0020" and, below it, "Supersedes: ADR-0020 (only its
+    # queue)": the line that says how much is the one that knows.
+    if any(map(_ONLY_THAT.match, _own_status(body))):
+        out[_AMENDED_BY] += out[_SUPERSEDED_BY]
+    for whole, part in _AS_AMENDMENT.items():
+        out[whole] = [one for one in out[whole] if not (one in out[part] and one in limited)]
     return Links(**out)
+
+
+#: "Supersedes ADR-0002 (kinds), ADR-0003 and ADR-0008." or "Supersedes 0002" as a sentence of
+#: its own, or in brackets in the title.
+_BY_NAME = re.compile(
+    r"(?:^[\s>*_-]*(?-i:S)uper[sc]edes|\(super[sc]edes)[*_]*\s+"
+    r"(?P<named>(?:(?:,|and|&|\s)*(?:(?:ADR|RFC)[-_ #]*\d{1,5}\b|"
+    r"0\d{2,3}\b)(?:\s*\([^()]*\))?)+)[*_]*\s*(?:$|[.;)]|,\s+which\b)",
+    re.IGNORECASE,
+)
+
+
+def _replaced_by_name(line: str, kind: str) -> list[str]:
+    """The decisions a sentence at the top replaces, by number, when it says no more of them."""
+    found = _BY_NAME.search(line)
+    if found and found.group(0).startswith("(") and kind != "heading":
+        return []
+    if found and re.search(r"\b(?:keeps?|kept|except|rest|stands?)\b", line[found.end() :], re.I):
+        # "Supersedes ADR-0054. It keeps ADR-0054 in full except the last sentence."
+        return []
+    if not found or _IN_PART.search(found["named"]) or _ONE_PART.search(found["named"]):
+        return []
+    named = re.sub(r"\([^()]*\)", " ", found["named"])
+    return re.findall(r"(?:ADR|RFC)[-_ #]*\d{1,5}|0\d{2,3}", named, re.IGNORECASE)
+
+
+_AS_AMENDMENT = {_SUPERSEDES: _AMENDS, _SUPERSEDED_BY: _AMENDED_BY}
+
+
+def _partly(link: re.Match, line: str) -> str:
+    """The link a status names, as an amendment when it is only about a part."""
+    name, after = link.group("name"), line[link.end() :]
+    rules = _canonical_name(name) == _SUPERSEDES and _RULES_OF_IT.search(after)
+    if not rules and not _of_a_part(line[: link.start()], after):
+        return name
+    return _AS_AMENDMENT.get(_canonical_name(name), name)
+
+
+def _of_a_part(before: str, after: str) -> bool:
+    """Does the sentence around "superseded by ADR-9" say that only a part was replaced?"""
+    before = re.split(r"[.;]\s", before)[-1]
+    if _IN_PART.search(before) or _EXCEPT.search(before):
+        return True
+    limited = _LIMITED.search(after)
+    if limited and not (_ALL_OF_IT.search(before) and re.search(r"\bfor\s", limited.group(0))):
+        return True
+    said = re.split(r"\s[-\u2013\u2014]\s|\s\((?![^()]*\))|:[*_]*\s", before)[-1]
+    bracket = _IN_A_BRACKET.search(before)
+    if bracket and not _ONLY_WHEN.match(bracket["what"]) and not _ITSELF.search(bracket["what"]):
+        return True
+    # "Accepted \u2014 mechanism superseded by ADR-90": a decision that holds, and what does not.
+    last = re.split(r"[,;:(]|\s[-\u2013\u2014]\s", before)[-1]
+    if (
+        _HOLDS.match(before)
+        and "|" not in before
+        and not _ONLY_WHEN.match(last)
+        and not _ITSELF.search(last)
+    ):
+        return True
+    what = _SOMETHING_IS.match(said)
+    if what:
+        return not _ITSELF.search(what["what"])
+    return bool(_SOMETHING.search(said)) and not _ITSELF.search(said)
+
+
+def _goes_on(raw: str, above: str) -> bool:
+    """Is this line the rest of a list item, and so about that item?
+
+    "- Marks key on the group's hash." with "  Superseded by [ADR 25](25.md)" below it
+    replaces that rule. Below "- Status: accepted" it is still about the document.
+    """
+    if raw[:1] not in " \t" or not above.strip() or re.match(r"\s*[-*+]\s", raw):
+        return False
+    return not re.match(r"\s*(?:[-*+]\s+)?\W*[\w ]{1,30}\W*:", above)
 
 
 def supersession_references(metadata: dict, body: str) -> tuple[list[str], list[str]]:
@@ -341,10 +574,50 @@ def _canonical_name(name: str) -> str | None:
     read as a supersession reference.
     """
     folded = re.sub(r"[\s-]+", "_", name.strip().casefold()).replace("superce", "superse")
+    if folded in ("replaced_by", "obsoleted_by"):
+        return _SUPERSEDED_BY
     for link in (_SUPERSEDED_BY, _AMENDED_BY, _SUPERSEDES, _AMENDS):
         if folded.startswith(link):
             return link
     return None
+
+
+#: "ADR-0005 (expansion via CLI)", "[ADR-014], whose decision excluded ...": a number, and what
+#: the author says about it. "ADR-0005 for the public surface" is about a part.
+_NUMBERED = re.compile(
+    r"^\[?(?P<reference>(?:ADR|RFC)[-_ #]*\d{1,5})\]?\s*(?:[,;:(]|[-\u2013\u2014]\s|\.\s)",
+    re.IGNORECASE,
+)
+#: What says that the rest of the other document still holds. "Supersedes: ADR-143 (its key
+#: list; the principle stands)" amends it, and taking all of ADR-143 out would be wrong.
+_ONE_PART = re.compile(
+    r"\b(?:only|portion|half|clauses?|sections?|rules?|points?|items?|its|it's|where|when|"
+    r"stands?|stays?|remains?|rest|carry|carries|except|still|until|not|direction|structure|"
+    r"position|wording|mechanism|timeline|branch|scope|decisions?\s+\d|D\d+)\b|\u00a7|['\u2019]s\b",
+    re.IGNORECASE,
+)
+
+
+def _about_a_part(value: str) -> bool:
+    if _SOLE_REFERENCE.match(value.strip()):
+        return False
+    link = _ANY_LINK.search(value)
+    named = link or re.search(r"\b(?:ADR|RFC)[-_ #]*\d+", value, re.IGNORECASE)
+    if named and re.search(r"\w\s+(?:in|of|from)\s+(?:the\s+)?$", value[: named.start()]):
+        # "Supersedes: the synchronous store access in [0002](0002.md)".
+        return True
+    if named and _LIMITED.search(value[named.end() :]):
+        return True
+    said = _ANY_LINK.sub(" ", re.sub(r"\[[^\]]*\](?=\()", " ", value))
+    return bool(_IN_PART.search(said) or _ONE_PART.search(said))
+
+
+#: A path, a key or a number and nothing said about it.
+_SOLE_REFERENCE = re.compile(
+    r"^\S+$|^(?:ADR|RFC)[-_ #]*\d{1,5}$|^\[[^\]]*\]\([^)]*\)$", re.IGNORECASE
+)
+#: "ADR-0206, ADR-0208 and ADR-0210".
+_LISTED = re.compile(r"^(?:(?:ADR|RFC)[-_ #]*\d{1,5}(?:\s*(?:,|&|and)\s*|$)){2,}", re.IGNORECASE)
 
 
 def _clean(value: str) -> str:
@@ -353,6 +626,9 @@ def _clean(value: str) -> str:
     if link:
         value = link.group(1).strip()
     value = value.strip("<>\"'`").strip()
+    numbered = _NUMBERED.match(value)
+    if numbered:
+        value = numbered.group("reference")
     return "" if value.casefold() in _NO_REFERENCE else value
 
 
@@ -804,6 +1080,7 @@ def _table_claims(
     haystacks: list[str],
     path: str,
     warnings: list[ExtractionWarning],
+    subject: str | None = None,
 ) -> list[dict]:
     """One claim per data row of a Markdown table.
 
@@ -849,7 +1126,7 @@ def _table_claims(
             continue
         seen_claims.add(key)
         claim = {"key": key, "claim": text, "value": text, "evidence": _limit_quote(raw)}
-        claim_state = _heading_path_state(heading_path)
+        claim_state = _heading_path_state(heading_path, subject)
         if claim_state is not None:
             claim["info_state"] = claim_state
         out.append(claim)
@@ -911,6 +1188,7 @@ def extract(
     path: str = "",
     prose: Any = None,
     readings: list[tuple[str, str]] | None = None,
+    subject: str | None = None,
 ) -> tuple[list[dict], list[dict]]:
     """Return `(claims, warnings)` for a Markdown body.
 
@@ -925,6 +1203,7 @@ def extract(
     reader that keeps only the bullets beside them loses the lines that matter
     most without saying so. `prose` is the document's own `prose:` frontmatter
     value; see `prose_mode`. `readings` collects what `list_readings` returns.
+    `subject` is described at `_heading_path_state`.
     """
     mode, unknown_mode = prose_mode(prose)
     haystacks = [c.get("text") or "" for c in chunks]
@@ -1054,7 +1333,7 @@ def extract(
             "extraction_mode": "deterministic",
             "provenance_state": "direct_claim",
         }
-        claim_state = _heading_path_state(pending_path)
+        claim_state = _heading_path_state(pending_path, subject)
         if claim_state is not None or state is not None:
             claim["info_state"] = _most_restrictive(claim_state or state, state or claim_state)
         claims.append(claim)
@@ -1100,6 +1379,7 @@ def extract(
                     haystacks,
                     path,
                     warnings,
+                    subject,
                 )
             )
             continue
@@ -1163,6 +1443,7 @@ def extract(
             seen_quotes,
             ordinals,
             _prose_key_base(path),
+            subject,
         )
         # Every sentence either became a claim or is counted here. In `all`
         # mode that is only a sentence with no evidence anybody could check;
@@ -1282,7 +1563,15 @@ def _reads_as_statement(sentence: str) -> bool:
 
 
 def _prose_claims(
-    paragraphs, haystacks, mode, claims, seen_claims, seen_quotes, ordinals, key_base="md:prose"
+    paragraphs,
+    haystacks,
+    mode,
+    claims,
+    seen_claims,
+    seen_quotes,
+    ordinals,
+    key_base="md:prose",
+    subject=None,
 ):
     """Turn paragraphs into claims. Returns `(skipped, unquotable)`.
 
@@ -1340,7 +1629,7 @@ def _prose_claims(
                 "extraction_mode": "prose",
                 "provenance_state": "direct_claim",
             }
-            state = _heading_path_state(heading_path)
+            state = _heading_path_state(heading_path, subject)
             if _UNDECIDED.match(text):
                 state = _most_restrictive(state or "draft", "draft")
             if state is not None:
@@ -1402,6 +1691,33 @@ _FRONTMATTER_STATE_VALUES = {
         "current",
         "active",
         "stable",
+        "implemented",
+        # Kubernetes: the change is agreed, and the code may still be on its way.
+        "implementable",
+        "publish",
+        "public",
+        "released",
+        "activated",
+        "enabled",
+        "deployed",
+        "continuous",
+        "adopted",
+        "agreed",
+        "ratified",
+        "confirmed",
+        "signed off",
+        "effective",
+        "in force",
+        "in effect",
+        "in use",
+        "valid",
+        "living",
+        "ready",
+        "done",
+        "complete",
+        "completed",
+        # Material for MkDocs marks a page that was added lately with it.
+        "new",
     },
     "draft": {
         "draft",
@@ -1479,13 +1795,31 @@ _STATUS_LINE = re.compile(
     r"^\s*(?:[-*+]\s+)?(?:\*\*|__)?status(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(?P<value>\S.*)$",
     re.IGNORECASE,
 )
+#: A document's particulars kept as a header of their own instead of in frontmatter: a code
+#: block, a `<pre>` or indented lines. Only the first thing in the file, or the first thing
+#: under "Preamble": anywhere else a block is an example. The parser has taken the
+#: indentation off the first line by then.
+_HEADER_BLOCK = re.compile(
+    r"\A\s*(?:(?:#\s+[^\n]+\n\s*)?#{1,3}\s+(?:preamble|metadata|header)[ \t]*\n(?:[ \t]*\n)*)?"
+    r"(?:(?P<fence>```|~~~)(?:ya?ml|text)?[ \t]*\n(?P<fenced>.*?)\n[ \t]*(?P=fence)"
+    r"|<pre>(?P<pre>.*?)</pre>"
+    r"|(?P<indented>[\w ()-]+:[^\n]*\n(?:(?:[ ]{4}|\t)[^\n]*(?:\n|\Z))+))",
+    re.IGNORECASE | re.DOTALL,
+)
+_HEADER_FIELD = re.compile(r"\s*(?P<key>[A-Za-z][\w ()*-]{0,40}?)\s*:(?:\s+(?P<value>\S.*))?$")
 #: What withdraws a document, at the start of a status. adr-tools writes "Superceded".
 #: "Superseded in part" and "Deprecated for new projects" still hold for something.
 _WITHDRAWN = re.compile(
-    r"^(?:(?:accepted|approved|decided)\b[\s,;:.\u2013\u2014-]*(?:but\s+|now\s+|then\s+)?)?"
+    r"^(?:(?:accepted|approved|decided|implemented|proposed)\b"
+    r"[\s,;:.\u2013\u2014-]*(?:but\s+|now\s+|then\s+)?)?"
     r"(?:\d{4}-\d\d-\d\d[\s:,-]*)?"
-    r"(?P<word>super[sc]eded|deprecated|obsolete|archived|rejected|replaced(?=\s+by\b))"
-    r"(?:$|[.,:;!()\u2013\u2014]|\s+(?:by|on|as\s+of|since|with|see|\d|\(|\[|-|\u2013|\u2014)|-)",
+    r"(?P<word>super[sc]eded(?:\s+entirely)?|deprecated|obsolete|archived|retired|inactive|"
+    r"discontinued|defunct|expired|(?:replaced|obsoleted)(?=\s+by\b|\W*$)|"
+    r"(?P<refused>rejected|declined|abandoned|withdrawn|cancell?ed|reverted|revoked|"
+    r"not\s+(?:accepted|approved|adopted)(?!\s+yet)))"
+    r"(?:$|[.,:;!()\u2013\u2014]|"
+    r"\s+(?:by|on|as\s+of|in\s+favou?r|"
+    r"because|due|since|with|see|\d|\(|\[|-|\u2013|\u2014)|-)",
     re.IGNORECASE,
 )
 
@@ -1493,35 +1827,102 @@ _WITHDRAWN = re.compile(
 #: What says that nobody has decided yet: "Proposed", "Draft 3", "Pending approval".
 _UNDECIDED_STATUS = re.compile(
     r"^(?:(?:draft|proposed|proposal|wip|work\s+in\s+progress|unapproved|"
-    r"(?:in|under)\s+(?:review|discussion)|"
-    r"not\s+(?:yet\s+)?(?:approved|accepted|decided)|"
+    r"(?:in|under|peer)\s+(?:review|discussion|consideration|implementation)|"
+    r"active\s+review|last\s+call|returned\s+for\s+revision|"
+    r"stagnant|stalled|speculative|candidate|experimental|provisional|"
+    r"final\s+comment\s+period|incomplete|"
+    r"on\s+hold|deferred|postponed|parked|undecided|"
+    r"to\s+be\s+(?:decided|discussed)|"
+    r"not\s+yet\s+(?:approved|accepted|decided|adopted)|not\s+decided|"
+    r"(?:approved|accepted|decided|adopted)\s+not\s+yet|"
     r"(?:pending|awaiting|waiting\s+for|needs)\s+(?:approval|review|a\s+decision|sign-?off))\b"
-    r"|pending\s*(?:$|[.,;(]))",
+    r"|(?:pending|review|new)\s*(?:$|[.,;(]))",
     re.IGNORECASE,
 )
 #: What says that it was decided.
 _DECIDED_STATUS = re.compile(
-    r"^(?:accepted|approved|adopted|ratified|decided|final|in\s+(?:force|effect))\b"
+    r"^(?:accepted|approved|adopted|ratified|decided|final(?!\s+comment)|implemented|released|"
+    r"activated|enabled|deployed|active|agreed|living|stable|"
+    r"in\s+(?:force|effect))\b"
     r"(?!\s*[/|])"
     r"(?!\s+(?:in\s+(?:part|principle)|if|when|once|until|pending|draft|against|not)\b)",
     re.IGNORECASE,
 )
 
 
+def _plain_status(value: str) -> str:
+    """A status without its strike-through, its links and its emphasis."""
+    value = re.sub(r"~~.*?~~", " ", value)
+    return re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", value).strip("*_` \t")
+
+
+_REPLACED_IN_BRACKETS = re.compile(
+    r"^\w+\s*\((?P<said>super[sc]eded\s+by\s+[\w. -]*\d[\w-]*)\)\W*$", re.IGNORECASE
+)
+
+
 def _status_of(value: str) -> str | None:
     """The state a status written in a document's text gives it, if it is one."""
-    value = re.sub(r"~~.*?~~", " ", value)
-    value = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", value).strip()
-    if value[:1] in ("[", "{", "<") or "|" in value or " / " in value:
+    if _replaced_in_part(value):
+        # The rest holds as far as it did: a proposal is still a proposal.
+        undecided = _UNDECIDED_STATUS.match(re.sub(r"^[^\w(]+", "", _plain_status(value)))
+        return "draft" if undecided else "approved"
+    value = _plain_status(value)
+    # "Accepted (superseded by ADR-026)". With "for the retry rule" after it, it is accepted.
+    value = _REPLACED_IN_BRACKETS.sub(r"\g<said>", value)
+    if value[:1] in ("[", "{", "<") or "|" in value:
         # A template's list of choices: "[proposed, rejected, deprecated]".
         return None
-    value = value.lstrip("*_`>- \u274c\u26d4\U0001f6ab\u2705\U0001f7e2\U0001f7e1")
+    # An emoji or a mark in front, and emphasis around it: "\U0001f914 Proposed", "*Deprecated*".
+    value = re.sub(r"^[^\w(]+", "", value).replace("**", "").replace("__", "").rstrip("*_` ")
+    if " / " in value:
+        # "Proposed / Deferred" is one state said twice. With "Accepted" among them it is
+        # the template's list again.
+        said = [_status_of(part) for part in value.split(" / ")]
+        return None if "approved" in said else said[0]
     match = _WITHDRAWN.match(value)
     if match:
-        return "rejected" if match.group("word").lower() == "rejected" else "superseded"
+        return "rejected" if match.group("refused") else "superseded"
     if _UNDECIDED_STATUS.match(value):
         return "draft"
     return "approved" if _DECIDED_STATUS.match(value) else None
+
+
+#: "Superseded (layout only)". Not "Superseded (kept for reference only)".
+_ONLY_THAT = re.compile(
+    r"^\W*super[sc]eded\s*\((?!.*\b(?:reference|record|history|historical|read|archive|"
+    r"information|context|docs?)\b)(?:[^()]*\bonly|partial(?:ly)?\b[^()]*|in\s+part|partly)\)\W*$",
+    re.IGNORECASE,
+)
+
+
+def _replaced_in_part(status: str) -> bool:
+    """Does a status say that something newer replaced a part, so that the rest holds?"""
+    if re.match(r"\W*(?:status\W+)?super[sc]eded\W*(?:[.;]|$)", status, re.IGNORECASE):
+        return False
+    field = _DECLARATION.match(status)
+    if field and _canonical_name(field["name"]) == _SUPERSEDED_BY:
+        # "Superseded by: ADR-010 (partial, the daemon rule only)", or "Superseded by:
+        # decision 7's rule for a read that fails, replaced by ADR-0252". `document_links`
+        # reads the same line, and the two have to agree.
+        return _about_a_part(field["value"])
+    links = [
+        one
+        for one in _STATUS_LINK.finditer(status)
+        if _canonical_name(one["name"]) == _SUPERSEDED_BY
+    ]
+    parts = [_of_a_part(status[: one.start()], status[one.end() :]) for one in links]
+    return bool(_ONLY_THAT.match(status)) or (bool(parts) and all(parts))
+
+
+def is_own_status(line: str) -> bool:
+    """Is this line the status of the document it is in, "Status: Accepted"?
+
+    It is kept, so that a question about the status finds it. Beside the answer to any other
+    question it says nothing.
+    """
+    field = _STATUS_LINE.match(line)
+    return bool(field) and _status_of(field["value"]) is not None
 
 
 def stated_state(body: str) -> str | None:
@@ -1534,10 +1935,183 @@ def stated_state(body: str) -> str | None:
     in a sentence is prose, and a file with several `Status` sections holds several
     decisions, so it has none.
     """
+    found = {_status_of(line) for line in _own_status(body)}
+    noticed = {_status_of(said) for said, _line in _notices(body)}
+    # "This page is final" is a remark; a row of a table that says "Accepted" is a status.
+    found |= noticed if not found - {None} else noticed & {"rejected", "superseded"}
+    # The section can be a log: "Accepted", then "Superseded by 4"; "Proposed", then
+    # "Accepted". What withdraws it wins, and a decision wins over the proposal.
+    for state in ("rejected", "superseded", "approved", "draft"):
+        if state in found:
+            return state
+    # A status in a header block is one of the document's particulars, as in frontmatter:
+    # one that is not known does not say that it was approved. See `document_state`.
+    return "draft" if _header_status(body or "") and unread_status(body) else None
+
+
+def unread_status(body: str) -> str | None:
+    """A status in the document's text, in a few words, that is none Verilore knows.
+
+    Under a `Status` heading it can be the status of anything ("Online"), so the document
+    is served, as one with no status is, and somebody has to be told.
+    """
+    said = [_plain_status(line) for line in _own_status(body)]
+    if not said or any(_status_of(line) for line in said):
+        return None
+    first = said[0]
+    template = first[:1] in ("[", "{", "<") or "|" in first or "/" in first
+    return first if first and not template and len(first.split()) <= 4 else None
+
+
+#: A document speaking of itself: "This decision has been superseded by ADR 9". It has to
+#: name what it is: "This was superseded in 2024" is about something in the sentence before.
+_SAYS_OF_ITSELF = re.compile(
+    r"\bthis\s+(?:[\w-]+\s+){0,2}?(?:adr|rfc|decision|record|document|doc|page|proposal|policy|"
+    r"plan|spec|specification|standard|guide|guideline|design|note|version|article|runbook|"
+    r"procedure|process|memo|contract|agreement)\s+"
+    r"(?:is|was|has\s+been|had\s+been)\s+(?:now\s+|since\s+|been\s+)?(?P<said>[^.;]*)",
+    re.IGNORECASE,
+)
+#: "Superseded by [ADR 9](9.md)" as a line of its own.
+_ONLY_REPLACED = re.compile(
+    r"(?P<said>(?:Super[sc]eded|SUPER[SC]EDED|Replaced|Obsoleted)\s+(?:by|BY)\b.*)"
+)
+#: "This has been superseded by [ADR 9](9.md)": the link says it is about the document.
+_THIS_REPLACED = re.compile(
+    r"(?:note\W+)?this\s+(?:is|was|has\s+been)\s+(?P<said>(?:super[sc]eded|replaced)\s+by\s+\[.*)",
+    re.IGNORECASE,
+)
+#: "Static delegates (superseded by ...)", "[superseded] Use fetch".
+_REPLACED_TITLE = re.compile(
+    r"(?<!`)[(\[](?P<said>(?:super[sc]eded|deprecated|obsolete|withdrawn|rejected|retired)\b"
+    r"[^)\]]*)[)\]]",
+    re.IGNORECASE,
+)
+_STATUS_ROW = re.compile(r"^\s*\|\W*status\W*\|(?P<said>[^|]+)\|", re.IGNORECASE)
+
+
+_BY_A_REFERENCE = re.compile(
+    r"(?:super[sc]eded|replaced|obsoleted)\s+by\s+[\w\s]{0,12}:?\s*(?:\[|`?(?:ADR|RFC)[-_ #]*\d)",
+    re.IGNORECASE,
+)
+_REPLACED_CELL = re.compile(
+    r"^\s*\|[^|]{1,24}\|[^|]{0,24}?"
+    r"(?P<said>super[sc]eded\s+by\s+(?:\[|(?:ADR|RFC)[-_ #]*\d)[^|]*)\|\s*$",
+    re.IGNORECASE,
+)
+
+
+def _picked(status: str) -> str:
+    """The one in bold of a template's choices: "Proposed, **Accepted**, Implemented"."""
+    if len(re.findall(r"[,|/]", status)) < 2:
+        return status
+    bold = re.findall(r"(?:\*\*|__)([^*_]+)(?:\*\*|__)", status)
+    return bold[0] if len(bold) == 1 else ""
+
+
+def _top(body: str):
+    """What stands above a document's first section, and in its Status: how many headings
+    there were, the line and its kind. Last come the heading that ends it and, as kind
+    `opening`, the first line under that one, where "Note: superseded by 9" is written too."""
+    headings, ended = 0, False
+    for _number, block, kind in _scan(_HTML_COMMENT.sub("", body or "")):
+        if ended:
+            if kind == "prose" and not block.strip():
+                continue
+            if kind == "prose":
+                yield headings, block, "opening"
+            return
+        if kind == "heading":
+            headings += 1
+        yield headings, block, kind
+        if kind == "heading" and headings > 1:
+            title = _HEADING.match(block).group(2).strip("*_ ").rstrip(":")
+            if title.lower() != "status" and not (
+                headings == 2 and _status_of(title) in ("superseded", "rejected")
+            ):
+                ended = True
+
+
+def _notices(body: str) -> list[tuple[str, str]]:
+    """What a document says about its own standing before its first section, with the line.
+
+    A row `| Status | ... |`, a mark in the title, or a sentence that names the document:
+    people put these at the top of a file they have replaced, often in a quote or a note, and
+    leave the rest as it was. Below the first section such a sentence can be about anything.
+    """
+    body = _BY_ON_THE_NEXT_LINE.sub(r"\1 ", body or "")
+    out: list[tuple[str, str]] = []
+    for headings, block, kind in _top(body):
+        if kind == "heading":
+            title = _HEADING.match(block).group(2)
+            found = _SAYS_OF_ITSELF.search(title)
+            if headings == 1:
+                found = _REPLACED_TITLE.search(title) or found
+            if headings <= 2 and found:
+                out.append((found["said"], title))
+            elif headings == 2 and _status_of(title) in ("superseded", "rejected"):
+                # "## DEPRECATED" as the first thing under the title.
+                if len(title.split()) <= 3:
+                    out.append((title, title))
+        elif kind == "table":
+            for line in block.splitlines():
+                row = _STATUS_ROW.match(line)
+                if row:
+                    out.append((_picked(row["said"]), row["said"]))
+                    continue
+                # A status row in another language still says "superseded by [18](18.md)".
+                link = _LINK_ROW.match(line)
+                if link and _canonical_name(link["name"]) == _SUPERSEDED_BY:
+                    if not _about_a_part(link["value"]):
+                        out.append(("superseded", line))
+                    continue
+                cell = _REPLACED_CELL.match(line)
+                if cell:
+                    out.append((cell["said"], cell["said"]))
+        elif kind in ("prose", "opening"):
+            line = block.strip().lstrip(">").strip("*_ ")
+            found = (
+                _SAYS_OF_ITSELF.search(line)
+                or _ONLY_REPLACED.match(line)
+                or _THIS_REPLACED.match(line)
+            )
+            if found and (kind == "prose" or _BY_A_REFERENCE.match(found["said"])):
+                out.append((found["said"], line))
+    return [
+        (_plain_status(said), line)
+        for said, line in out
+        if not _replaced_in_part(line) and not _names_none(line)
+    ]
+
+
+def _names_none(line: str) -> bool:
+    """ "Superseded by: \u2014", which a template has in every decision still in force."""
+    field = _DECLARATION.match(line)
+    if field:
+        return bool(_NONE_AND_A_NOTE.match(field["value"]))
+    return bool(re.match(r"\W*super[sc]eded[\s_-]?by\W*$", line, re.IGNORECASE))
+
+
+def _header_status(body: str) -> str | None:
+    """The status in a header block at the top of a document, among its other particulars."""
+    block = _HEADER_BLOCK.match(body)
+    if not block:
+        return None
+    lines = (block["fenced"] or block["pre"] or block["indented"] or "").splitlines()
+    fields = [match for match in map(_HEADER_FIELD.match, lines) if match]
+    said = [match["value"] for match in fields if match["key"].lower() == "status"]
+    return said[0] if len(fields) >= 3 and len(said) == 1 else None
+
+
+def _own_status(body: str) -> list[str]:
+    """What a document's own Status says, line by line. See `stated_state`."""
+    said = _header_status(body or "")
+    if said:
+        return [said]
     sections: list[list[str]] = []
     opening: list[str] = []
     headings = 0
-    inside = False
+    inside = at_the_top = False
     for _number, line, kind in _scan(_HTML_COMMENT.sub("", body or "")):
         if kind == "heading":
             level, title = _HEADING.match(line).groups()
@@ -1547,6 +2121,9 @@ def stated_state(body: str) -> str | None:
             if inside:
                 sections.append([])
             elif len(level) <= 2 and _STATUS_LINE.match(title):
+                # "## Status: Archived" as the first thing under the title is the
+                # document's, whatever a later section kept from before says.
+                at_the_top = at_the_top or (not sections and headings == 2)
                 sections.append([title])
             if headings == 1 and len(level) == 1 and not inside:
                 continue
@@ -1556,22 +2133,41 @@ def stated_state(body: str) -> str | None:
                 sections[-1].append(line)
             elif headings < 2:
                 opening.append(line)
-    if len(sections) > 1:
-        return None
+    if len(sections) > 1 and not at_the_top:
+        return []
     for line in opening:
+        for part in _fields(line):
+            match = _STATUS_LINE.match(part)
+            if match:
+                return [match.group("value")]
+    said = []
+    for line in _joined(sections[0]) if sections else ():
         match = _STATUS_LINE.match(line)
-        if match:
-            return _status_of(match.group("value"))
-    found = set()
-    for line in sections[0] if sections else ():
-        match = _STATUS_LINE.match(line)
-        found.add(_status_of(match.group("value") if match else line))
-    # The section can be a log: "Accepted", then "Superseded by 4"; "Proposed", then
-    # "Accepted". What withdraws it wins, and a decision wins over the proposal.
-    for state in ("rejected", "superseded", "approved", "draft"):
-        if state in found:
-            return state
-    return None
+        said.append(match.group("value") if match else line)
+    return said
+
+
+def _fields(line: str) -> list[str]:
+    """`Date: 2026-09-08 · Status: accepted` is two particulars on one line.
+
+    `Status: proposed | accepted` is one, with a template's choices.
+    """
+    return re.split(r"\s+[\u00b7\u2022|]\s+(?=[*_]*[A-Z][\w ]{0,30}[*_]*:)", line)
+
+
+def _joined(lines: list[str]) -> list[str]:
+    """Lines of a Status, with one that goes on in small letters put back on its line.
+
+    "Parts of this were" / "superseded by ADR 20" is one sentence, about parts.
+    """
+    out: list[str] = []
+    for line in lines:
+        text = line.strip()
+        if out and text[:1].islower() and not out[-1].rstrip().endswith((".", ":", ";", "!")):
+            out[-1] = f"{out[-1]} {text}"
+        else:
+            out.append(text)
+    return out
 
 
 def with_stated_status(metadata: dict, body: str | None, stated: str | None = None) -> dict:
@@ -1602,6 +2198,8 @@ def declared_states(metadata: dict) -> list[str]:
         if value is None or (isinstance(value, str) and not value.strip()):
             continue
         state = _state_for_status(str(value).strip().lower())
+        if state is None and key == "status":
+            state = "draft"
         if state is not None:
             declared.append(state)
     tags = metadata.get("tags")
@@ -1665,7 +2263,7 @@ def _state_for_value(low: str) -> str | None:
 def _state_for_status(low: str) -> str | None:
     """The state a lowercased `status` declares, in one word or as a decision record does:
     "superseded by [ADR-0008](0008-cache.md)"."""
-    return _state_for_value(low) or (_status_of(low) if " " in low else None)
+    return _state_for_value(low) or _status_of(low)
 
 
 #: Document states whose text is kept out of the search index (#138). The same set
@@ -1693,8 +2291,10 @@ def document_state(metadata: dict) -> tuple[str, list[str]]:
     """The authority state a document declares in its frontmatter, and warnings.
 
     Only `status`, `state`, `tags` and `draft: true` count; `title` and every
-    other key are silent. An unknown `status`/`state` value warns `unknown_status:<value>` and
-    counts as no status. Body text never sets state, but for a `Status` line or
+    other key are silent. A `status` Verilore does not know makes a draft and warns
+    `unknown_status:<value>`: every team has words of its own ("Stagnant", "Parked"), and
+    whoever wrote one did not write "approved". An unknown `state`, which can be a place,
+    only warns. Body text never sets state, but for a `Status` line or
     section that withholds the document (see `stated_state`), and a document that says an
     agent wrote it and no person checked it is a draft (`okf`). A document with no status
     is the `default_status` a folder sync gave it (see `unmarked_state`), else
@@ -1714,6 +2314,9 @@ def document_state(metadata: dict) -> tuple[str, list[str]]:
             candidates.append(state)
         else:
             warnings.append(f"unknown_status:{low}")
+            if key == "status":
+                # Somebody gave it a status, and it is not one that says "in force".
+                candidates.append("draft")
 
     tags = metadata.get("tags")
     if isinstance(tags, str):
@@ -1831,10 +2434,16 @@ def heading_state(heading: str) -> str | None:
     return best
 
 
-def _heading_path_state(heading_path: str) -> str | None:
-    """The most restrictive state declared by any part of a ` > `-joined path."""
+def _heading_path_state(heading_path: str, subject: str | None = None) -> str | None:
+    """The most restrictive state declared by any part of a ` > `-joined path.
+
+    `subject` is the title of a document that says itself that it is in force. An accepted
+    decision called "Deprecated TLS versions" is about them, and is not one.
+    """
     best: str | None = None
     for part in (heading_path or "").split(" > "):
+        if subject and part == subject:
+            continue
         part_state = heading_state(part)
         if part_state is not None and (best is None or _STATE_RANK[part_state] > _STATE_RANK[best]):
             best = part_state
@@ -2002,7 +2611,15 @@ def claims_for(metadata: dict, body: str, chunks: list[dict], *, path: str = "")
     """
     if "claims" in metadata:
         return None
-    claims, warnings = extract(body, chunks, path=path, prose=metadata.get("prose"))
+    settled = "approved" in declared_states(metadata) or stated_state(body) == "approved"
+    title = re.search(r"^#[ \t]+(.+?)[ \t#]*$", body or "", re.MULTILINE) if settled else None
+    claims, warnings = extract(
+        body,
+        chunks,
+        path=path,
+        prose=metadata.get("prose"),
+        subject=title.group(1).strip() if title else None,
+    )
     return {"claims": claims}, warnings
 
 

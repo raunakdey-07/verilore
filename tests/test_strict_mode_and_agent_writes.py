@@ -79,9 +79,11 @@ def test_the_words_an_adr_uses_for_its_status_are_understood(value, state, monke
     assert document_state({"status": value}) == (state, [])
 
 
-def test_an_unknown_status_is_named_and_counts_as_no_status(monkeypatch):
+def test_an_unknown_status_is_named_and_waits_for_a_person_in_either_mode(monkeypatch):
     monkeypatch.delenv("VERILORE_DEFAULT_STATE", raising=False)
-    assert document_state({"status": "maybe"}) == ("approved", ["unknown_status:maybe"])
+    assert document_state({"status": "maybe"}) == ("draft", ["unknown_status:maybe"])
+    # `state:` can be a place, so an unknown one says nothing about approval.
+    assert document_state({"state": "Kerala"}) == ("approved", ["unknown_status:kerala"])
     monkeypatch.setenv("VERILORE_DEFAULT_STATE", "draft")
     assert document_state({"status": "maybe"}) == ("draft", ["unknown_status:maybe"])
 
