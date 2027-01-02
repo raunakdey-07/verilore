@@ -527,13 +527,30 @@ def _statement_cuts(text: str) -> list[int]:
     return cuts
 
 
-def _last_statement_cut(text: str, floor: int) -> int:
-    """The last statement boundary in `text` past `floor`, or -1."""
-    best = -1
-    for offset in _statement_cuts(text):
-        if offset > floor:
-            best = offset
-    return best
+def _last_statement_cut(text: str) -> int:
+    """The last statement boundary in `text` after its first character, or -1.
+
+    Wherever it is: a short chunk costs nothing, and a cut after it goes through the
+    statement that begins there.
+    """
+    return max((offset for offset in _statement_cuts(text) if offset > 0), default=-1)
+
+
+def _sentence_cut(paragraph: str, limit: int) -> int:
+    """Where the sentence that crosses `limit` begins, or -1 when it is the first.
+
+    A sentence is its own evidence and has to be found whole in one chunk, so one that
+    a cut goes through is lost, however short it is.
+    """
+    from verilore.api.services.markdown_claims import _sentences
+
+    at = 0
+    for sentence in _sentences(paragraph):
+        start = paragraph.find(sentence, at)
+        at = start + len(sentence)
+        if at > limit:
+            return start or -1
+    return -1
 
 
 def estimate_tokens(text: str) -> int:
@@ -716,15 +733,18 @@ def _chunk_text(heading_path: str, content: str, max_chars: int) -> list[dict[st
             # A cut before a statement, not inside one. A bullet wrapped
             # over three lines is one statement, and a chunk boundary in
             # the middle of it leaves the claim with no quotable evidence.
-            statement = _last_statement_cut(cut, max_chars // 2)
+            statement = _last_statement_cut(cut)
+            sentence = _sentence_cut(para, max_chars)
             newline = cut.rfind("\n")
             if statement > 0:
                 cut = para[:statement]
+            elif sentence > 0:
+                cut = para[:sentence]
             elif newline > max_chars // 2:
                 cut = para[:newline]
             else:
-                # Prefer breaking at a sentence/word boundary within the window.
-                boundary = max(cut.rfind(". "), cut.rfind(" "))
+                # One sentence longer than a chunk: break it at a word.
+                boundary = cut.rfind(" ")
                 if boundary > max_chars // 2:
                     cut = para[: boundary + 1]
                 # And never on a conjunction or a preposition. A chunk that stops

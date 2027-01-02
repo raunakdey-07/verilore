@@ -13,6 +13,8 @@ state its heading declares; a document or a server can opt out.
 
 from __future__ import annotations
 
+import textwrap
+
 import httpx
 import pytest
 
@@ -84,6 +86,23 @@ def test_every_sentence_that_states_something_is_a_claim_and_a_question_is_not()
     assert all(claim["extraction_mode"] == "prose" for claim in claims)
 
 
+def test_the_text_of_a_note_is_memory_too():
+    """MkDocs indents it, and it was read as code: every line in a note was lost."""
+    said, _claims, _warnings = _read(
+        "# Refunds\n\n"
+        '!!! warning "Before you pay"\n\n'
+        "    The team checks the order first.\n\n"
+        "    - Refunds go to the card that paid.\n\n"
+        "            a block of code\n\n"
+        "The page goes on after it.\n"
+    )
+    assert sorted(said) == [
+        "Refunds go to the card that paid.",
+        "The page goes on after it.",
+        "The team checks the order first.",
+    ]
+
+
 def test_a_paragraph_takes_the_state_its_heading_declares():
     body = (
         "# Voice\n\nOur voice is warm, plain and direct.\n\n"
@@ -148,13 +167,69 @@ def test_what_counts_as_a_statement(sentence, kept):
     assert texts == ([sentence] if kept else [])
 
 
-def test_a_run_on_is_not_one_statement_and_is_reported():
-    """Sixty words is the limit: past it a "sentence" is a block nobody can check."""
-    run_on = " ".join(["word"] * 61) + "."
+def test_a_block_with_no_full_stop_is_not_one_statement_and_is_reported():
+    run_on = " ".join(["word"] * 61)
     texts, _claims, warnings = _read(f"# Notes\n\nOur voice is warm and plain.\n\n{run_on}\n")
     assert texts == ["Our voice is warm and plain."]
     assert [(w.code, w.count) for w in warnings] == [("prose_not_extracted", 1)]
     assert "too long" in warnings[0].hint
+
+
+LONG_TERM = (
+    "The developer shall, within thirty days from the date of the first notice of any change "
+    "(or such shorter period as the notice of the change names), comply with it by using the "
+    "most current version of the interface in the most current version of the product, and by "
+    "making any change to the product that may be required as a result, including any change to "
+    "the way in which the product talks to the interface, stores what it returns, or shows it "
+    "to the people who use the product."
+)
+
+
+def test_a_long_sentence_of_a_contract_is_kept_whole():
+    """Sixty words was the limit, and it left out one statement in thirty of real policies."""
+    assert len(LONG_TERM.split()) > 60
+    texts, _claims, warnings = _read(f"# Changes\n\n{LONG_TERM}\n")
+    assert (texts, warnings) == ([LONG_TERM], [])
+
+
+@pytest.mark.parametrize("wrapped", [False, True])
+def test_no_sentence_of_a_long_paragraph_is_lost(wrapped):
+    """A chunk ended inside a sentence, which was then found whole in neither chunk."""
+    said = [f"Rule {n} of this policy says that the limit is {n + 10} days." for n in range(60)]
+    paragraph = " ".join(said)
+    if wrapped:
+        paragraph = textwrap.fill(paragraph, 88)
+    texts, _claims, warnings = _read(f"# Policy\n\n{paragraph}\n")
+    assert (sorted(texts), warnings) == (sorted(said), [])
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "1. **Refunds.**\n    Customers have 30 days to ask.\n",
+        "1. **Refunds.**\n\n    Customers have 30 days to ask.\n",
+        "- **Refunds.**\n\n    Customers have 30 days to ask.\n",
+        "1. **Refunds.**\n\tCustomers have 30 days to ask.\n",
+        "Refunds are for customers\n    who ask within 30 days of paying.\n",
+    ],
+)
+def test_text_indented_four_spaces_goes_on_with_what_is_above_it(body):
+    texts, _claims, _warnings = _read(f"# Refunds\n\n{body}")
+    assert any("30 days" in text for text in texts)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Run this:\n\n    refund --after '30 days' and wait for it\n",
+        "- Run this:\n\n        refund --after '30 days' and wait for it\n",
+        "## Use\n    refund --after '30 days' and wait for it\n",
+        "| a | b |\n|---|---|\n| c | d |\n    refund --after '30 days' and wait for it\n",
+    ],
+)
+def test_an_indented_block_of_code_is_still_not_read(body):
+    texts, _claims, _warnings = _read(f"# Refunds\n\n{body}")
+    assert not any("30 days" in text for text in texts)
 
 
 def test_the_message_reaches_the_brief_and_a_new_sentence_keeps_every_other_key(

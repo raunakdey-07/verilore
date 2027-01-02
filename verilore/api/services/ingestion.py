@@ -1342,11 +1342,11 @@ class IngestionService:
                     for warning in result.get("warnings", []):
                         warnings.append({**warning, "path": rel_path})
                         if len(errors) < MAX_SYNC_ERRORS:
-                            named = (
-                                f" ({warning['field']} is not one document here)"
-                                if warning["code"] == "supersession_unresolved"
-                                else ""
-                            )
+                            named = ""
+                            if warning["code"] == "supersession_unresolved":
+                                named = f" ({warning['field']} is not one document here)"
+                            elif warning.get("count") and warning.get("hint"):
+                                named = f" ({warning['count']} left out: {warning['hint']})"
                             errors.append(f"{rel_path}: {warning['code']}{named}")
 
                     if not result["success"]:
