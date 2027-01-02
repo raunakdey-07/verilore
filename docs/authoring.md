@@ -112,7 +112,8 @@ brief counts what was left out. `include_states=["not_chosen"]` returns the opti
 
 **Not extracted:** fenced and indented code, HTML comments, link reference
 definitions, horizontal rules, block quotes, and a document's own `# title`. A
-code block holds example commands, which are not decisions.
+code block holds example commands, which are not decisions. A list of links is not
+one either: a line with three links or more is read only when it says more than they do.
 
 **Frontmatter from another tool is fine.** Hugo's times, Jekyll's tags on one line,
 Obsidian's notes with no title and fields Verilore does not know are read as they are;

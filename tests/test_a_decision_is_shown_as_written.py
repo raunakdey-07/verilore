@@ -63,9 +63,33 @@ def test_a_line_that_also_says_something_withheld_is_cut_to_what_holds():
     assert shown == ["- We use Rust."]
 
 
-def test_whole_lines_are_kept_and_the_rest_is_counted():
-    assert fitted(["a" * 6, "b" * 6, "c" * 6], room=15) == (["a" * 6, "b" * 6], 1)
+def test_a_point_that_fits_is_kept_whole_and_the_others_by_how_they_begin():
+    long = "- Second point. " + "It has much more to say about that. " * 30
+    shown, missing = fitted(["- First.", long, "- Third.", "- Fourth."], room=200)
+    assert shown[0] == "- First." and shown[2:] == ["- Third.", "- Fourth."] and not missing
+    assert shown[1].startswith("- Second point. It has") and shown[1].endswith("that. ...")
+    assert sum(map(len, shown)) < 200 + 500
+
+
+def test_what_is_not_there_at_all_is_counted():
+    points = [f"- Point {n} {'says a good deal ' * 20}." for n in range(9)]
+    shown, missing = fitted(points, room=800)
+    assert len(shown) + missing == 9 and missing and all(one in points for one in shown)
     assert fitted(["a" * 50], room=10) == (["a" * 50], 0)
+
+
+def test_a_table_is_shown_by_its_rows():
+    rows = [f"| Part {n} | {'what it is for ' * 6}|" for n in range(12)]
+    shown, missing = fitted(["It has twelve parts:", *rows], room=300)
+    assert shown[1:] == rows[: len(shown) - 1] and len(shown) > 4
+    assert len(shown) + missing == 13
+
+
+def test_code_is_never_run_into_a_sentence():
+    lines = ["Run it:", "```", "make a", "make b", "```", "- And then stop."]
+    assert fitted(lines) == (lines, 0)
+    shown, _ = fitted(["- One.", "Run it:", "```", "x" * 900, "```", "- Stop."], room=100)
+    assert shown == ["- One.", "Run it: ...", "- Stop."]
 
 
 OLD = "# 1. Four inputs\n\nStatus: Superseded by [2](0002-five.md)\n\n## Decision\n\nA score is a pure function of four inputs.\n"  # noqa: E501

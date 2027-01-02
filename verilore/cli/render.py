@@ -84,10 +84,12 @@ def _beside(response: MemoryResponse) -> list[str]:
     said_of = dict.fromkeys(getattr(response, "considered", None) or (), f"  {OPTION}")
     said_of |= dict.fromkeys(getattr(response, "decided", None) or (), "  (what it decided)")
     quoted = {line.claim_id for one in getattr(response, "moved", None) or [] for line in one.lines}
+    # A document whose decision has been quoted has said what it has to say.
+    led = {one.path for one in getattr(response, "moved", None) or [] if one.written}
     written = getattr(response, "written", None) or {}
     lines = []
     for line in getattr(response, "closest", None) or []:
-        if line.claim_id in quoted or _is_in(response, line.claim):
+        if line.claim_id in quoted or line.path in led or _is_in(response, line.claim):
             continue
         if line.claim_id in written:
             lines.append(f"  - {line.path} decided:")
@@ -112,6 +114,8 @@ def _plain(text: str) -> str:
     return " ".join(re.findall(r"\w+", text.casefold()))
 
 
+#: Over the lines that stand under a decision that has just been quoted.
+ELSE = "Only if that is not what was asked, the next closest approved lines:"
 #: How many lines stand beside a replacement that has said what it decided.
 NEARBY = 3
 
@@ -120,17 +124,14 @@ def _around(response: MemoryResponse) -> list[str]:
     """What else is near a question that a replacement has just answered.
 
     Its own background says how things were, often in the very words of the question, so
-    it does not stand beside what was decided as if it were an answer too.
+    it does not stand beside what was decided as if it were an answer too. Nor does any
+    other line of that document: read by a model, a detail of it was taken for the decision.
     """
-    from verilore.api.services.markdown_claims import is_background_heading
-
     led = {one.path for one in response.moved if one.written}
-    headings = {one.claim_id: one.heading for one in response.evidence}
     names = {one.was.rsplit("/", 1)[-1] for one in response.moved}
     lines = []
     for claim in response.current_memories[:NEARBY]:
-        old = claim.path in led and is_background_heading(headings.get(claim.id))
-        old = old or any(name in claim.claim for name in names)
+        old = claim.path in led or any(name in claim.claim for name in names)
         if not old and not _is_in(response, claim.claim):
             lines += [f"  - {_sentence(claim.claim)}", f"      {_source_line(response, claim)}"]
     return lines + _beside(response)
@@ -157,7 +158,7 @@ def _nothing_answers(response: MemoryResponse) -> list[str]:
         # The document that replaced the one asked about has just been quoted.
         beside = _beside(response)
         if beside:
-            beside = ["Other approved lines nearby:", *beside, ""]
+            beside = [ELSE, *beside, ""]
         return [*beside, "If none of these answers it, your documents do not say."]
     lines = ["No approved line clearly answers that."]
     if response.constraints:
@@ -314,7 +315,7 @@ def render_recall(
     if current and not conflicts and any(o.written for o in getattr(response, "moved", None) or []):
         near = _around(response)
         if near:
-            lines += ["Other approved lines nearby:", *near]
+            lines += [ELSE, *near]
         lines += _changed(response)
         return "\n".join(lines).rstrip()
     if not current:
