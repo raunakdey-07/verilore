@@ -35,6 +35,11 @@ and for 139 with the best search.
     python -m benchmarks.replaced_decisions.decided --projects /somewhere/with/5GB
     python -m benchmarks.replaced_decisions.whole --projects /somewhere/with/5GB
 
+These count what is shown. In two blind tests with a language model on 43 replaced decisions,
+38 answers were right with Verilore, 38 with the best search and 39 with every file
+([how it was judged](../benchmarks/replaced_decisions/README.md#with-a-model)). Neither test
+reached the mark written down for it.
+
 ## Does it know what is in force?
 
 [Stated status](../benchmarks/stated_status/README.md): decision records and proposals of 70
@@ -65,8 +70,8 @@ and questions, writing tasks and drafts in the words people use.
 
 That release showed three lines or fewer. Now an answer shows up to five and the line is among
 them for 85, and so it is for an embedding search over the same approved lines that shows
-five. The search carries 34 of the 40, as a brief does now. Finding a line is not what sets
-Verilore apart.
+five. The search carries 34 of the 40, as a brief does now. In finding a line,
+Verilore is no better than a search.
 
     python -m benchmarks.everyday_words.measure --missed
 
