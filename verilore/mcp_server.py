@@ -503,9 +503,10 @@ async def memory_recall(
 
     When no line clearly answers, it says so and lists the closest ones: use one only if
     it does answer, and otherwise tell the person that the documents do not say.
-    When it says that another line disagrees or that it cannot choose, report both
-    lines. `path_prefix` keeps to some folders, `valid_at` asks about a moment, and
-    `full` returns every id, score and quote as JSON.
+    When it says that a document was replaced, answer from the one that replaced it. When it
+    says that another line disagrees or that it cannot choose, report both lines.
+    `path_prefix` keeps to some folders, `valid_at` asks about a moment, and `full` returns
+    every id, score and quote as JSON.
     `request` is the nested form older clients send.
     """
     return await _ask("query", question, corpus, path_prefix, valid_at, full, request)

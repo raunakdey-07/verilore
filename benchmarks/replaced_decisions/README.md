@@ -1,0 +1,98 @@
+# Replaced decisions
+
+A team replaced a decision. Somebody asks about it in the words they remember. Do they get
+the one in force?
+
+`decisions.json` holds 218 pairs from 218 public repositories, each at one commit: a document,
+and the one that replaced it by its author's own words. Each pair is asked about twice, with
+the old title and with the new one. When the new document is in force, the right outcome is
+that it is shown and the old one is not. When its author still calls it a draft or a proposal,
+it is that neither is shown as approved. `measure.py` reads that status without Verilore.
+
+Beside Verilore stand the searches a competent person builds in an afternoon, over the same
+files and with the same embedding model. The strongest is a search by meaning and by words that
+leaves out every document whose first 45 lines say "superseded by", "replaced by", "obsoleted
+by" or "deprecated". Here it is called `script`.
+
+    python -m benchmarks.replaced_decisions.measure --projects /somewhere/with/5GB --missed
+
+## The numbers to quote
+
+The mark was written down before each round: ahead of the best alternative by five points or
+more, and not behind it where the replacement is in force. Then projects nobody had looked at
+were drawn from GitHub's code search, by a rule on wording alone, and scored **once**. What was
+wrong was changed only after that. These are those first scores.
+
+| Round | Projects | Verilore | `script` | Search alone | |
+|---|---|---|---|---|---|
+| 1 | 56 | 105 of 112 | 90 of 112 | 27 of 112 | passed |
+| 2 | 54 | 101 of 108 | 95 of 108 | 37 of 108 | ahead, and it did **not** pass |
+| 3 | 86 | **163 of 172** | **138 of 172** | 66 of 172 | passed |
+
+"Search alone" is the better of a plain search and one with a filter on the frontmatter.
+Round 3 is the one to quote. One of its misses was a question that Verilore refused because
+it had the word "stage" in it, which is fixed.
+
+Before these rounds came two that it lost. On 35 pairs, version 0.12.5 was right for 39 of 70
+and `script` for 63.
+
+`results.json` has every pair scored again with the code as it is now: 377 of 392 right, and
+322 for `script`. It says that nothing broke, and not how well Verilore will do on yours.
+
+## A correction
+
+The first version of this page counted 218 pairs: 109, 109 and 182 for Verilore, and 92, 106
+and 154 for `script`. The rule on wording had let in 22 pairs that do not belong, and they are
+marked `left_out` in `decisions.json`.
+
+- In 16 the old decision **still holds**. Its author says that a part of it was replaced, or, in
+  one, "Superseded By: None". The test called it right to hide them, and Verilore hid most.
+  Asked for by its own title, such a decision was shown in 6 of 16 cases, and by `script` in 3.
+- In 6 the new decision has itself been replaced since.
+
+The table above is the same first answers without those pairs. On round 2 the mark is the one
+that was judged on the day, by 109 against 106: a correction does not make it a pass.
+
+Verilore now reads such sentences, and shows 15 of the 16. They are the cases it was changed
+for, so that number says the fault is gone and not how often it will be right on yours.
+
+## Where the difference comes from
+
+- **The way from the old document to the new one.** Verilore ranks the question against the
+  replaced documents too, and only to find the way: when one of them is what the question is
+  about, it names it, says what replaced it and shows that document's lines. A script that
+  drops the old document leaves the reader with whatever comes next.
+- **A replacement nobody approved.** `script` shows a proposal as if it were in force.
+- **Less to read.** The answers of round 1 are 1,460 characters long on average, and five
+  results of the search about 2,000.
+
+## What it does not show
+
+- The pairs were found by words such as "superseded by", which is also what `script` looks for.
+  Documents that say it another way are in [stated status](../stated_status/README.md), and
+  documents that were replaced without a word are in neither: nothing here can find those.
+- They are decision records, with a few specifications and guides. Folders have 5 to 40
+  documents.
+- Whether a model does better with the answer than with the files is what `run.py` asks.
+
+## With a model
+
+    python -m benchmarks.replaced_decisions.run --projects DIR --prepare
+    python -m benchmarks.replaced_decisions.run --projects DIR
+
+Thirty questions, each asked with every file of the folder in front of the model, with what
+`script` shows, and with what Verilore shows. The first is the strongest form of an agent that
+opens the files itself, since it has read all of them.
+
+The mark, written before any run: Verilore is right for no more than one question fewer than
+`files`, and for at least two more than `script`. If a model that reads everything is clearly
+better, the README says so.
+
+A run is under way, on 30 questions prepared before the correction above. Two things were
+changed after its first 6 questions, and both apply to all three ways alike:
+
+- An answer that gives a decision's number, "ADR-012", names that decision when one file has the
+  number. It had been counted as another file.
+- Questions about a pair that is `left_out` are not counted, which leaves 25.
+
+`--score` judges the answers already there, and asks nobody. The mark has not changed.

@@ -15,6 +15,32 @@ the measurements and corrections of every release up to v0.12.4, is
 | runs on | Python 3.11 to 3.14, on macOS, Linux and WSL 2; PostgreSQL 15 or newer with pgvector, or the PostgreSQL 16 it brings |
 | tests | the whole suite runs on every pull request and on `main`, with PostgreSQL and the embedding model |
 
+## Does the reader get the decision in force?
+
+[Replaced decisions](../benchmarks/replaced_decisions/README.md): questions about decisions of
+public projects that have since been replaced, scored once on projects not seen before.
+
+| | best search | Verilore |
+|---|---:|---:|
+| Round 1, 56 projects, 112 questions | 90 | 105 |
+| Round 2, 54 projects, 108 questions | 95 | 101 |
+| Round 3, 86 projects, 172 questions | 138 | 163 |
+
+    python -m benchmarks.replaced_decisions.measure --projects /somewhere/with/5GB
+
+## Does it know what is in force?
+
+[Stated status](../benchmarks/stated_status/README.md): decision records and proposals of 70
+public repositories, by the status their authors wrote. The last 18 repositories were scored
+once, before anything was changed for them.
+
+| | a filter on the frontmatter | v0.12.5 | now |
+|---|---:|---:|---:|
+| 303 not in force: served anyway | 206 | 171 | 28 |
+| 460 in force: held back | 0 | 0 | 0 |
+
+    python -m benchmarks.stated_status.measure --projects /somewhere/with/2GB
+
 ## Does the right line reach the reader?
 
 [Everyday words](../benchmarks/everyday_words/README.md): short documents of six kinds,
@@ -29,6 +55,11 @@ and questions, writing tasks and drafts in the words people use.
 | 65 drafts with one fact wrong: called wrong | 16 | 16 |
 | ... or shown beside the approved line | 0 | 42 |
 | 65 correct drafts: called wrong | 2 | 2 |
+
+That release showed three lines or fewer. Now an answer shows up to five and the line is among
+them for 85, and so it is for an embedding search over the same approved lines that shows
+five. The search carries 34 of the 40, as a brief does now. Finding a line is not what sets
+Verilore apart.
 
     python -m benchmarks.everyday_words.measure --missed
 
@@ -49,11 +80,13 @@ The first row was quoted as 131 until this release. That was `v0.8.0`: `v0.12.4`
 
 **A brand kit**, eight writing tasks, 500 tokens each: a brief carries 44 of the 47 rules
 that apply and none of the 13 lines that must not reach a model
-([measures](../benchmarks/governed_context/hard/measures.md)).
+([measures](../benchmarks/governed_context/hard/measures.md)). A search over only the
+approved lines in scope and in date carries 35 and none. Verilore was built against this
+kit, so it is an example and not a fair test between the two.
 
 **Not measured:** how often a language model writes the right thing with a brief and
-without one. [#207](https://github.com/raunakdey-07/verilore/issues/207) is that
-experiment.
+without one ([#207](https://github.com/raunakdey-07/verilore/issues/207)). Against a search
+over the same approved lines no difference is expected: both hand the model the same lines.
 
 ## Speed
 

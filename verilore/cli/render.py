@@ -101,6 +101,24 @@ def _nothing_answers(response: MemoryResponse) -> list[str]:
     return lines
 
 
+def _led_to(response: MemoryResponse) -> list[str]:
+    """Where the answer went, when the question is about a document that was replaced."""
+    lines: list[str] = []
+    for one in getattr(response, "moved", None) or []:
+        lines.append(f"This is closest to {one.was}, which is no longer in force.")
+        if one.waiting:
+            lines.append(f"{one.path} is to replace it, and is still a draft: nothing says yet.")
+            lines.append("")
+            continue
+        # What the answer below already says is not said twice.
+        said = {claim.id for claim in response.current_memories}
+        more = [line for line in one.lines if line.claim_id not in said]
+        lines.append(f"{one.path} replaced it{', and says:' if more else '.'}")
+        lines += [f"  - {_sentence(line.claim)}" for line in more]
+        lines.append("")
+    return lines
+
+
 def _confidence_line(response: MemoryResponse) -> list[str]:
     """How far the ranking can be acted on, and what to read if it cannot.
 
@@ -154,6 +172,12 @@ def _confidence_line(response: MemoryResponse) -> list[str]:
             ids = " ".join(c[:12] for c in candidate.claim_ids)
             lines.append(f"  {mark} {candidate.score:.3f}  {_short(candidate.quotes[0], 72)}")
             lines.append(f"      {candidate.path} ({candidate.status.lower()}) claim {ids}")
+        closest = getattr(response, "closest", None) or []
+        if closest:
+            lines.append("Also close:")
+        for line in closest:
+            lines.append(f"  - {_sentence(line.claim)}")
+            lines.append(f"      {line.path}")
         lines.append(
             "\nRead the source for the one you meant, or retire the wrong one with\n"
             'verilore remember "<new fact>" --supersedes <claim-id>'
@@ -168,6 +192,12 @@ def _confidence_line(response: MemoryResponse) -> list[str]:
     elif response.match_margin is not None:
         lines.append("")
         lines.append("clear answer")
+        closest = getattr(response, "closest", None) or []
+        if closest:
+            lines.append("\nAlso near the question:")
+        for line in closest:
+            lines.append(f"  - {_sentence(line.claim)}")
+            lines.append(f"      {line.path}")
     return lines
 
 
@@ -206,6 +236,7 @@ def render_recall(
     historical = list(response.historical_memories)
     conflicts = response.conflicts
 
+    lines.extend(_led_to(response))
     if not current:
         if conflicts:
             # A conflict is not an absence. Two documents declaring the same key

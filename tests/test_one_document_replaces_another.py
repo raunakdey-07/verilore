@@ -13,6 +13,7 @@ import pytest
 
 from verilore import Verilore
 from verilore.api.services import markdown_claims, replacements
+from verilore.cli.render import render_recall
 
 PROTOCOL = """---
 status: approved
@@ -250,6 +251,110 @@ def test_two_lines_that_could_each_be_meant_are_left_for_a_person():
 )
 def test_what_counts_as_restating_a_line(new, old, replaces):
     assert bool(replacements.pair_lines([new], [old])) is replaces
+
+
+NODE_FETCH = "Backend packages must use node-fetch for HTTP data fetching."
+NATIVE = "Code that runs in Node.js uses the built-in fetch function."
+
+
+def _shown(answer) -> set[str]:
+    return (
+        {claim.claim for claim in answer.current_memories}
+        | {line.claim for line in answer.closest}
+        | {quote for one in answer.candidates for quote in one.quotes}
+        | {line.claim for one in answer.moved for line in one.lines}
+    )
+
+
+def test_a_question_about_a_replaced_decision_leads_to_the_one_in_force(folder):
+    """People ask in the words of the decision they remember."""
+    folder.sync(
+        **{
+            "0013-use-node-fetch": _decision(
+                "Use node-fetch", "Superseded by [14](0014-use-fetch.md)", NODE_FETCH
+            ),
+            "0014-use-fetch": _decision("Use fetch", "Accepted", NATIVE),
+            "0020-tables": _decision("Tables", "Accepted", "Tables have a header row."),
+        }
+    )
+    answer = folder.client.recall("Which packages must use node-fetch for HTTP data fetching?")
+    (moved,) = answer.moved
+    assert (moved.was, moved.path) == ("0013-use-node-fetch.md", "0014-use-fetch.md")
+    assert NATIVE in {line.claim for line in moved.lines}
+    # The old line is named by its document and never repeated.
+    assert NODE_FETCH not in _shown(answer)
+    assert NODE_FETCH not in answer.canonical_json()
+    printed = render_recall(answer)
+    assert "0014-use-fetch.md replaced it" in printed and NODE_FETCH not in printed
+    # A question the documents in force answer best is not sent anywhere.
+    assert folder.client.recall("Do tables have a header row?").moved == []
+
+
+def test_a_documents_own_status_is_not_what_it_says(folder):
+    """The reader was told that the replacement "says: Status: Accepted"."""
+    folder.sync(
+        **{
+            "0013-node-fetch": f"# Use node-fetch\n\nStatus: Superseded by [14](0014-fetch.md)\n\n"
+            f"- {NODE_FETCH}\n",
+            "0014-fetch": f"# Use fetch\n\nStatus: Accepted\n\n- {NATIVE}\n",
+        }
+    )
+    answer = folder.client.recall("Which packages must use node-fetch for HTTP data fetching?")
+    (moved,) = answer.moved
+    assert [line.claim for line in moved.lines] == [NATIVE]
+    assert "Status: Accepted" not in render_recall(answer)
+
+
+def test_it_follows_a_chain_to_its_end(folder):
+    folder.sync(
+        **{
+            "0001-a": _decision("Queue", "Superseded by [2](0002-b.md)", "Jobs go to RabbitMQ."),
+            "0002-b": _decision("Queue", "Superseded by [3](0003-c.md)", "Jobs go to Kafka."),
+            "0003-c": _decision("Queue", "Accepted", "Work is stored in Postgres."),
+        }
+    )
+    (moved,) = folder.client.recall("Do jobs go to RabbitMQ?").moved
+    assert (moved.was, moved.path, moved.waiting) == ("0001-a.md", "0003-c.md", False)
+
+
+def test_a_replacement_that_is_still_a_draft_is_named_and_not_quoted(folder):
+    folder.sync(
+        **{
+            "0001-a": _decision("Queue", "Superseded by [2](0002-b.md)", "Jobs go to RabbitMQ."),
+            "0002-b": _decision("Queue", "Proposed", "Jobs go to Kafka."),
+        }
+    )
+    answer = folder.client.recall("Where do jobs go to?")
+    (moved,) = answer.moved
+    assert (moved.path, moved.waiting, moved.lines) == ("0002-b.md", True, [])
+    assert _shown(answer) == set()
+    assert "still a draft" in render_recall(answer)
+
+
+def test_only_folders_in_scope_are_led_to(folder):
+    folder.sync(
+        **{
+            "a__0001-a": _decision("Queue", "Superseded by [2](0002-b.md)", "Jobs go to RabbitMQ."),
+            "a__0002-b": _decision("Queue", "Accepted", "Work is stored in Postgres."),
+            "b__0003-c": _decision("Tables", "Accepted", "Tables have a header row."),
+        }
+    )
+    assert folder.client.recall("Do jobs go to RabbitMQ?", path_prefix="b").moved == []
+    assert folder.client.recall("Do jobs go to RabbitMQ?", path_prefix="a").moved
+
+
+def test_the_next_nearest_lines_come_from_more_than_one_document(folder):
+    plans = ("annual", "monthly", "trial", "school", "family")
+    folder.sync(
+        a="---\nstatus: approved\n---\n# Plans\n"
+        + "".join(f"- Refunds for {plan} plans take some days.\n" for plan in plans),
+        b="---\nstatus: approved\n---\n# Cards\n- Refunds go back to the card that paid.\n",
+        c="---\nstatus: approved\n---\n# Tables\n- Tables have a header row.\n",
+    )
+    answer = folder.client.recall("How long do refunds for annual plans take?")
+    shown = [claim.path for claim in answer.current_memories] + [x.path for x in answer.closest]
+    assert answer.current_memories[0].claim == "Refunds for annual plans take some days."
+    assert "b.md" in shown
 
 
 #: Each of these withdrew the whole of a decision whose author says that the rest holds. The

@@ -230,6 +230,12 @@ def plan(
     for by, of, kind in statements:
         if markdown_claims.document_state(dict(declared[by]))[0] in _NOT_IN_FORCE:
             result.references[by] = ([], [])
+            withdrawn = markdown_claims.document_state(dict(declared[of]))[0] == "superseded"
+            if kind == "supersedes" and withdrawn:
+                # The old document says it is gone and the new one is still a proposal.
+                # Neither is served, and a question about it can say why.
+                mark = result.marks.setdefault(of, {"document": [], "lines": {}})
+                mark["waiting"] = by
             continue
         one = Replacement(by, of, kind)
         result.found.append(one)

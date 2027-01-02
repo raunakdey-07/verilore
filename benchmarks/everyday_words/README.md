@@ -17,20 +17,28 @@ certain now shows what else was close. No threshold was moved after it.
 
 | | v0.12.4, open | now, open | v0.12.4, held | now, held |
 |---|---|---|---|---|
-| `recall` shows the line that answers | 20/45 | **42/45** | 10/45 | **40/45** |
+| `recall` shows the line that answers | 20/45 | **43/45** | 10/45 | **42/45** |
 | ... as the answer, not as a close line | 20 | 27 | 10 | 16 |
 | answers a question the documents do not | 1/12 | 1/12 | 3/12 | 3/12 |
-| `brief --task`, 300 tokens, lines the writer needs | 11/21 | **15/21** | 8/19 | **18/19** |
+| `brief --task`, 300 tokens, lines the writer needs | 11/21 | **16/21** | 8/19 | **18/19** |
 | `verilore hook`, lines a prompt is about | 34/66 * | **49/66** | 22/64 * | **47/64** |
 | ... and lines told for each prompt | 6.0 * | 6.5 | 5.1 * | 4.8 |
 
 \* v0.12.4 has no hook. These are the hook as it was first written, going by shared words.
 
 Read the second row before quoting the first. For about half of these questions Verilore
-does not claim an answer. It says that nothing clearly answers and shows the three
+does not claim an answer. It says that nothing clearly answers and shows the five
 nearest approved lines, and the reader, or the model reading for them, decides. The
 briefs are cut from one corpus of all six sets, 93 lines, of which 300 tokens hold about
 18.
+
+**A plain search does as well here.** An embedding search over the same lines, filtered to
+the approved ones and ranked by likeness alone, also shows the line for 85 of the 90
+questions in its first five. For the writing tasks it carries 32, 34 and 37 of the 40
+lines at 150, 300 and 600 tokens, where the brief carries 28, 34 and 40. So this set shows
+that Verilore finds what a good search finds. It does not show that it finds more, and
+nobody should choose it for that. What it adds is deciding which lines are in force
+([stated status](../stated_status/README.md)).
 
 The two older question sets were scored as well. The 157 go from 123 to 128. The frozen 60
 stay at 45, with none of the ten that have no answer answered; `policy.json` is the policy

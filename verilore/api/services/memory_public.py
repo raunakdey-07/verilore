@@ -548,6 +548,7 @@ def bounded_pack(full: MemoryResponse, budget: int) -> MemoryResponse:
         candidates=list(full.candidates),
         unmatched_subparts=list(full.unmatched_subparts),
         closest=list(full.closest),
+        moved=list(full.moved),
         disagreements=list(full.disagreements),
         truncated=True,
     )
@@ -781,6 +782,13 @@ def _resolved(versions, request, state, saved=None, *, changes: bool):
     )
     # Withhold before ranking, so a draft can neither be the answer nor push an
     # approved claim out of it (#138).
+    if "superseded" not in (request.include_states or ()):
+        full.gone = [claim for claim in _claims(full) if claim.info_state == "superseded"]
+    if full.gone:
+        # "4. Use Kafka > Decision": the first heading of a document is its title.
+        for one in full.evidence:
+            if one.heading:
+                full.titles.setdefault(one.path, one.heading.split(" > ", 1)[0])
     _withhold(full, request.include_states)
     if request.path_prefix is not None:
         # Scope before ranking for the same reason. Two campaign briefs built
@@ -788,6 +796,7 @@ def _resolved(versions, request, state, saved=None, *, changes: bool):
         # claim competes for the answer and shows up among its near-misses.
         prefixes = _prefixes(request)
         _keep_only(full, lambda c: _in_scope(c.path, prefixes))
+        full.gone = [claim for claim in full.gone if _in_scope(claim.path, prefixes)]
     return full
 
 

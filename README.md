@@ -204,21 +204,41 @@ that verifies offline, with no database, model or network.
 
 ## What is measured
 
-| | v0.12.4 | v0.12.5 |
-|---|---|---|
-| 90 everyday questions: the approved line that answers is shown | 30 | **82** |
-| ... given as the answer, and not as a close line | 30 | 43 |
-| 24 questions the documents do not answer: answered anyway | 4 | 4 |
-| 65 drafts with one fact wrong: called wrong | 16 | 16 |
-| ... listed for a person, beside the approved line | 0 | **42** |
-| ... passed in silence | 49 | **7** |
-| 65 correct drafts: called wrong | 2 | 2 |
+Every figure stands beside the best simple alternative we could build, on projects Verilore
+had not met, scored once and before anything was changed for them.
 
-Those are [short documents and questions written by one person](benchmarks/everyday_words/README.md),
-so they show that a change helped, not what to expect on yours. On a kit of brand rules, a
-500-token brief carries 44 of the 47 rules eight writing tasks need and none of the 13
-lines that must not reach a model ([measured](benchmarks/governed_context/hard/measures.md)).
-Whether a model writes better with a brief than without one is
+**Getting the decision in force.** Somebody asks about a decision in the words of its title,
+and it has since been replaced. 86 public projects, two questions each. The alternative is a
+search by meaning and by words that leaves out every document saying "superseded by",
+"replaced by" or "deprecated" near its top ([method](benchmarks/replaced_decisions/README.md)):
+
+| | plain search, frontmatter filtered | the best search | Verilore |
+|---|---|---|---|
+| Shows the one in force, and not the old one | 66 of 172 | 138 | **163** |
+
+An earlier round gave 101 and 95 of 108: ahead, and by little. Verilore names the document
+that was replaced and the one that replaced it, so the reader sees that something changed.
+
+**Knowing what is in force at all**, whatever word its author used
+([method](benchmarks/stated_status/README.md)):
+
+| 18 public projects | a filter on the frontmatter | a search for twenty words | Verilore |
+|---|---|---|---|
+| 303 documents not in force: served anyway | 206 | 122 | **28** |
+| 460 in force: held back | 0 | 10 | 0 |
+
+**Finding a line that nobody replaced.** As good as a plain search, and no better: for 90
+questions in everyday words, both show the line that answers among five for 85. Verilore
+gives it as *the* answer for 43, and answers 4 of the 24 questions the documents do not
+([method](benchmarks/everyday_words/README.md)).
+
+**Checking a draft.** Of 65 drafts with one fact wrong, `check` calls 16 wrong, lists 42
+beside the approved line for a person to read, and passes 7 in silence. It calls 2 of 65
+correct ones wrong.
+
+The last two are short documents and questions written by one person, so they show whether a
+change helped, not what to expect on yours. Whether a model does better with Verilore than
+when it reads every file itself is
 [not measured yet](https://github.com/raunakdey-07/verilore/issues/207). The older research
 sets, with what they found wrong, are in [Status](docs/STATUS.md).
 

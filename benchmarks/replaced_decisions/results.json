@@ -1,0 +1,52 @@
+{
+ "round 1": {
+  "asked": 112,
+  "asked, replacement in force": 104,
+  "frontmatter: right": 28,
+  "frontmatter: shows the replaced one": 83,
+  "long script: right": 86,
+  "long script: shows the replaced one": 3,
+  "script: right": 89,
+  "script: shows the replaced one": 5,
+  "search: right": 28,
+  "search: shows the replaced one": 83,
+  "verilore: right": 109,
+  "verilore: shows the replaced one": 2
+ },
+ "round 2": {
+  "asked": 108,
+  "asked, replacement in force": 106,
+  "frontmatter: right": 33,
+  "frontmatter: shows the replaced one": 74,
+  "long script: right": 85,
+  "long script: shows the replaced one": 3,
+  "script: right": 95,
+  "script: shows the replaced one": 3,
+  "search: right": 26,
+  "search: shows the replaced one": 81,
+  "verilore: right": 104,
+  "verilore: shows the replaced one": 1
+ },
+ "round 3": {
+  "asked": 172,
+  "asked, replacement in force": 170,
+  "frontmatter: right": 64,
+  "frontmatter: shows the replaced one": 105,
+  "long script: right": 123,
+  "long script: shows the replaced one": 3,
+  "script: right": 138,
+  "script: shows the replaced one": 8,
+  "search: right": 49,
+  "search: shows the replaced one": 122,
+  "verilore: right": 164,
+  "verilore: shows the replaced one": 5
+ },
+ "still holds": {
+  "asked": 16,
+  "frontmatter: shows it": 16,
+  "long script: shows it": 2,
+  "script: shows it": 3,
+  "search: shows it": 16,
+  "verilore: shows it": 15
+ }
+}

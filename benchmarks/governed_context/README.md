@@ -109,6 +109,14 @@ enough to see the effect, not enough to rank models or to claim a size. The kit
 is small on purpose, so the whole-folder dump still fits any model; on a real
 corpus the dump stops fitting long before the brief does.
 
+The table in `hard/measures.md` leaves out the strongest alternative: an embedding search
+over only the lines that are approved, in scope and in date. Its best of four variants
+carries 22, 27, 35 and 47 of the 47 rules at 150, 250, 500 and 1,000 tokens, and leaks
+none; with the same embedding model the brief carries 16, 29, 45 and 46. The whole approved kit is 897 tokens, so at
+1,000 the two are equal by design. That filter needs what this kit has and most folders do
+not: a correct `status`, scope and end date on every file. The kit was also the example
+Verilore was built against, so this is not a fair test between the two.
+
 `brief.txt` is what Verilore returns for this kit, and
 `tests/test_governed_context_benchmark.py` fails if it stops being so.
 No result is committed here. A number belongs in the repository only with the
