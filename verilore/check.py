@@ -36,6 +36,7 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
+from bisect import bisect_left
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Any, Iterable
@@ -807,9 +808,11 @@ def _values(sentence: str) -> tuple[tuple[str, str, str], ...]:
     for name, pattern in _VALUES:
         for match in pattern.finditer(sentence):
             span = match.span()
-            if any(span[0] < end and start < span[1] for start, end in taken):
+            # `taken` is in order and nothing in it overlaps, so only two can touch this one.
+            at = bisect_left(taken, span)
+            if (at and span[0] < taken[at - 1][1]) or (at < len(taken) and taken[at][0] < span[1]):
                 continue
-            taken.append(span)
+            taken.insert(at, span)
             text = match.group(0).strip()
             # Set again for every match: a duration's unit is part of its kind.
             kind = name
@@ -1082,6 +1085,7 @@ _DELTA_BEFORE = re.compile(
 )
 
 
+@per_line
 def _deltas(sentence: str) -> frozenset[str]:
     """The values in a sentence that state a difference or a change, not an amount.
 
@@ -1093,7 +1097,9 @@ def _deltas(sentence: str) -> frozenset[str]:
     found: set[str] = set()
     for _kind, _value, exact in _values(sentence):
         at = sentence.find(exact)
-        if _DELTA_AFTER.match(sentence[at + len(exact) :]) or _DELTA_BEFORE.search(sentence[:at]):
+        # The words right beside the value: the pattern searches from every one before it.
+        beside = sentence[max(0, at - 200) : at]
+        if _DELTA_AFTER.match(sentence, at + len(exact)) or _DELTA_BEFORE.search(beside):
             found.add(exact)
     return frozenset(found)
 
@@ -2708,6 +2714,18 @@ def fallback_channel(claims: Iterable[Any], channel: str | None) -> str | None:
 # ------------------------------------------------------------- the check
 
 
+#: Longer runs of blanks or digits than any sentence has. Each pattern that looks for "blanks,
+#: and then a word" tries them from every blank, so 10,000 took seconds.
+_NOT_WRITING = re.compile(r"\s{64,}|\d{64,}")
+
+
+def _readable(draft: str) -> str:
+    """The draft as the checks read it: the same text, but for such a run."""
+    return _NOT_WRITING.sub(
+        lambda run: "\u2026" if run[0].isdigit() else "\n\n" if "\n" in run[0] else "  ", draft
+    )
+
+
 def check_draft(
     draft: str,
     current: Any,
@@ -2735,6 +2753,7 @@ def check_draft(
     the draft made it up. `supported_by` adds text whose values count as
     stated, such as the task a person typed ("announce 20% off").
     """
+    written, draft = draft, _readable(draft)
     # The section a claim sits under names what it is about when the claim does
     # not: "Price: Rs 520 for a 250 g tin." under "Products > Assam Gold".
     groups = _get(current, "conflicts", []) or []
@@ -2812,7 +2831,7 @@ def check_draft(
                     claim["path"],
                     quote,
                     f"The draft uses {what}, which an approved rule bans{where}.",
-                    near=draft,
+                    near=written,
                 )
             )
     numbers = _number_findings(draft, claims)
@@ -2836,7 +2855,7 @@ def check_draft(
             if not any(f.quote == finding.quote for f in findings if f.kind == "number"):
                 add(finding)
     if channel:
-        for finding in _limit_findings(draft, claims, channel):
+        for finding in _limit_findings(written, claims, channel):
             add(finding)
     if unsupported:
         # A value already shown to differ from an approved one, or to break a
@@ -2851,7 +2870,7 @@ def check_draft(
     settled = [f.quote for f in findings if f.kind != "banned"] + list(agreed)
     return Check(
         corpus=str(_get(current, "corpus", "")),
-        findings=tuple(_with_span(draft, finding) for finding in findings),
+        findings=tuple(_with_span(written, finding) for finding in findings),
         checked=len(claims),
         banned_rules=banned_rules,
         unsupported_checked=unsupported,

@@ -567,6 +567,8 @@ def _sentence_cut(paragraph: str, limit: int) -> int:
     from verilore.api.services.markdown_claims import _sentences
 
     at = 0
+    # What comes after the sentence that crosses says nothing about where it begins.
+    paragraph = paragraph[: limit + 200]
     for sentence in _sentences(paragraph):
         start = paragraph.find(sentence, at)
         at = start + len(sentence)

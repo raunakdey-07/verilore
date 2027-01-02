@@ -96,6 +96,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+from functools import lru_cache
 from typing import Any, Iterable, NamedTuple
 
 from verilore.api.services import okf
@@ -138,7 +139,6 @@ _RULE = re.compile(r"^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$")
 _FENCE = re.compile(r"^\s{0,3}(?:```|~~~)")
 _TABLE = re.compile(r"^\s*\|")
 _DEFINITION = re.compile(r"^\s*\[[^\]]+\]:\s*\S")
-_HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 
 #: A line too short to be a statement. A lone "Yes." or "N/A" carries no fact.
 MIN_CLAIM_CHARS = 12
@@ -322,6 +322,31 @@ _ONLY_A_PART = re.compile(
 _ONE_SECTION = re.compile(r"\.(?:md|markdown)#(?!(?:[a-z]{1,6})?[-_]?\d)[\w-]", re.IGNORECASE)
 
 
+def _uncommented(body: str) -> str:
+    """The text without its HTML comments. One that is never closed stays."""
+    if "<!--" not in body:
+        return body
+    kept, at = [], 0
+    while (start := body.find("<!--", at)) >= 0 and (end := body.find("-->", start + 4)) >= 0:
+        kept.append(body[at:start])
+        at = end + 3
+    return "".join(kept) + body[at:]
+
+
+#: More of a line than anybody needs to say what a document is or what replaced it.
+_LINE_LIMIT = 2000
+_WIDE_GAP = re.compile(r"(?<=\S)[^\S\n]{3,}")
+
+
+@lru_cache(maxsize=4)
+def _plainly(body: str) -> str:
+    """A document as the readers of its status see it: no comments, no runs of blanks, and
+    no line so long that matching a sentence against it takes seconds."""
+    return "\n".join(
+        _WIDE_GAP.sub("  ", line[:_LINE_LIMIT]) for line in _uncommented(body).split("\n")
+    )
+
+
 class Links(NamedTuple):
     """The other documents one names, by what it says about them, as written."""
 
@@ -348,7 +373,7 @@ def document_links(metadata: dict, body: str) -> Links:
     """
     out: dict[str, list[str]] = {name: [] for name in _LINK_NAMES}
     limited: set[str] = set()
-    body = _BY_ON_THE_NEXT_LINE.sub(r"\1 ", body)
+    body = _BY_ON_THE_NEXT_LINE.sub(r"\1 ", _plainly(body))
 
     def add(name: str, value: str) -> None:
         if _NONE_AND_A_NOTE.match(value):
@@ -376,7 +401,7 @@ def document_links(metadata: dict, body: str) -> Links:
     in_status, above, headings = False, "", 0
     # A file of several decisions has a status for each, and none of them is the file's.
     several = sum(bool(_STATUS_LINE.match(line)) for line in body.splitlines()) > 1
-    for _number, raw, kind in _scan(_HTML_COMMENT.sub("", body)):
+    for _number, raw, kind in _scan(body):
         before, above = above, raw if kind == "prose" else ""
         if kind == "heading":
             headings += 1
@@ -1207,6 +1232,7 @@ def extract(
     """
     mode, unknown_mode = prose_mode(prose)
     haystacks = [c.get("text") or "" for c in chunks]
+    on_one_line = [(hay, " ".join(hay.split())) for hay in haystacks]
     claims: list[dict] = []
     warnings: list[ExtractionWarning] = []
     headings: list[tuple[int, str]] = []
@@ -1219,7 +1245,7 @@ def extract(
     # The list items above the current line, outermost first. Each is given its text
     # and state when it closes, which is before any item under it does.
     above: list[dict[str, Any]] = []
-    scanned = list(_scan(_HTML_COMMENT.sub("", body)))
+    scanned = list(_scan(_uncommented(body)))
     # The items with an item under them, by line number.
     has_nested: set[int] = set()
     last_item: tuple[int, int] | None = None
@@ -1287,7 +1313,7 @@ def extract(
                 # because the archive takes no claim whose wording is not in its chunk.
                 if readings is not None:
                     readings.append((_limit_quote(raw), read))
-                if any(raw in hay and read in " ".join(hay.split()) for hay in haystacks):
+                if any(raw in hay and read in flat for hay, flat in on_one_line):
                     text, value = read, own
                 elif own != value:
                     return
@@ -1295,9 +1321,7 @@ def extract(
             text = value = _unstruck(text)
             if text and readings is not None:
                 readings.append((_limit_quote(raw), text))
-            if not text or not any(
-                raw in hay and text in " ".join(hay.split()) for hay in haystacks
-            ):
+            if not text or not any(raw in hay and text in flat for hay, flat in on_one_line):
                 return
         if not _declarative(text):
             return
@@ -1534,7 +1558,8 @@ def _sentences(paragraph: str) -> list[str]:
             # "e.g. the", "approx. two": the sentence has not ended.
             continue
         if match.group(1).startswith("."):
-            before = paragraph[start : match.start()].split()
+            # The last word is enough, and a sentence can have a thousand stops in it.
+            before = paragraph[max(start, match.start() - 80) : match.start()].split()
             word = before[-1].lower().strip("(\"'") if before else ""
             if word in _ABBREVIATIONS or (len(word) == 1 and word.isalpha()):
                 continue
@@ -2014,7 +2039,7 @@ def _top(body: str):
     there were, the line and its kind. Last come the heading that ends it and, as kind
     `opening`, the first line under that one, where "Note: superseded by 9" is written too."""
     headings, ended = 0, False
-    for _number, block, kind in _scan(_HTML_COMMENT.sub("", body or "")):
+    for _number, block, kind in _scan(_plainly(body or "")):
         if ended:
             if kind == "prose" and not block.strip():
                 continue
@@ -2039,7 +2064,7 @@ def _notices(body: str) -> list[tuple[str, str]]:
     people put these at the top of a file they have replaced, often in a quote or a note, and
     leave the rest as it was. Below the first section such a sentence can be about anything.
     """
-    body = _BY_ON_THE_NEXT_LINE.sub(r"\1 ", body or "")
+    body = _BY_ON_THE_NEXT_LINE.sub(r"\1 ", _plainly(body or ""))
     out: list[tuple[str, str]] = []
     for headings, block, kind in _top(body):
         if kind == "heading":
@@ -2112,7 +2137,7 @@ def _own_status(body: str) -> list[str]:
     opening: list[str] = []
     headings = 0
     inside = at_the_top = False
-    for _number, line, kind in _scan(_HTML_COMMENT.sub("", body or "")):
+    for _number, line, kind in _scan(_plainly(body or "")):
         if kind == "heading":
             level, title = _HEADING.match(line).groups()
             headings += 1
