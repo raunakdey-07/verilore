@@ -71,14 +71,16 @@ SKIP_PATTERNS = (
     "with the database stopped",  # prose in a comment
     "tampered-receipt",  # needs a tampered file we do not have here
     "pip install",  # this script IS the install
+    "uv tool install",  # the same, as the README has it
     "--corpus quoting",  # docs/authoring.md's backtick example; it must FAIL
 )
 
 
-#: The documents whose commands a reader is told to type. The authoring guide is
-#: second because its examples are the ones most likely to rot silently: a wrong
+#: The documents whose commands a reader is told to type. The quickstart page has the
+#: fact that changes, its history and the question nobody answered. The authoring guide is
+#: here because its examples are the ones most likely to rot silently: a wrong
 #: claim field still "runs", it just stores nothing.
-COMMAND_DOCS = (README, ROOT / "docs" / "authoring.md")
+COMMAND_DOCS = (README, ROOT / "docs" / "quickstart.md", ROOT / "docs" / "authoring.md")
 
 #: The README's quickstart is plain ```bash blocks a reader copies, with no ``$ ``
 #: prompt (a pasted ``$`` is "command not found"). These comments, invisible on
@@ -279,12 +281,9 @@ def main() -> int:
     # whole point of this script is to not allow that.
     assert ROOT not in work.parents and work != ROOT
 
-    # The quickstart tells a reader who has just cloned the repository to ingest
-    # `./docs/adr`, so that path is part of the documented starting state and the
-    # clean room has to have it. Copying the directory in -- and nothing else -- is
-    # what makes this run equivalent to a fresh clone without letting an import
-    # resolve from the source tree, which is why the working directory stays outside
-    # the repository.
+    # The quickstart tells a reader to ingest `./docs`, a folder of their own, so the
+    # clean room has one: this repository's example decision record. Nothing else is
+    # copied in, so no import can resolve from the source tree.
     adr_source = ROOT / "docs" / "adr"
     if adr_source.is_dir():
         shutil.copytree(adr_source, work / "docs" / "adr")
@@ -419,7 +418,7 @@ def main() -> int:
                 checks.append(("uncovered question abstains", ok, result.stdout.strip()[:160]))
                 if not ok:
                     print(f"   !! expected abstention, got: {result.stdout.strip()[:200]}")
-            if command.startswith("verilore recall") and "datastore does production" in command:
+            if command == 'verilore recall "What database runs in production?"':
                 ok = "PostgreSQL" in result.stdout
                 checks.append(
                     ("recall returns the documented answer", ok, result.stdout.strip()[:160])
@@ -431,18 +430,13 @@ def main() -> int:
                 checks.append(("explain shows an evidence span", ok, result.stdout.strip()[:160]))
 
         print("== receipt verifies offline ==")
-        # The question and the corpus are the ones the README's own receipt command
-        # uses, because that is what this job exists to attest. It used to ask
-        # 'What datastore does production use?' against the default corpus, which
-        # worked only while the README told readers to `remember` into `default`;
-        # when the quickstart moved to `--corpus project` the default corpus stopped
-        # being populated and this step began failing with "nothing matched that
-        # question" -- the corpus was empty, and abstaining was the correct answer.
+        # The question is the one docs/quickstart.md's own receipt command uses, because
+        # that is what this job exists to attest.
         #
         # It is not extracted from the README because SKIP_PATTERNS excludes
         # receipt commands, so this line is the single place it is written.
         result = runner.sh(
-            'verilore receipt "What is the primary datastore?" ' "--corpus project -o receipt.json",
+            'verilore receipt "What database runs in production?" -o receipt.json',
             label="receipt",
         )
         bad = {**runner.env, "DATABASE_URL": "postgresql://nobody:nobody@127.0.0.1:1/nothing"}

@@ -8,13 +8,13 @@ read as a promise, so it is held to the same standard as the docs:
 
 * every terminal output it shows is recorded from the command it names, by
   `scripts/site_record.py`, and re-run here;
-* every command and flag it names exists, and the `--help` lines are the
-  CLI's own;
-* the benchmark sentence states the numbers in `everyday_words/results.json`;
+* every command and flag it names exists;
+* each bar of the results is as long as its number, and each number is in the
+  benchmark it comes from;
 * the version is the package's, and the tags a search engine and a share card
   read are still there;
-* the demo is out of the keyboard's reach while it is closed, and its faint
-  text is readable (WCAG AA, 4.5:1).
+* the terminal shows its first run without a click or a script, its tabs work
+  from the keyboard, and the faint text is readable (WCAG AA, 4.5:1).
 """
 
 from __future__ import annotations
@@ -141,61 +141,66 @@ def test_every_command_and_flag_the_page_names_exists():
                 assert word in options, f"verilore {name} has no {word}"
 
 
-def test_the_help_lines_are_the_clis_own():
-    cli = _cli()
-    shown = re.findall(r"<dt>([a-z-]+)</dt><dd>(.*?)</dd>", _page())
-    assert [name for name, _text in shown] == [
-        "brief",
-        "check",
-        "review",
-        "approve",
-        "reject",
-        "recall",
-        "history",
-        "verify",
-    ]
-    for name, text in shown:
-        own = (cli.commands[name].help or "").strip().splitlines()[0]
-        assert html.unescape(text) == own, (name, text, own)
+def _results(page: str) -> dict[str, dict[str, int]]:
+    """The results section as {title: {row: number}}."""
+    section = page.split('<section id="results"')[1].split("</section>")[0]
+    shown = {}
+    for title, rows in re.findall(r"<h3>(.*?)</h3>.*?<ul>(.*?)</ul>", section, re.DOTALL):
+        found = re.findall(
+            r"<span>(.*?)</span><i[^>]*--v: ([\d.]+)\"></i><b>(\d+)</b>", rows, re.DOTALL
+        )
+        shown[re.sub(r"<[^>]+>", "", title)] = {name: int(n) for name, _bar, n in found}
+        # Each bar is as long as its number says, against one total.
+        totals = {round(int(n) / float(bar)) for _name, bar, n in found}
+        assert max(totals) - min(totals) <= 2, (title, totals)
+    return shown
 
 
 def test_the_figures_quoted_are_the_measured_ones():
     """`benchmarks/everyday_words/results.json` is what `measure --write` found, and
     `tests/test_everyday_words.py` holds the code to it."""
     found = json.loads((ROOT / "benchmarks" / "everyday_words" / "results.json").read_text())
-    close = found["line shown"] - found["as the answer"]
-    sentence = re.sub(
-        r"<[^>]+>",
-        "",
-        re.search(r'<p class="note" id="measured">(.*?)</p>', _page(), re.S).group(1),
+    status, asked = (
+        _results(_page())[title]
+        for title in (
+            "Outdated or unapproved documents, served as current",
+            "Questions that led to the current decision",
+        )
     )
+    page = re.sub(r"<[^>]+>", "", _page())
     assert (
-        f"Asked {found['questions']} questions in a person's own words, it gave the approved "
-        f"line as the answer to {found['as the answer']} and showed it among the closest for "
-        f"{close} more. Of {found['wrong drafts']} drafts with one fact wrong, it called "
-        f"{found['called wrong']} wrong, set {found['listed']} beside the line they contradict, "
-        f"and missed {found['silent']}"
-    ) in sentence, sentence
+        f"Of {found['wrong drafts']} drafts with a wrong fact, check calls "
+        f"{found['called wrong']} wrong and points {found['listed']} more to the right line."
+    ) in page
+    # The first scores on the projects nobody had looked at, in both pages.
+    latest = list(json.loads((ROOT / "benchmarks/stated_status/results.json").read_text()).values())
+    assert list(status.values())[:2] == [
+        latest[-1][f"{way}: served wrongly"] for way in ("frontmatter filter", "longer word search")
+    ]
+    told = " ".join((ROOT / "benchmarks/stated_status/README.md").read_text().split())
+    assert f"**{status['Verilore']} of {latest[-1]['not in force']}**" in told
+    told = " ".join((ROOT / "benchmarks/replaced_decisions/README.md").read_text().split())
+    assert "a plain search does as well. A language model also answered as well from" in page
+    assert "`script` and Verilore have 38 of 43 each, and `files` 39" in told
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     readme = re.sub(r"\s+", " ", readme)
+    for row, total in ((status, 303), (asked, 172)):
+        one, two, three = row.values()
+        assert f"| {one} of {total} | {two} | **{three}** |" in readme
     for said in (
-        f"for {found['questions']} questions in everyday words, both show the line that answers "
-        f"among five for {found['line shown']}. Verilore gives it as *the* answer for "
-        f"{found['as the answer']}, and answers {found['answered anyway']} of the "
-        f"{found['unanswerable']} questions the documents do not",
-        f"Of {found['wrong drafts']} drafts with one fact wrong, `check` calls "
-        f"{found['called wrong']} wrong, lists {found['listed']} beside the approved line for a "
-        f"person to read, and passes {found['silent']} in silence. It calls "
+        f"Both show the right line for {found['line shown']} of {found['questions']}",
+        f"Of {found['wrong drafts']} drafts with one fact wrong, it calls "
+        f"{found['called wrong']} wrong, shows {found['listed']} beside the line to compare, "
+        f"and passes {found['silent']} in silence. It calls "
         f"{found['right drafts called wrong']} of {found['wrong drafts']} correct ones wrong.",
     ):
         assert said in readme, said
 
 
 def test_the_agents_session_is_what_the_hook_says():
-    """Two things the page tells in its own words are in what the hook printed."""
+    """The page and the README show what the hook printed."""
     runs = _recorded()
     assert "no longer hold" in runs["hook-prompt"]["out"]
-    assert "Replace 30 days with 14 days" in runs["hook-write"]["out"]
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     for line in runs["hook-prompt"]["out"].splitlines():
         assert line in readme, line
@@ -209,36 +214,28 @@ def test_the_search_comparison_is_the_kits_own_lines():
         for line in path.read_text().splitlines():
             if "ask for a refund" in line:
                 found[line[2:]] = path.relative_to(kit).as_posix()
-    page = _page()
+    search, own = re.search(r'<dl class="found">(.*?)</dl>', _page(), re.S)[1].split('"own"')
     assert len(found) == 4
     for line, path in found.items():
-        assert line in page and path in page, (line, path)
-        held = f'<span class="held">{line}</span>' in page
-        assert held == (path != "policies/refunds.md"), (line, path)
+        days = re.search(r"\d+ days", line)[0]
+        held = ' class="held"' if path != "policies/refunds.md" else ""
+        assert f"<dd{held}><b>{days}</b><span>{path}</span>" in search, (line, path)
+        assert (f"<b>{days}</b>" in own) == (not held)
 
 
-def test_the_closed_demo_is_out_of_the_keyboards_reach():
+def test_the_terminal_is_open_and_its_tabs_are_tabs():
+    """The run is in the page before any script, and every tab has a run and a line on it."""
     page = _page()
-    assert re.search(r'<section id="try"[^>]*\binert\b', page)
-    assert "trySection.inert = !open" in page
-    for gone in ("LIMIT", "questions left", "sessionStorage", "scrollToId('install'"):
-        assert gone not in page, gone
-
-
-def test_the_film_is_there_and_loads_only_when_asked():
-    """Its links are plain links to a file the site has, and the page fetches none of it."""
-    page = _page()
-    links = re.findall(r'<a href="/([^"#]+)(?:#t=\d+)?" data-film>', page)
-    assert links and set(links) == {"demo.mp4"}
-    data = (ROOT / "site" / "demo.mp4").read_bytes()
-    assert data[4:8] == b"ftyp"
-    # The index comes before the frames, so it plays while it downloads.
-    assert data.find(b"moov") < data.find(b"mdat")
-    player = re.search(r"<video[^>]*>", page).group(0)
-    assert 'preload="none"' in player
-    assert "src=" not in player and "autoplay" not in player
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "https://verilore.vercel.app/demo.mp4" in readme
+    first = html.unescape(re.search(r'<pre class="run" id="run-out">(.*?)</pre>', page, re.S)[1])
+    assert first.startswith("$ ") and "The draft says $25" in first
+    tabs = re.findall(r'role="tab" id="tab-([a-z-]+)" data-run="([a-z-]+)" aria-sel', page)
+    shown = set(re.findall(r'data-run="([a-z-]+)">', page))
+    assert [a for a, _b in tabs] == [b for _a, b in tabs]
+    assert {key for _id, key in tabs} | shown == set(_recorded())
+    does = re.search(r"var DOES = \{(.*?)\};", page, re.DOTALL).group(1)
+    assert all(re.search(rf"'?{key}'?: ", does) for _id, key in tabs)
+    for key in ("ArrowRight", "ArrowLeft", "Home", "End"):
+        assert key in page
 
 
 def test_copy_works_where_the_clipboard_api_is_refused():
@@ -308,7 +305,7 @@ def test_a_difference_says_how_to_record_the_page_again():
     site_record = _site_record()
     shown = site_record.shown()
     changed = {key: dict(run) for key, run in shown.items()}
-    changed["review"]["out"] += "\nsomething new"
+    changed["brief"]["out"] += "\nsomething new"
     problems = site_record.differences(shown, changed)
     assert problems[-1].endswith(site_record.RERECORD)
     assert "python scripts/site_record.py" in problems[-1]

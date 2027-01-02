@@ -39,8 +39,6 @@ turned down is no longer served as a rule, and a decision is shown the way it wa
   the sentence that says so and shows what it decided. A brief notes it under the document.
 - **Three benchmarks on public projects**: [replaced decisions](benchmarks/replaced_decisions/README.md),
   [stated status](benchmarks/stated_status/README.md), and a run with a language model.
-- A two-minute film of Verilore, linked from the README and the website. The website
-  fetches it only when a link to it is clicked.
 
 ### Fixed
 
@@ -70,6 +68,16 @@ turned down is no longer served as a rule, and a decision is shown the way it wa
   weak thing to beat, and says that nobody has measured whether a model writes better with
   a brief ([#207](https://github.com/raunakdey-07/verilore/issues/207)).
 - **[When to use it](docs/when-to-use.md) says when a good search is enough.**
+- **The website, the README and the PyPI page were written again**, shorter: what goes wrong
+  without it, what it does, and commands that work on your own folder. The README's quickstart
+  read a folder that only a clone of this repository has.
+- **An agent is connected with one command**, `claude mcp add verilore -- verilore-mcp`. The page
+  gave a database address that `verilore init` never makes.
+- **New pages for [HTTP](docs/integration/http.md), [models](docs/providers.md) and
+  [speed](docs/runtime.md)**, with today's figures. A copied command block holds commands and
+  nothing else. The tenant commands stood in one block that ended in `corpus delete`.
+- **The pages no longer say that a draft with a wrong fact is sent back.** One in four is called
+  wrong, most others are shown to a person, and some are missed.
 
 ### Still weak
 

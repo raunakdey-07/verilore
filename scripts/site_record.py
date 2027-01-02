@@ -44,13 +44,6 @@ DRAFT = (
 #: its arguments, standard input). `handbook` is the corpus a reader creates.
 RUNS: list[tuple[str, str, list[str], str | None]] = [
     (
-        "ingest",
-        f"verilore ingest-repo {KIT} --corpus handbook",
-        ["ingest-repo", KIT],
-        None,
-    ),
-    ("review", "verilore review --corpus handbook", ["review"], None),
-    (
         "brief",
         'verilore brief --corpus handbook --task "Reply to a customer who wants a refund" '
         "--max-tokens 500",
@@ -69,50 +62,28 @@ RUNS: list[tuple[str, str, list[str], str | None]] = [
         ["recall", "How long do customers have to ask for a refund?"],
         None,
     ),
-    (
-        "recall-ceo",
-        'verilore recall --corpus handbook "Who is our CEO?"',
-        ["recall", "Who is our CEO?"],
-        None,
-    ),
-    # Last, because it changes what the corpus holds: run earlier, the brief's
-    # "Not included" counts and any recall that saw the draft would change too.
-    (
-        "reject",
-        "verilore reject --corpus handbook --path policies/drafts/refunds-2027.md",
-        ["reject", "--path", "policies/drafts/refunds-2027.md"],
-        None,
-    ),
 ]
 
 #: One session of a coding agent, on a corpus of its own whose refund window changes while
 #: the session is open. What the page shows is what `verilore hook` gives the agent.
 HOOK = "verilore hook --corpus handbook"
-REPLY = "You can ask for a refund within 30 days of paying."
 SESSION: list[tuple[str, dict]] = [
     (
         "hook-prompt",
         {"hook_event_name": "UserPromptSubmit", "prompt": "Now write the reply to Priya."},
     ),
-    (
-        "hook-write",
-        {
-            "hook_event_name": "PostToolUse",
-            "tool_name": "Write",
-            "tool_input": {"file_path": "reply.md", "content": REPLY},
-        },
-    ),
 ]
 
 _BLOCK = re.compile(r'(<script type="application/json" id="recorded">)(.*?)(</script>)', re.DOTALL)
-#: Step 03's run, written into the page itself, so it is not blank before
-#: (or without) its script.
-_STATIC = re.compile(r'(<pre class="run" id="how-run">)(.*?)(</pre>)', re.DOTALL)
+#: The first tab's run, written into the page itself, so the terminal is not blank
+#: before (or without) its script.
+FIRST = "check"
+_STATIC = re.compile(r'(<pre class="run" id="run-out">)(.*?)(</pre>)', re.DOTALL)
 
 
-def static_brief(runs: dict) -> str:
-    """The brief run as the page's HTML shows it before any script runs."""
-    run = runs["brief"]
+def static_run(runs: dict) -> str:
+    """The first tab's run as the page's HTML shows it before any script runs."""
+    run = runs[FIRST]
     return html.escape(f"$ {run['cmd']}\n{run['out']}", quote=False)
 
 
@@ -153,6 +124,13 @@ def record(margins: dict | None = None) -> dict[str, dict[str, str]]:
     corpus = f"handbook-site-{uuid.uuid4().hex[:10]}"
     env = _environment()
     runs: dict[str, dict[str, str]] = {}
+    subprocess.run(
+        [sys.executable, "-m", "verilore.cli.main", "ingest-repo", KIT, "--corpus", corpus],
+        capture_output=True,
+        env=env,
+        cwd=ROOT,
+        timeout=600,
+    )
     for key, shown, args, stdin in RUNS:
         argv = [sys.executable, "-m", "verilore.cli.main", args[0], "--corpus", corpus, *args[1:]]
         done = subprocess.run(
@@ -275,8 +253,8 @@ def differences(page: dict, live: dict) -> list[str]:
         if normalise(text) != normalise(live[key]["out"]):
             problems.append(f"{key}: the text written into the page differs from the run")
     static = _STATIC.search(PAGE.read_text(encoding="utf-8"))
-    if not static or normalise(static.group(2)) != normalise(static_brief(live)):
-        problems.append("brief: the step 03 text written into the page differs from the run")
+    if not static or normalise(static.group(2)) != normalise(static_run(live)):
+        problems.append(f"{FIRST}: the text written into the page differs from the run")
     if problems:
         problems.append(f"If the change is intended, record the page again: {RERECORD}")
     return problems
@@ -299,8 +277,8 @@ def write(runs: dict) -> None:
         raise SystemExit(f'{PAGE}: no <script type="application/json" id="recorded"> block')
     page = _BLOCK.sub(lambda m: m.group(1) + "\n" + data + "\n" + m.group(3), page, count=1)
     if not _STATIC.search(page):
-        raise SystemExit(f'{PAGE}: no <pre class="run" id="how-run"> block')
-    page = _STATIC.sub(lambda m: m.group(1) + static_brief(runs) + m.group(3), page, count=1)
+        raise SystemExit(f'{PAGE}: no <pre class="run" id="run-out"> block')
+    page = _STATIC.sub(lambda m: m.group(1) + static_run(runs) + m.group(3), page, count=1)
     page = _SAID.sub(
         lambda m: m.group(1) + html.escape(runs[m.group(2)]["out"], quote=False) + m.group(4), page
     )

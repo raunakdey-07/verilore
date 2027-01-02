@@ -2,7 +2,7 @@
 
 A document says somewhere whether it is still in force. Does Verilore read it?
 
-This is the one job a search cannot do. A search finds what a question is about, and a
+A plain search cannot do this. It finds what a question is about, and a
 replaced decision is about the same thing as the one that replaced it. A metadata filter
 settles that only when every file has a correct field for it, and in public repositories
 the status is in the frontmatter, under a heading, in a list, in a code block or behind an
@@ -43,10 +43,11 @@ Verilore will read yours. It is `results.json`.
 | Served although not in force | Round 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
 | a filter on the frontmatter | 65 of 164 | 390 of 779 | 479 of 768 | 152 of 178 | 206 of 303 |
-| a word search over the status | 4 | 314 | 392 | 29 | 143 |
+| a search for 8 words in the status | 4 | 314 | 392 | 29 | 143 |
+| a search for 17 words | 3 | 232 | 312 | 24 | 122 |
 | Verilore | 0 | 6 | 3 | 4 | 2 |
 
-Of 2,766 documents in force, Verilore holds back 1 and the word search 14. The one is a
+Of 2,766 documents in force, Verilore holds back 1 and the two word searches 14 and 16. The one is a
 record that says "Implemented. Superseded by ADR-013", which the first word gets wrong.
 
 ## What it does not show
@@ -58,5 +59,6 @@ record that says "Implemented. Superseded by ADR-013", which the first word gets
 - These 70 projects have no template with an empty "Superseded by:" or one that says "none".
   Read on 74,000 other public documents that plainly say "Accepted", an unreleased version had
   withdrawn hundreds for such a field, and nothing here showed it. A test does now.
-- A person who knows one project's words can write the script for it in minutes. The word
-  search here has the words of round 1, where it does nearly as well as Verilore.
+- A person who knows one project's words can write the script for it in minutes. The 8
+  words here are those of round 1, where they do nearly as well as Verilore. The 17 were
+  chosen after reading more projects.

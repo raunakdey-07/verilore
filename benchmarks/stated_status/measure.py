@@ -5,10 +5,11 @@
 
 `projects.json` names public repositories and the commit of each. `stated` finds the status a
 document's author wrote, `in_force` says by its words alone whether that means "in force", and
-three ways of deciding what to serve are scored against it:
+four ways of deciding what to serve are scored against it:
 
 * a filter on the `status:` in the frontmatter, as a vector store's metadata filter is;
-* a word search over whatever status the document has, which is a few lines of script;
+* a word search over whatever status the document has, which is a few lines of script: with
+  the 8 words of round 1, and with 17 that were chosen after reading more projects;
 * Verilore: `parse_markdown`, `with_stated_status` and `document_state`, as a sync runs them.
 
 `stated` and `in_force` share no code with Verilore. A status that means neither, or whose
@@ -64,6 +65,11 @@ _NOT_IN_FORCE = re.compile(
 )
 _SCRIPT = re.compile(
     r"supersed|deprecat|reject|draft|propos|abandon|withdrawn|obsolete", re.IGNORECASE
+)
+_LONGER_SCRIPT = re.compile(
+    r"super[sc]ed|deprecat|reject|draft|propos|abandon|withdrawn|obsolete|review|pending|"
+    r"retired|replaced|cancel|defer|declined|hold|wip",
+    re.IGNORECASE,
 )
 
 
@@ -145,6 +151,7 @@ def score(root: Path, projects: list[dict], missed: list[str] | None = None) -> 
             ways = {
                 "frontmatter filter": not _SCRIPT.search(front or ""),
                 "word search": not _SCRIPT.search((front or said)[:80]),
+                "longer word search": not _LONGER_SCRIPT.search((front or said)[:80]),
                 "verilore": served(text),
             }
             for way, serves in ways.items():
