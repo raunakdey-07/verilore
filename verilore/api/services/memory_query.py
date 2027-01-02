@@ -102,7 +102,11 @@ def interpret(request: MemoryRequest) -> QueryIntent:
                 cutoff = datetime.fromisoformat(dates[0]).replace(tzinfo=timezone.utc)
             except ValueError as exc:
                 raise MemoryError("invalid_timestamp", "Invalid question date", 422) from exc
-        elif re.search(r"\bstage\s+[a-z0-9]+\b", question):
+        elif re.search(
+            r"(?:^|\b(?:in|at|during|before|after)\s+(?:the\s+)?)stage\s+[a-z]\b", question
+        ):
+            # "Stage B" names a moment only the caller can date. "Stage the release" and
+            # "stage 2 of onboarding" are what the question is about.
             raise MemoryError("invalid_timestamp", "Stage names require as_of or snapshot_id", 422)
     if request.intent != "auto":
         name = request.intent
