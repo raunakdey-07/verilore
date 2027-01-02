@@ -17,6 +17,11 @@ updates:
     # a floor raised every week would force upgrades on whoever installs Verilore.
     versioning-strategy: increase-if-necessary
     open-pull-requests-limit: 5
+    ignore:
+      # Its pgvector has AVX-512 instructions and stops the server on a processor without
+      # them (see pyproject.toml). A later version is proposed as usual.
+      - dependency-name: pixeltable-pgserver
+        versions: ["0.7.2"]
     groups:
       # A major stays on its own, because it is usually a port and not a bump.
       python:
