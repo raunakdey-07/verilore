@@ -33,11 +33,14 @@ roughly right is enough.
 
 ## Do not use it when
 
-- **You only need the current line, and every document already says whether it is in force.**
-  A search that filters on that status finds it as well: 0.939 each on our 33 questions,
-  where any line Verilore returned counted and only the search's first did
-  ([measured](evaluation/stale-facts.md)). What Verilore adds is the review of what has no
-  status, telling a running agent what changed, and the check on what was written.
+- **You only need the current line, and one field of every document says whether it is in
+  force.** A search that filters on that field finds it as well: 0.939 each on our 33
+  questions, where any line Verilore returned counted and only the search's first did
+  ([measured](evaluation/stale-facts.md)). Few folders are like that: in 18 public
+  repositories such a filter served 206 of 303 documents that were no longer in force, or
+  not yet ([measured](../benchmarks/stated_status/README.md)). What Verilore adds is reading
+  the status where people write it, the review of what has none, telling a running agent
+  what changed, and the check on what was written.
 - **You need an answer to everything.** When no approved line clearly answers, Verilore says
   so and shows the closest ones. On 90 everyday questions it gave the answer for 43 and
   showed the line among the closest for 39 more

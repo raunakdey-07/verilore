@@ -177,17 +177,18 @@ def test_the_figures_quoted_are_the_measured_ones():
         f"and missed {found['silent']}"
     ) in sentence, sentence
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    for row, figure in (
-        ("everyday questions: the approved line that answers is shown", found["line shown"]),
-        ("given as the answer, and not as a close line", found["as the answer"]),
-        ("questions the documents do not answer: answered anyway", found["answered anyway"]),
-        ("drafts with one fact wrong: called wrong", found["called wrong"]),
-        ("listed for a person, beside the approved line", found["listed"]),
-        ("passed in silence", found["silent"]),
-        ("correct drafts: called wrong", found["right drafts called wrong"]),
+    readme = re.sub(r"\s+", " ", readme)
+    for said in (
+        f"for {found['questions']} questions in everyday words, both show the line that answers "
+        f"among five for {found['line shown']}. Verilore gives it as *the* answer for "
+        f"{found['as the answer']}, and answers {found['answered anyway']} of the "
+        f"{found['unanswerable']} questions the documents do not",
+        f"Of {found['wrong drafts']} drafts with one fact wrong, `check` calls "
+        f"{found['called wrong']} wrong, lists {found['listed']} beside the approved line for a "
+        f"person to read, and passes {found['silent']} in silence. It calls "
+        f"{found['right drafts called wrong']} of {found['wrong drafts']} correct ones wrong.",
     ):
-        line = next(line for line in readme.splitlines() if row in line)
-        assert line.split("|")[-2].strip().strip("*") == str(figure), (line, figure)
+        assert said in readme, said
 
 
 def test_the_agents_session_is_what_the_hook_says():

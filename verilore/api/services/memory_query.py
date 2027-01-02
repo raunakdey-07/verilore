@@ -9,11 +9,12 @@ from __future__ import annotations
 import logging
 import os
 import re
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol, Sequence
 
-from verilore.api.models.memory import Closest, MemoryRequest, MemoryResponse
+from verilore.api.models.memory import Closest, MemoryRequest, MemoryResponse, Moved
 from verilore.words import mostly_another_script, words
 from verilore.api.services.read_cache import once
 
@@ -135,6 +136,12 @@ def interpret(request: MemoryRequest) -> QueryIntent:
     return QueryIntent(name, cutoff)
 
 
+#: How many lines a question puts in front of a reader, the answer included, and how many
+#: of them may come from one document.
+SHOWN_LINES = 5
+LINES_OF_ONE_DOCUMENT = 2
+
+
 def nearest(
     full: MemoryResponse,
     request: MemoryRequest,
@@ -153,16 +160,21 @@ def nearest(
     and there are fewer, so that the two together are what an abstention would show.
     """
     from verilore.api.services.memory_public import _in_scope, _prefixes
-    from verilore.api.services.memory_relevance import CANDIDATE_FLOOR, CANDIDATE_LIMIT
+    from verilore.api.services.markdown_claims import is_own_status
+    from verilore.api.services.memory_relevance import CANDIDATE_FLOOR
 
     shown = set()
     if beside is not None:
         shown = {claim.claim for claim in beside.current_memories}
         shown |= {quote for one in beside.candidates for quote in one.quotes}
-    room = max(0, CANDIDATE_LIMIT - len(shown))
+        documents = Counter(claim.path for claim in beside.current_memories)
+    else:
+        documents = Counter()
+    room = max(0, SHOWN_LINES - len(shown))
     found: dict[str, Closest] = {}
+    about_status = "status" in request.query.casefold()
     for claim in full.current_memories:
-        if claim.claim in shown:
+        if claim.claim in shown or (not about_status and is_own_status(claim.claim)):
             continue
         score = scored.get(claim.key, 0.0)
         if score < CANDIDATE_FLOOR or claim.status != "CURRENT":
@@ -175,8 +187,16 @@ def nearest(
             claim.claim,
             Closest(claim_id=claim.id, claim=claim.claim, path=claim.path, score=round(score, 6)),
         )
-    ranked = sorted(found.values(), key=lambda c: (-c.score, c.path, c.claim))
-    return ranked[:room]
+    # A document that is about the subject has many lines near the question. Two of them
+    # say so; the third is worth less than the first line of another document.
+    kept: list[Closest] = []
+    for one in sorted(found.values(), key=lambda c: (-c.score, c.path, c.claim)):
+        if len(kept) == room:
+            break
+        if documents[one.path] < LINES_OF_ONE_DOCUMENT:
+            documents[one.path] += 1
+            kept.append(one)
+    return kept
 
 
 def adjudicate(
@@ -711,8 +731,9 @@ def select(
             topic_winners=counters.get("subpart_winners"),
             by_likeness=counters.get("by_likeness") or (),
         )
-        if result.match_status == "ambiguous":
-            result.closest = nearest(full, request, counters.get("scored") or {}, beside=result)
+        # Beside a clear answer too: rank 1 is wrong for one question in three, and the
+        # line that settles it is most often among the next few.
+        result.closest = nearest(full, request, counters.get("scored") or {}, beside=result)
     note_disagreements(full, result, derived)
     return result
 
@@ -795,6 +816,184 @@ async def likeness(
         await _warm_claim_cache(db, corpus_id, wanted, fresh, embedder)
     # Four places: a kept vector and one made just now differ after the sixth.
     return {claim.id: round(float(score), 4) for claim, score in zip(claims, scores)}
+
+
+#: How many documents an answer may be led to, and how many lines of each it shows.
+MOVED_LIMIT, MOVED_LINES = 1, 3
+
+
+async def led_to(
+    full: MemoryResponse,
+    request: MemoryRequest,
+    result: MemoryResponse,
+    *,
+    db,
+    corpus_id: str,
+    embedder=None,
+    derived: dict | None = None,
+    known: dict | None = None,
+) -> list[Moved]:
+    """The document that replaced the one a question is really about.
+
+    People ask in the words of the decision they remember. "Which fetch library do we use
+    in Node?" is closest to the decision to use node-fetch, which was replaced by one that
+    never says "library". Leaving the old document out of the ranking is right, and it left
+    the reader with whatever came next. The folder says which document took its place, so
+    the question is ranked against the replaced lines too, and only to find the way: when
+    one of them is closer than every line in force, the lines of its replacement nearest to
+    the question are shown, with both names. No replaced line is.
+    """
+    from asyncio import to_thread
+
+    from verilore.api.services.claim_embeddings import (
+        load_cached_by_hash,
+        representation,
+        representation_hash,
+    )
+    from verilore.api.services.markdown_claims import is_own_status
+    from verilore.api.services.memory_relevance import RelevancePolicy, claim_terms, terms
+
+    now_in: dict[str, list] = {}
+    for claim in full.current_memories:
+        now_in.setdefault(claim.path, []).append(claim)
+    ways = (derived or {}).get("ways")
+    if ways is None:
+        ways = await replaced_by(db, corpus_id)
+        if derived is not None:
+            derived["ways"] = ways
+    ways, waiting = ways
+    lead = {
+        path: _in_force(path, ways, now_in) or waiting.get(path)
+        for path in {claim.path for claim in full.gone}
+    }
+    gone = [claim for claim in full.gone if lead[claim.path]]
+    if not gone:
+        return []
+    claims = gone + full.current_memories
+    if embedder is None:
+        words = terms(request.query)
+        if not words:
+            return []
+        scores = [
+            len(words & claim_terms(f"{c.claim} {c.key} {c.path}")) / len(words) for c in claims
+        ]
+        named = {
+            path: len(words & claim_terms(title)) / len(words)
+            for path, title in full.titles.items()
+        }
+    else:
+        import numpy as np
+
+        kept = (derived or {}).get("gone")
+        if kept is None:
+            # The lines in force were ranked a moment ago. Only the others are looked up.
+            known = known or {}
+            missing = [claim for claim in claims if claim.id not in known]
+            texts = [representation(claim) for claim in missing]
+            hashes = [representation_hash(text) for text in texts]
+            held = await load_cached_by_hash(
+                db, corpus_id, set(hashes), embedder.model_name, embedder.dimension
+            )
+            new = {h: text for h, text in zip(hashes, texts) if h not in held}
+            if new:
+                held = {
+                    **held,
+                    **dict(zip(new, await to_thread(embedder.embed, list(new.values())))),
+                }
+            rows = {claim.id: held[one] for claim, one in zip(missing, hashes)}
+            kept = np.asarray(
+                [known[c.id] if c.id in known else rows[c.id] for c in claims], dtype=np.float64
+            )
+            if derived is not None:
+                derived["gone"] = kept
+        # What a document is called says best what it is about, and is in none of its lines.
+        # The titles of the replaced ones, and of those the answer comes from, to compare.
+        near = {claim.path for claim in gone} | {
+            line.path for line in [*result.current_memories, *result.closest]
+        }
+        called = sorted(path for path in near if path in full.titles)
+        asked, *rows = await to_thread(
+            embedder.embed, [request.query, *(full.titles[path] for path in called)]
+        )
+        asked = np.asarray(asked, dtype=np.float64)
+        scores = (kept @ asked).tolist()
+        named = {
+            path: float(np.asarray(row, dtype=np.float64) @ asked)
+            for path, row in zip(called, rows)
+        }
+    at = len(gone)
+    best_now = max(
+        [*scores[at:], *(score for path, score in named.items() if path in now_in)], default=0.0
+    )
+    best: dict[str, float] = {}
+    for claim, score in zip(gone, scores):
+        best[claim.path] = max(best.get(claim.path, named.get(claim.path, 0.0)), score)
+    floor = max(best_now, RelevancePolicy.configured().unaided)
+    value = dict(zip((claim.id for claim in full.current_memories), scores[at:]))
+    out: list[Moved] = []
+    for path, score in sorted(best.items(), key=lambda item: (-item[1], item[0])):
+        if score < floor or len(out) == MOVED_LIMIT:
+            break
+        said = [c for c in now_in.get(lead[path], ()) if not is_own_status(c.claim)]
+        lines = sorted(said, key=lambda c: (-value[c.id], c.key, c.claim))
+        out.append(
+            Moved(
+                was=path,
+                path=lead[path],
+                waiting=lead[path] not in now_in,
+                score=round(score, 6),
+                lines=[
+                    Closest(
+                        claim_id=c.id,
+                        claim=c.claim,
+                        path=c.path,
+                        score=round(max(0.0, value[c.id]), 6),
+                    )
+                    for c in lines[:MOVED_LINES]
+                ],
+            )
+        )
+    return out
+
+
+def _in_force(path: str, ways: dict[str, str], now_in: dict[str, list]) -> str | None:
+    """The document in force at the end of the chain that begins at `path`."""
+    seen = {path}
+    while path in ways:
+        path = ways[path]
+        if path in now_in:
+            return path
+        if path in seen:
+            return None
+        seen.add(path)
+    return None
+
+
+async def replaced_by(db, corpus_id: str) -> tuple[dict[str, str], dict[str, str]]:
+    """Which document replaced which, as the last sync of the folder worked it out, and
+    which replaced ones wait for a document that is still a draft."""
+    from sqlalchemy import text
+
+    from verilore.api.services.markdown_claims import REPLACED_KEY
+
+    rows = await db.execute(
+        text(
+            "SELECT DISTINCT ON (d.id) d.path, v.metadata -> CAST(:key AS text) AS mark "
+            "FROM memory_versions v JOIN memory_documents d "
+            "ON d.corpus_id = v.corpus_id AND d.id = v.memory_document_id "
+            "WHERE v.corpus_id = :corpus ORDER BY d.id, v.version_number DESC"
+        ),
+        {"corpus": corpus_id, "key": REPLACED_KEY},
+    )
+    found: dict[str, str] = {}
+    waiting: dict[str, str] = {}
+    for path, mark in rows:
+        documents = (mark or {}).get("document") or []
+        if documents:
+            found[path] = documents[-1]["by"]
+        elif (mark or {}).get("waiting"):
+            waiting[path] = mark["waiting"]
+    return found, waiting
 
 
 async def query(
@@ -896,6 +1095,18 @@ async def query(
             result = await to_thread(retrieve_lexically)
         except (OSError, RuntimeError, ValueError, ImportError) as exc:
             raise MemoryError("memory_unavailable", "Memory retrieval unavailable", 503) from exc
+
+    if full.gone and intent.name == "current" and request.as_of is None and db is not None:
+        result.moved = await led_to(
+            full,
+            request,
+            result,
+            db=db,
+            corpus_id=corpus_id,
+            embedder=embedder,
+            derived=derived,
+            known={**cached, **fresh},
+        )
 
     # `wanted` is empty when the cache lookup above failed, and `store` matches on
     # it, so warming then would encode the corpus and persist nothing.
