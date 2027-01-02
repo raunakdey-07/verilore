@@ -312,10 +312,13 @@ def render_recall(
     conflicts = response.conflicts
 
     lines.extend(_led_to(response))
-    if current and not conflicts and any(o.written for o in getattr(response, "moved", None) or []):
+    if not conflicts and any(o.written for o in getattr(response, "moved", None) or []):
         near = _around(response)
         if near:
             lines += [ELSE, *near]
+        elif not current:
+            # The decision above is the answer, so this must not say that there is none.
+            lines.append("If that is not what was asked, no approved line is about it.")
         lines += _changed(response)
         return "\n".join(lines).rstrip()
     if not current:

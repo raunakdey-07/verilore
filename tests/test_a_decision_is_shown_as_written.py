@@ -145,6 +145,19 @@ def test_the_replacement_says_all_of_what_it_decided(folder):
     assert "pure function of four" not in shown and "clear answer" not in shown
 
 
+def test_an_answer_is_not_followed_by_there_is_none(folder):
+    """It quoted the decision in force, and under it stood "No approved line is about that."."""
+    from verilore.cli.render import render_recall
+
+    answer = folder.memory.recall("Is a score a pure function of four inputs?")
+    alone = answer.model_copy(update={"current_memories": []})
+    for name in ("closest", "changed_later"):
+        object.__setattr__(alone, name, [])
+    shown = render_recall(alone)
+    assert "five inputs" in shown and "NO_RELEVANT_MEMORY" not in shown
+    assert shown.endswith("If that is not what was asked, no approved line is about it.")
+
+
 def test_a_decision_in_force_is_shown_whole_too(folder):
     from verilore.cli.render import render_recall
 
