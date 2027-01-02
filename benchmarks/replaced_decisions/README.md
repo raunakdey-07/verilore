@@ -36,8 +36,36 @@ it had the word "stage" in it, which is fixed.
 Before these rounds came two that it lost. On 35 pairs, version 0.12.5 was right for 39 of 70
 and `script` for 63.
 
-`results.json` has every pair scored again with the code as it is now: 377 of 392 right, and
+`results.json` has every pair scored again with the code as it is now: 378 of 392 right, and
 322 for `script`. It says that nothing broke, and not how well Verilore will do on yours.
+
+## The right document is not yet the right line
+
+Everything above asks whether the right *document* is shown. Read by hand, the lines shown
+from it were often not what it decided: they were its background, or an option it had turned
+down. "Keep JavaScript with Bun binaries" was quoted from the record that chose Rust.
+
+So `decided.py` asks for more: the first sentence under the document's own `Decision` heading
+has to be there. It finds that sentence without Verilore.
+
+    python -m benchmarks.replaced_decisions.decided --projects /somewhere/with/5GB
+
+Decisions in force, asked about by title, in 60 public projects that are in none of the pairs.
+The mark was five points or more, and the code was frozen before they were drawn:
+
+| 180 questions | Plain search | `script` | Verilore |
+|---|---|---|---|
+| Shows what was decided | 132 | 139 | **162** |
+
+On these the code of two days before had 52. Two faults explain it. The sentence that
+opens a list, "We will store orders in PostgreSQL, with:", was read as an announcement and
+dropped, in 409 of 2,516 records. And nothing knew which line of a record is the decision.
+
+A third was worse, and no score here had shown it. In 5,008 of 14,393 decision records, from
+1,602 of 3,028 projects, options that had been turned down were served as approved lines. They
+are now left out of briefs, checks and answers, and shown, marked, to somebody who asks about
+them. Read by hand on fresh projects, 69 of 70 lines left out were such options, and 2 of 90
+lines kept should have been.
 
 ## A correction
 

@@ -1,0 +1,302 @@
+[
+ {
+  "repo": "ashraf-widaa/ce_doc_beta",
+  "commit": "f4d3dca7c69acfd042b49f49b577760baacebb1d",
+  "folder": "development/adrs"
+ },
+ {
+  "repo": "BPMSoftwareSolutions/scenario-driven-architecture",
+  "commit": "1c6010dcfd356bdaacdcc390cd3864b09e5bf337",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "tonythethompson/dependency-chain-substrate",
+  "commit": "5e407dd8929a73483016e259c9d39f299e6f1070",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "aws-samples/sample-aws-genai-db-modernizer",
+  "commit": "4b0d9e09decb63d425131c88631902b2a3eeb219",
+  "folder": "docs/architecture/decisions"
+ },
+ {
+  "repo": "rancher/terraform-provider-file",
+  "commit": "c1361d07e6a3b3da77cac7eeff6bcc78f7a53d9a",
+  "folder": "architecture/adr"
+ },
+ {
+  "repo": "tanvoid0/agent-platform",
+  "commit": "e9da779d250551453f30f2181d994c961c6552bc",
+  "folder": "docs/adr"
+ },
+ {
+  "repo": "Devpaul-01/Kith",
+  "commit": "f6eac373bffb2ce0276180c93ef8cbad1149bd84",
+  "folder": "adr"
+ },
+ {
+  "repo": "jysf/lut-rs",
+  "commit": "de704793247226955a3d56caa9528ff82b5a837d",
+  "folder": "decisions"
+ },
+ {
+  "repo": "TiPunchLabs/ckad-dojo",
+  "commit": "c03c4a08826b3c15c9ab6280319dfc5b6e486b9b",
+  "folder": "docs/adr"
+ },
+ {
+  "repo": "upsidelab/suvereo",
+  "commit": "21164608492d5fcb4d2b43f984f22fc73bea7f5c",
+  "folder": "adrs"
+ },
+ {
+  "repo": "banalasaisathwik/promptql",
+  "commit": "763881bc9d320167495cac742410db6709e81e48",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "DevAnuhas/duplexd",
+  "commit": "0513d497b502a6548229fe3dcf34b98cba4fb8d1",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "innerstacklabs/tachlon",
+  "commit": "6842c81a780ac3d688bf6fbdf9fe74762bf17313",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "JakubLobos/jakublobos.com",
+  "commit": "09b3624951e562ebb607dc0c167862b78fd9f2e9",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "emersoftware/vestigios",
+  "commit": "b9ad773e51f8aa82b5ead4c1e486e5255daab4ac",
+  "folder": "adr"
+ },
+ {
+  "repo": "lastunicorn/calendarium",
+  "commit": "0b19197e85dd2d3674ec77a1ce32dab48b7ab4ee",
+  "folder": "doc/adr"
+ },
+ {
+  "repo": "mcp-hangar/docs",
+  "commit": "46e17c6bf60cfb25f516a3ccedce836ea23809c4",
+  "folder": "adr"
+ },
+ {
+  "repo": "MahdiHedhli/PromptGuard",
+  "commit": "91b6cfe3a8fea2d981d9798013a8077a5601e74f",
+  "folder": "decisions"
+ },
+ {
+  "repo": "hironow/sightjack",
+  "commit": "4d0234e3ace58df237ef1e41ab8aee064e17b277",
+  "folder": "docs/adr"
+ },
+ {
+  "repo": "iofrmnowhere/instaham",
+  "commit": "59c3971de8eaef7d7cb944e5de7b980a8b973534",
+  "folder": "docs/adr"
+ },
+ {
+  "repo": "rdidale-jpg/CIOS",
+  "commit": "e89114b9fd070b0e9c2da1db265705203b56ea67",
+  "folder": "architecture/decisions"
+ },
+ {
+  "repo": "Kickflip73/agent-communication-protocol",
+  "commit": "6914cd184d910be47119a08564f8301820ee42fb",
+  "folder": "adrs"
+ },
+ {
+  "repo": "yahordauksha/claude-window-optimizer",
+  "commit": "6ca8ee3bfc2373dd3eb7c8e28b7b9d17246d6c15",
+  "folder": "adr"
+ },
+ {
+  "repo": "michalstrnadel/scorekeeper",
+  "commit": "c880f1603c4e7656eea4141b9ba9fd388d56cf8d",
+  "folder": "adr"
+ },
+ {
+  "repo": "Turkcell-GYGY-5-0-Group7/turkcell-telco-crm",
+  "commit": "781db99ac4a6f00be58967d6f71ff95f0b7652d5",
+  "folder": "architecture/adr"
+ },
+ {
+  "repo": "abhirajD/potpuoy",
+  "commit": "aac5969a8a02ebfa1d2d05a653f240370a5dccb6",
+  "folder": "docs/adr"
+ },
+ {
+  "repo": "liam-mh/SAaD_8",
+  "commit": "3c6ff26abf0ae8338373b6fde49c26df6d4638e8",
+  "folder": "Architecture/ADR"
+ },
+ {
+  "repo": "Cadasto/openehr-assistant-mcp",
+  "commit": "024bd2570bf4a15e2408931af8aebc581c7eefae",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "element-bendr/my-resume-site",
+  "commit": "5f4de7ace37bfd843ef13f035a3b16ddb61f28d7",
+  "folder": "decisions"
+ },
+ {
+  "repo": "Gameaday/Ephyra",
+  "commit": "7402047f8bef0aaaff2f86e390665a78d09c4d9d",
+  "folder": "doc/adr"
+ },
+ {
+  "repo": "aucontraire/cognivault",
+  "commit": "8c4fa560f58d174e1c0f8d0f07470d78ee111eb4",
+  "folder": "docs/architecture/adrs"
+ },
+ {
+  "repo": "blisspixel/deepr",
+  "commit": "74e998e76a9071bd1bd691a13ace4217e69d2ef1",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "nkoteskey/daylight",
+  "commit": "0c825aa8ad5132ef990e1b7fb751778b754b37b9",
+  "folder": "adr"
+ },
+ {
+  "repo": "danielscholl/osdu-mcp-server",
+  "commit": "f8d575c4b9b90bbff6d4162909f2b0587f350652",
+  "folder": "docs/adr"
+ },
+ {
+  "repo": "rahul-oswal07/slate-ai",
+  "commit": "f5244de21022e4dd8da898c542114a2a7b795493",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "OpenMAO/OpenMAO",
+  "commit": "6333832b8b57b8c4de0f3e3d275505206e1b487c",
+  "folder": "docs/adr"
+ },
+ {
+  "repo": "muunkky/hottopoteto",
+  "commit": "133362ae8846d2f510109deaaef30b118aece3d3",
+  "folder": "docs/architecture/decisions"
+ },
+ {
+  "repo": "IsiAzu/Pri4L",
+  "commit": "3cc584d93a4b9cf2fc8248321c5b6cba66db772e",
+  "folder": "decisions"
+ },
+ {
+  "repo": "Hacktivist-Hive-organization/eap-architecture",
+  "commit": "b85a6da0da93fd9a30c2228ec4eaa100c4ff50eb",
+  "folder": "decisions"
+ },
+ {
+  "repo": "opixdown/packetworld",
+  "commit": "f75740e4fce04300d2c93795a4d14bb73fc1fba0",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "vltansky/agent-surface",
+  "commit": "decd6b959943f9bd31bb49dc2580b078c536f20f",
+  "folder": "adr"
+ },
+ {
+  "repo": "curtisalexander/snowglobe",
+  "commit": "24d3b864f090af3a978b1b6c10196df51e5f2ea9",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "carlrabbit/agentic-project-guides",
+  "commit": "4691fc41bf21188587d89ae802cb5a13b063cdf0",
+  "folder": "decisions"
+ },
+ {
+  "repo": "DEVABALAN-R/DEVABALAN",
+  "commit": "3852f6392f929f089c67df5989e82399ad728288",
+  "folder": "docs/architecture/decisions"
+ },
+ {
+  "repo": "RijksICTGilde/RIG-Cluster",
+  "commit": "29184372434e1bf8661d32cc50688e7582220e92",
+  "folder": "architecture/decisions"
+ },
+ {
+  "repo": "nerdsane/kelpie",
+  "commit": "15d88f48fa72b94e707a177e229b8ecd2d289777",
+  "folder": "docs/adr"
+ },
+ {
+  "repo": "Sartor87/ai-engineer-interview-concept",
+  "commit": "a3242fe22ab6866d211f575e32163850fcdb273b",
+  "folder": "architecture/ADRs"
+ },
+ {
+  "repo": "Snapchat/SnapRHI",
+  "commit": "2cac46aaa7d19e6d4822d5247fe56bc43dc21c23",
+  "folder": "docs/adr"
+ },
+ {
+  "repo": "infection/infection",
+  "commit": "607e24207bc14bf3ebe1ab94b60d0a88bf6769b6",
+  "folder": "adr"
+ },
+ {
+  "repo": "Tanishpd/secure-air-gapped-platform-with-integrated-guardrails",
+  "commit": "3b21e088afcff5781700e6c85d66caba9f04c990",
+  "folder": "docs/adr"
+ },
+ {
+  "repo": "totalknockout/rag-assistant",
+  "commit": "d589e673abe9ca2f75bf1a4ddee6d75a56db416d",
+  "folder": "docs/adr"
+ },
+ {
+  "repo": "dylanmccavitt/loom",
+  "commit": "a0f7c0c2c9ed717260a871ba255f640f32e52242",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "Pranay2142/cloud-foundation-fabric",
+  "commit": "f706bc3b6166787df01402f73a96f1de57097477",
+  "folder": "adrs"
+ },
+ {
+  "repo": "lostlight530/Axiom-0",
+  "commit": "c0c2dd365458ac07161a4afe79baeb0da4683c12",
+  "folder": "ADR"
+ },
+ {
+  "repo": "huzeyfehakan/aether",
+  "commit": "953ac691a07e293e162d0e9d6d28850a72e4b847",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "pertrai1/eslint-plugin-llm-core",
+  "commit": "a465be832307774f5fb4e6c4662feb3fe6041a2b",
+  "folder": "docs/decisions"
+ },
+ {
+  "repo": "sebastian-software/ferriki",
+  "commit": "d4f4a3a7b730d88b7b2e4414d5ab5075b2f5c958",
+  "folder": "adr"
+ },
+ {
+  "repo": "TzTypeC/chicken-dinner-feed",
+  "commit": "1054a7b6898a49f8cb4a09bf8ad510c7a506f890",
+  "folder": "docs/adr"
+ },
+ {
+  "repo": "nino-chavez/minder-public",
+  "commit": "0b3254fd0554b2f8ea7da5496fe065fce72754c5",
+  "folder": "decisions"
+ },
+ {
+  "repo": "mozilla/experimenter",
+  "commit": "c963618cb62731aad15d2a8cd222d5f4cef1ba4c",
+  "folder": "docs/adrs"
+ }
+]

@@ -139,6 +139,7 @@ class Moved(Contract):
 
     was: str
     path: str
+    title: str = ""
     score: float
     lines: list[Closest]
     waiting: bool = False
@@ -274,6 +275,15 @@ class MemoryResponse(Contract):
     gone: list[Claim] = Field(default_factory=list, exclude=True, repr=False)
     #: What each document is called, for `moved` alone. Never returned.
     titles: dict[str, str] = Field(default_factory=dict, exclude=True, repr=False)
+    #: Which of `current_memories` and `closest` say what a decision was chosen from, by claim
+    #: id. Only a question about the options gets such a line at all.
+    considered: list[str] = Field(default_factory=list, exclude=True)
+    #: Which of `closest` stands there because it is what the answer's document decided.
+    decided: list[str] = Field(default_factory=list, exclude=True)
+    #: The same for a whole view, to work `considered` out. Never returned.
+    options: set[str] = Field(default_factory=set, exclude=True, repr=False)
+    #: Where each line stands in its document, by claim id. Never returned.
+    places: dict[str, tuple[int, int]] = Field(default_factory=dict, exclude=True, repr=False)
     #: How close each current claim is to the request's `about`, by claim id, for a brief
     #: that has to choose. None when nothing was asked or no model could say.
     likeness: dict[str, float] | None = Field(default=None, exclude=True)
@@ -306,6 +316,10 @@ class MemoryResponse(Contract):
         "moved",
         "gone",
         "titles",
+        "considered",
+        "decided",
+        "options",
+        "places",
         "likeness",
         "disagreements",
         "expired_count",
@@ -350,6 +364,8 @@ class MemoryResponse(Contract):
             "unmatched_subparts": list(self.unmatched_subparts),
             "closest": [c.model_dump(mode="json") for c in self.closest],
             "moved": [m.model_dump(mode="json") for m in self.moved],
+            "considered": list(self.considered),
+            "decided": list(self.decided),
             "disagreements": [d.model_dump(mode="json") for d in self.disagreements],
             "expired_count": self.expired_count,
             "omitted_counts": dict(self.omitted_counts),
@@ -385,6 +401,8 @@ class MemoryWire(MemoryResponse):
     unmatched_subparts: list[str] = Field(default_factory=list)
     closest: list[Closest] = Field(default_factory=list)
     moved: list[Moved] = Field(default_factory=list)
+    considered: list[str] = Field(default_factory=list)
+    decided: list[str] = Field(default_factory=list)
     likeness: dict[str, float] | None = Field(default=None, exclude_if=lambda v: v is None)
     disagreements: list[Disagreement] = Field(default_factory=list)
     expired_count: int = 0

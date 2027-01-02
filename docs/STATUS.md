@@ -28,6 +28,12 @@ public projects that have since been replaced, scored once on projects not seen 
 
     python -m benchmarks.replaced_decisions.measure --projects /somewhere/with/5GB
 
+The right document can still be quoted by the wrong line. For 180 decisions in force, in 60
+more projects, the first sentence of the decision itself was among the lines shown for 162,
+and for 139 with the best search.
+
+    python -m benchmarks.replaced_decisions.decided --projects /somewhere/with/5GB
+
 ## Does it know what is in force?
 
 [Stated status](../benchmarks/stated_status/README.md): decision records and proposals of 70

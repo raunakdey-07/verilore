@@ -151,6 +151,28 @@ def test_the_readme_has_the_committed_results():
     assert f"shows {held['verilore: shows it']} of the {held['asked']}." in readme
 
 
+def test_what_was_decided_is_found_without_verilore():
+    from benchmarks.replaced_decisions import decided
+
+    record = "# 2. Orders\n\n## Context\n\nTwo databases.\n\n## Decision\n\n{}\n"
+    said = "We will store orders in [PostgreSQL](pg.md), with:\n\n- one schema for each shop"
+    wanted = decided.decided(record.format(said))
+    assert wanted == "we will store orders in postgresql with"
+    assert decided.holds_it(["We will store orders in PostgreSQL, with:"], wanted)
+    assert not decided.holds_it(["Two databases."], wanted)
+    assert decided.decided(record.format("| a | b |")) is None
+
+
+def test_the_figures_for_what_was_decided_are_the_committed_ones():
+    held = json.loads((measure.HERE / "decided.json").read_text(encoding="utf-8"))["in force"]
+    row = f"| {held['search']} | {held['script']} | **{held['verilore']}** |"
+    root = measure.HERE.parents[1]
+    for page in (measure.HERE / "README.md", root / "README.md"):
+        assert row in page.read_text(encoding="utf-8")
+    folders = json.loads((measure.HERE / "in_force.json").read_text(encoding="utf-8"))
+    assert len(folders) == 60 and all(len(one["commit"]) == 40 for one in folders)
+
+
 def test_a_number_that_two_files_have_names_neither():
     twice = {**ONE, "files": ONE["files"] + "\n\n=== 0009-nats.md ===\nother"}
     assert run.verdict("FILE: ADR-0009\nDECISION: Kafka.", twice) == "other"

@@ -632,6 +632,21 @@ def render_brief(
         if heading:
             headings.setdefault(str(_get(evidence, "claim_id")), str(heading))
 
+    # "The tool ships as a Node bundle" was so when the team decided to rewrite it, and is
+    # not to be followed now. Only in a record that has a section for what it decided.
+    from verilore.api.services.markdown_claims import (
+        is_before_a_decision,
+        is_decided_heading,
+        is_own_status,
+    )
+
+    records = {
+        str(_get(one, "path", ""))
+        for one in _get(response, "evidence", []) or []
+        if is_decided_heading(_get(one, "heading"))
+    }
+    background = 0
+
     # One entry per distinct sentence, in first-seen order.
     entries: list[dict[str, Any]] = []
     by_sentence: dict[str, dict[str, Any]] = {}
@@ -648,6 +663,14 @@ def render_brief(
         if _expired(claim, moment):
             expired += 1
             continue
+        path = str(_get(claim, "path", ""))
+        if path in records and not _under(path, always):
+            heading = headings.get(claim_id)
+            if is_own_status(sentence):
+                continue
+            if is_before_a_decision(heading) and not is_rule(sentence, heading):
+                background += 1
+                continue
         entry = by_sentence.get(sentence)
         if entry is None:
             entry = by_sentence[sentence] = {
@@ -658,7 +681,6 @@ def render_brief(
                 "position": len(entries),
             }
             entries.append(entry)
-        path = str(_get(claim, "path", ""))
         if path and path not in entry["paths"]:
             entry["paths"].append(path)
         entry["ids"].append(claim_id)
@@ -749,10 +771,12 @@ def render_brief(
         `must` left out for disagreeing with a line under `must`."""
         omitted = total - kept_claims - overruled[0]
         parts = []
-        if withheld or expired or overruled[0]:
-            held = [f"{count} {state}" for state, count in withheld.items()]
+        if withheld or expired or background or overruled[0]:
+            held = [f"{count} {state.replace('_', ' ')}" for state, count in withheld.items()]
             if expired:
                 held.append(f"{expired} expired")
+            if background:
+                held.append(f"{background} on how things stood before a decision")
             if overruled[0]:
                 held.append(f"{overruled[0]} that may disagree with a line marked must")
             parts.append(f'Not included: {", ".join(held)}.')

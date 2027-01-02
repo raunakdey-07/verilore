@@ -73,6 +73,24 @@ def _near_tie(response: MemoryResponse) -> bool:
     )
 
 
+#: Said of a line that lists what a decision was chosen from.
+OPTION = "(an option that was considered, not what was decided)"
+
+
+def _beside(response: MemoryResponse) -> list[str]:
+    """The closest lines, each with its document."""
+    said_of = dict.fromkeys(getattr(response, "considered", None) or (), f"  {OPTION}")
+    said_of |= dict.fromkeys(getattr(response, "decided", None) or (), "  (what it decided)")
+    quoted = {line.claim_id for one in getattr(response, "moved", None) or [] for line in one.lines}
+    lines = []
+    for line in getattr(response, "closest", None) or []:
+        if line.claim_id in quoted:
+            continue
+        lines.append(f"  - {_sentence(line.claim)}")
+        lines.append(f"      {line.path}{said_of.get(line.claim_id, '')}")
+    return lines
+
+
 def _nothing_answers(response: MemoryResponse) -> list[str]:
     """An abstention, with the closest lines in force for the reader to judge.
 
@@ -90,13 +108,17 @@ def _nothing_answers(response: MemoryResponse) -> list[str]:
             f"  verilore brief --corpus {response.corpus}"
         )
         return lines
+    if any(one.lines for one in getattr(response, "moved", None) or []):
+        # The document that replaced the one asked about has just been quoted.
+        beside = _beside(response)
+        if beside:
+            beside = ["Other approved lines nearby:", *beside, ""]
+        return [*beside, "If none of these answers it, your documents do not say."]
     lines = ["No approved line clearly answers that."]
     if response.constraints:
         lines.append(f"  {', '.join(response.constraints)}")
     lines.append("\nClosest approved lines. Use one only if it does answer the question:")
-    for line in closest:
-        lines.append(f"  - {_sentence(line.claim)}")
-        lines.append(f"      {line.path}")
+    lines += _beside(response)
     lines.append("\nIf none does, your documents do not say.")
     return lines
 
@@ -113,7 +135,8 @@ def _led_to(response: MemoryResponse) -> list[str]:
         # What the answer below already says is not said twice.
         said = {claim.id for claim in response.current_memories}
         more = [line for line in one.lines if line.claim_id not in said]
-        lines.append(f"{one.path} replaced it{', and says:' if more else '.'}")
+        called = f' ("{_short(one.title, 100)}")' if one.title else ""
+        lines.append(f"{one.path}{called} replaced it{', and says:' if more else '.'}")
         lines += [f"  - {_sentence(line.claim)}" for line in more]
         lines.append("")
     return lines
@@ -154,12 +177,8 @@ def _confidence_line(response: MemoryResponse) -> list[str]:
             lines.append(
                 "This is the best match and not a certain one. Read the line before you use it."
             )
-            closest = getattr(response, "closest", None) or []
-            if closest:
-                lines.append("Also close:")
-            for line in closest:
-                lines.append(f"  - {_sentence(line.claim)}")
-                lines.append(f"      {line.path}")
+            beside = _beside(response)
+            lines += ["Also close:", *beside] if beside else []
             return lines
         lines.append(
             "Two or more claims score almost the same, so the top one is not safe to "
@@ -172,12 +191,8 @@ def _confidence_line(response: MemoryResponse) -> list[str]:
             ids = " ".join(c[:12] for c in candidate.claim_ids)
             lines.append(f"  {mark} {candidate.score:.3f}  {_short(candidate.quotes[0], 72)}")
             lines.append(f"      {candidate.path} ({candidate.status.lower()}) claim {ids}")
-        closest = getattr(response, "closest", None) or []
-        if closest:
-            lines.append("Also close:")
-        for line in closest:
-            lines.append(f"  - {_sentence(line.claim)}")
-            lines.append(f"      {line.path}")
+        beside = _beside(response)
+        lines += ["Also close:", *beside] if beside else []
         lines.append(
             "\nRead the source for the one you meant, or retire the wrong one with\n"
             'verilore remember "<new fact>" --supersedes <claim-id>'
@@ -192,12 +207,8 @@ def _confidence_line(response: MemoryResponse) -> list[str]:
     elif response.match_margin is not None:
         lines.append("")
         lines.append("clear answer")
-        closest = getattr(response, "closest", None) or []
-        if closest:
-            lines.append("\nAlso near the question:")
-        for line in closest:
-            lines.append(f"  - {_sentence(line.claim)}")
-            lines.append(f"      {line.path}")
+        beside = _beside(response)
+        lines += ["\nAlso near the question:", *beside] if beside else []
     return lines
 
 
@@ -266,6 +277,8 @@ def render_recall(
         prefix = f"{index}. " if len(current) > 1 else ""
         lines.append(f"{prefix}{_sentence(claim.claim)}")
         lines.append(f"   source: {_source_line(response, claim)}")
+        if claim.id in (getattr(response, "considered", None) or ()):
+            lines.append(f"   note:   {OPTION[1:-1]}")
         lines.append(f"   time:   {_time_line(response)}")
 
     lines.extend(_confidence_line(response))

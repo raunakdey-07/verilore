@@ -158,7 +158,7 @@ gives the same difference.
 `memory_recall` and `memory_history` answer in the short form the command line prints:
 the line, its document and version, its date, and whether the answer is clear. With
 `"full": true`, and from every other read tool, the whole object comes back, in both
-`content` and `structuredContent`. Seven fields are worth an agent's attention:
+`content` and `structuredContent`. These fields are worth an agent's attention:
 
 `match_status` is `confident`, `ambiguous` or `abstained`. Treat `ambiguous` as an
 instruction to read `candidates` rather than as an error. It means the ranking
@@ -167,14 +167,16 @@ warning more often than a wrong answer. It is also `ambiguous` when another appr
 line says something else.
 
 `moved` is filled when the question is about a document that was replaced. `was` is that
-document, `path` the one that replaced it, and `lines` what the new one says that is nearest
-to the question. Answer from `lines`, and say that the old one no longer holds. `waiting` is
+document, `path` and `title` the one that replaced it, and `lines` what the new one decided,
+or, when it has no section for that, what it says nearest to the question. Answer from `lines`, and say that the old one no longer holds. `waiting` is
 true when the replacement is itself still a draft: then nothing on the subject is in force.
 
 `closest` holds approved lines that came near and are not the answer, best first, each with
 its `claim`, `path` and `score`: with the answer there are at most five, and at most two from
 one document. None of them is an answer until you have read it. If none answers, the
-documents do not say, and that is what to tell the person.
+documents do not say, and that is what to tell the person. `decided` names the one that is
+there because it is what the answer's document decided, and `considered` the lines, there or
+in the answer, that say what a decision was chosen from: never repeat one as what is done.
 
 `disagreements` names those lines: `other_claim`, `other_path` and the reasons, such
 as "different numbers: 48 / 60". Report both; do not choose.

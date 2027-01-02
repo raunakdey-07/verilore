@@ -92,7 +92,23 @@ each file it withholds. "This was superseded in 2024" further down changes nothi
 and neither does "Superseded in part". "Parts of this were superseded by ADR 20" is read
 as an amendment: only the lines ADR 20 states anew are replaced. So are "its queue is
 superseded by ADR 20", "superseded by ADR 20 for the queue" and "supersedes ADR 12 (only the
-queue)". "Superseded by: none (ADR 20 extends it)" names nothing.
+queue)". "Superseded by: none (ADR 20 extends it)" names nothing. A wiki link, as in
+"Superseded by `[[0020-queue]]`", is read like any other.
+
+### What was decided, and what stands around it
+
+A decision record says more than its decision. Verilore reads the headings to tell them apart:
+
+| Under a heading such as | A line there |
+|---|---|
+| `Decision`, `Decision outcome`, `Resolution` | is what a question about the record, or about one it replaced, is answered with first |
+| `Alternatives considered`, `Considered options`, `Pros and cons of the options`, `Why not Kafka` | was not chosen. It is left out of briefs, checks and answers. "Why did we not use Kafka?" gets it, marked as an option. An option marked `(chosen)` stays |
+| `Context`, `Background`, `Problem` | is how things stood before. `recall` finds it, and a brief leaves it out unless it states a rule |
+
+`Options` and `Alternatives` alone count only in a document that also has a section for what
+it decided: the options of a command are not decisions. A document that says nothing outside
+such sections keeps its lines, and so does an authored `claims:` block. The last line of a
+brief counts what was left out. `include_states=["not_chosen"]` returns the options too.
 
 **Not extracted:** fenced and indented code, HTML comments, link reference
 definitions, horizontal rules, block quotes, and a document's own `# title`. A

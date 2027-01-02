@@ -15,6 +15,10 @@ lists the few that decide whether it fits; this is the full list.
 - **A draft section of an approved document is searchable.** Search and the
   other chunk routes skip draft, rejected and superseded documents, but not a
   `## Brainstorm` section inside an approved one (#138).
+- **An option is known by its heading.** What a record turned down is left out when it stands
+  under "Alternatives considered" or a heading like it. In a sentence of the decision itself
+  ("We looked at Kafka, which is faster") it is a line like any other. Read by hand, 69 of 70
+  lines left out were options, and 2 of 90 lines kept were.
 - **A pack's budget is characters.** `pack`'s `budget` is a character count of
   the JSON response. A brief, which is what a prompt gets, takes `max_tokens`.
 - **`check` is exact, not a reader.** It finds banned words and marks, values

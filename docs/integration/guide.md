@@ -480,7 +480,8 @@ On a server, then, an app that saves a correction a person approved says so:
 out, and the suggestion waits in `review` until someone approves it.
 
 `include_states` names states the caller wants to see anyway. `withheld_counts`
-reports how many were held back, per state.
+reports how many were held back, per state. `not_chosen` counts the lines of a decision
+record that say what it was chosen from ([which](../authoring.md#what-was-decided-and-what-stands-around-it)).
 
 **Lines that end.** An offer, a deadline or a yearly price stops being true on a date.
 Put `valid_until: 2026-11-06` in the document's frontmatter, or pass
