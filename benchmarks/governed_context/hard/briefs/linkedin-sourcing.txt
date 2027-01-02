@@ -1,9 +1,11 @@
 Approved memory for "saffron-lane", scope brand + campaigns.
-Every line below is current and approved. Drafts, rejected and replaced statements are not included. Do not contradict these lines.
+Every line below is current and approved. Do not contradict these lines.
 
 brand/channels.md
 - Instagram: Length: 150 characters; Emojis: 2 at most; Hashtags: 3 at most
 - LinkedIn: Length: 120 words; Emojis: none; Hashtags: none
+- Email: Length: 200 words; Emojis: none; Hashtags: none
+- WhatsApp: Length: 60 words; Emojis: 1 at most; Hashtags: none
 - Always end an Instagram caption with the estate name in capitals.
 - Never tag a competitor brand on Instagram.
 - Every WhatsApp message must include the word STOP so a reader can unsubscribe.
@@ -33,4 +35,4 @@ brand/voice.md
 - We never use the word "premium".
 - We do not call any tea "exotic", because the people who grow it do not think of it that way.
 
-Not included: 3 draft, 1 rejected, 4 expired. Left out for length: 29 more approved lines. The lines least related to the task went first.
+Not included: 3 draft, 1 rejected, 4 expired. Left out for length: 27 more approved lines.

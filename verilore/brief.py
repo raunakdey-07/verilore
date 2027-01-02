@@ -674,8 +674,7 @@ def render_brief(
     where = f', scope {" + ".join(scope)}' if scope else ""
     header = [
         f'Approved memory for "{corpus}"{where}.',
-        "Every line below is current and approved. Drafts, rejected and replaced "
-        "statements are not included. Do not contradict these lines.",
+        "Every line below is current and approved. Do not contradict these lines.",
     ]
     # The order lines are offered room in. Not the order they are printed in.
     if task:
@@ -763,8 +762,7 @@ def render_brief(
             required = total_must - kept_must - overruled[2]
             if required:
                 which += f", including {required} marked must"
-            least = " The lines least related to the task went first." if task else ""
-            parts.append(f"Left out for length: {omitted} more approved lines{which}.{least}")
+            parts.append(f"Left out for length: {omitted} more approved lines{which}.")
         return ["", " ".join(parts)] if parts else []
 
     def footer(kept: list[dict[str, Any]]) -> list[str]:

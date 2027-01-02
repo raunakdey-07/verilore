@@ -1,5 +1,5 @@
 Approved memory for "trailhead", scope brand + campaigns/spring.
-Every line below is current and approved. Drafts, rejected and replaced statements are not included. Do not contradict these lines.
+Every line below is current and approved. Do not contradict these lines.
 
 brand/guide.md
 - Never use the word "curated" in copy.
