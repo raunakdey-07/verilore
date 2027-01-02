@@ -6,20 +6,75 @@ through [`docs/release-map.md`](docs/release-map.md).
 
 ## [Unreleased]
 
+## [v0.12.6] - 2027-01-02
+
+Repairs to v0.12.5, most of them about one thing: what a decision record says now, and
+whether it still holds. An old decision leads to the one that replaced it, an option that was
+turned down is no longer served as a rule, and a decision is shown the way it was written.
+
+**With a language model, Verilore did as well as a good search, and not better**
+([what was tested](benchmarks/replaced_decisions/README.md#with-a-model)).
+
+### Upgrading from v0.12.5
+
+- **Sync each folder once** (`verilore ingest-repo`). Files that did not change are read again,
+  because more of them is read. There is no new migration, so `verilore init` has nothing to do.
+- **Run `verilore review` after it.** A `status:` in frontmatter that Verilore does not know is
+  held as a draft now, and the sync names it. It was served as approved.
+- **Fewer lines are served from decision records.** What stands under "Alternatives
+  considered" and headings like it is left out of `brief`, `check` and `recall`, and counted as
+  `not_chosen`. `include_states=["not_chosen"]` returns it.
+- **Answers are longer.** `recall` shows the decision itself, up to about 1,500 characters, and
+  up to five near lines where it showed three. The JSON has new fields: `moved`, `decided`,
+  `considered`, `written` and `changed_later`. None was removed.
+- **A brief opens with one sentence and not two.** Code that compares its first lines has to
+  be changed.
+
 ### Added
 
+- **The way from an old decision to the new one.** When a question is closest to a document that
+  was replaced, `recall` names it, names the one in force and shows what that decided. A
+  replacement that is still a draft is named and not quoted.
+- **A decision that was changed in part says so.** The answer names the newer document, quotes
+  the sentence that says so and shows what it decided. A brief notes it under the document.
+- **Three benchmarks on public projects**: [replaced decisions](benchmarks/replaced_decisions/README.md),
+  [stated status](benchmarks/stated_status/README.md), and a run with a language model.
 - A two-minute film of Verilore, linked from the README and the website. The website
   fetches it only when a link to it is clicked.
 
+### Fixed
+
+- **Documents that no longer hold were served.** Many more words for "not in force" are read,
+  and more places: a header block, a table row, a mark in the title, a sentence at the top. Of
+  303 documents not in force in 18 public projects, 28 are still served, and v0.12.5 served 171.
+- **A whole decision was withdrawn when only a part was replaced**, and `supersedes: [021]`
+  withdrew decision 17.
+- **Options that had been turned down were given to agents as approved lines**, in 5,008 of
+  14,393 public decision records.
+- **Statements were lost**: sentences of more than 60 words, text indented under a list item, the
+  sentence that opens a list, a point longer than about 1,200 characters, and a line with three
+  links or more. Some of them were lost without a word.
+- **A long decision was cut after about 1,000 characters.** The other points are shown by how
+  they begin, and the answer says how many are missing.
+- **A question with the word "stage" in it was refused.**
+- **Some texts took minutes.** A draft with 800 percentages on one line took `check` 85 seconds,
+  and takes 0.2.
+- **A short brief spent its room on sentences about itself.**
+
 ### Changed
 
-- **The README and the website give each result on its own.** They added the 16 wrong
-  drafts that `check` calls wrong to the 42 it only lists for a person, and said 58 of 65.
-  The website also said 82 of 90 questions without saying that 43 were given as the answer.
+- **The README and the website give each result on its own**, beside the best simple
+  alternative, also where there is no difference. They added the 16 wrong drafts that `check`
+  calls wrong to the 42 it only lists for a person, and said 58 of 65.
 - **The README no longer sets a brief beside the same documents cut to size**, which is a
   weak thing to beat, and says that nobody has measured whether a model writes better with
   a brief ([#207](https://github.com/raunakdey-07/verilore/issues/207)).
-- **[When to use it](docs/when-to-use.md) says when a filtered search is enough.**
+- **[When to use it](docs/when-to-use.md) says when a good search is enough.**
+
+### Still weak
+
+- `check` calls 16 of 65 wrong drafts wrong. It lists 42 for a person and passes 7.
+- An author who does not say that a decision was replaced is not caught.
 
 ## [v0.12.5] - 2026-12-26
 

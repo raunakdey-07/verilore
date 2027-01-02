@@ -33,6 +33,7 @@ relationship between the two numbering systems.
 | — | Approve and reject, HTTP brief and check, spans, competitor lists, a folder boundary, speed at scale | `v0.12.3` |
 | — | New installs work again; drafts, Office text, short rules, false disagreements, amounts in `check`; quick unchanged syncs | `v0.12.4` |
 | — | A running agent is told what changed; documents that replace and amend; answers to everyday questions; no container | `v0.12.5` |
+| — | An old decision leads to the new one; options are not decisions; a decision is shown as written; statuses read where authors write them | `v0.12.6` |
 
 ### The trust boundary, stated here
 
@@ -76,7 +77,7 @@ the existing `M015` / `M015.1` pattern for the same release line and is recorded
 
 ## Current release
 
-**The current release is `v0.12.5`.** [The changelog](../CHANGELOG.md) says what each one
+**The current release is `v0.12.6`.** [The changelog](../CHANGELOG.md) says what each one
 changed. `v0.11.0` was the first on PyPI; `v0.10.0`, tagged at `1fad1e8`, installs from its
 tag only (`uv tool install git+https://github.com/raunakdey-07/verilore@v0.10.0`).
 
