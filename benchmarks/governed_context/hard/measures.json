@@ -87,15 +87,13 @@
   "250": {
    "brief": {
     "applicable": 47,
-    "carried": 28,
+    "carried": 31,
     "leaks": 0,
     "missed": {
      "assam-price": [
-      "v-price-format",
       "l-gst"
      ],
      "instagram-kahwa": [
-      "c-instagram",
       "w-lead",
       "l-discount-end",
       "v-premium",
@@ -110,15 +108,12 @@
      "linkedin-sourcing": [
       "v-exotic",
       "v-premium",
-      "v-worldclass",
-      "l-compare"
-     ],
-     "whatsapp-shipping": [
-      "p-ship-promise"
+      "v-worldclass"
      ],
      "winter-email": [
       "w-offer",
-      "v-address"
+      "v-address",
+      "l-discount-end"
      ],
      "winter-headline": [
       "w-rejected"

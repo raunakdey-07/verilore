@@ -331,7 +331,7 @@ Return only the revised draft.</pre></div></li>
     </div>
     <div class="exhibit term" role="tabpanel" id="how-out" aria-live="polite"><div class="term-bar">examples/handbook</div><pre class="run" id="how-run">$ verilore brief --corpus handbook --task "Reply to a customer who wants a refund" --max-tokens 500
 Approved memory for "handbook".
-Every line below is current and approved. Drafts, rejected and replaced statements are not included. Do not contradict these lines.
+Every line below is current and approved. Do not contradict these lines.
 
 policies/refunds.md
 - Customers can ask for a refund within 30 days of paying.
@@ -425,22 +425,22 @@ Not included: 3 draft, 1 superseded.</pre></div>
  },
  "review": {
   "cmd": "verilore review --corpus handbook",
-  "out": "Review for \"handbook\": 3 to look at.\n\nDrafts waiting for approval (3): not served.\n  - Customers can ask for a refund within 45 days of paying.  [notes/planning-2026.md, acf44d684b75]\n  - The Team plan costs $25 a month for each person.  [notes/planning-2026.md, 9376b248c7d1]\n  - Customers can ask for a refund within 14 days of paying.  [policies/drafts/refunds-2027.md, 7cc58d410dea]",
+  "out": "Review for \"handbook\": 3 to look at.\n\nDrafts waiting for approval (3): not served.\n  - Customers can ask for a refund within 45 days of paying.  [notes/planning-2026.md, 26f5f3a3bc3b]\n  - The Team plan costs $25 a month for each person.  [notes/planning-2026.md, 8b6d0b17e50d]\n  - Customers can ask for a refund within 14 days of paying.  [policies/drafts/refunds-2027.md, d8b5cb7e54c5]",
   "exit": 0
  },
  "brief": {
   "cmd": "verilore brief --corpus handbook --task \"Reply to a customer who wants a refund\" --max-tokens 500",
-  "out": "Approved memory for \"handbook\".\nEvery line below is current and approved. Drafts, rejected and replaced statements are not included. Do not contradict these lines.\n\npolicies/refunds.md\n- Customers can ask for a refund within 30 days of paying.\n- The money goes back to the card that paid within 5 business days.\n- Never promise a refund before the payments team has checked the order.\n\nproduct/plans.md\n- The Solo plan costs $9 a month.\n- The Team plan costs $20 a month for each person.\n- Backups are kept for 35 days on every plan.\n- Never say \"unlimited storage\".\n\nNot included: 3 draft, 1 superseded.",
+  "out": "Approved memory for \"handbook\".\nEvery line below is current and approved. Do not contradict these lines.\n\npolicies/refunds.md\n- Customers can ask for a refund within 30 days of paying.\n- The money goes back to the card that paid within 5 business days.\n- Never promise a refund before the payments team has checked the order.\n\nproduct/plans.md\n- The Solo plan costs $9 a month.\n- The Team plan costs $20 a month for each person.\n- Backups are kept for 35 days on every plan.\n- Never say \"unlimited storage\".\n\nNot included: 3 draft, 1 superseded.",
   "exit": 0
  },
  "check": {
   "cmd": "echo 'Good news: your plan now has unlimited storage. The Team plan costs $25 a month for each person, and customers can ask for a refund within 60 days of paying.' | verilore check --corpus handbook -",
-  "out": "3 problem(s) against 7 approved lines:\n- The draft uses \"unlimited storage\", which an approved rule bans.\n    rule: Never say \"unlimited storage\".  [product/plans.md, 6f8961e82b54]\n- The draft says $25 where approved memory says $20 (money).\n    rule: The Team plan costs $20 a month for each person.  [product/plans.md, c5d5a27b096f]\n- The draft says 60 days where approved memory says 30 days (duration).\n    rule: Customers can ask for a refund within 30 days of paying.  [policies/refunds.md, 6fd8a4a4ca12]\nNeeds a reviewer: check cannot test this 1 rule exactly.\n- Never promise a refund before the payments team has checked the order.  [policies/refunds.md]",
+  "out": "3 problem(s) against 7 approved lines:\n- The draft uses \"unlimited storage\", which an approved rule bans.\n    rule: Never say \"unlimited storage\".  [product/plans.md, 321bfde0421a]\n- The draft says $25 where approved memory says $20 (money).\n    rule: The Team plan costs $20 a month for each person.  [product/plans.md, 4cf904909f34]\n- The draft says 60 days where approved memory says 30 days (duration).\n    rule: Customers can ask for a refund within 30 days of paying.  [policies/refunds.md, fe358ee94c4f]\nNeeds a reviewer: check cannot test this 1 rule exactly.\n- Never promise a refund before the payments team has checked the order.  [policies/refunds.md]",
   "exit": 1
  },
  "recall-refund": {
   "cmd": "verilore recall --corpus handbook \"How long do customers have to ask for a refund?\"",
-  "out": "Customers can ask for a refund within 30 days of paying.\n   source: policies/refunds.md @ b97c793dcf16 (claim 6fd8a4a4ca12)\n   time:   true as of 2026-12-26 07:27 UTC\n\nclear answer\n\nAsk for the basis with: verilore explain \"<question>\"",
+  "out": "Customers can ask for a refund within 30 days of paying.\n   source: policies/refunds.md @ 5521f047bbb4 (claim fe358ee94c4f)\n   time:   true as of 2026-12-27 03:57 UTC\n\nclear answer\n\nAsk for the basis with: verilore explain \"<question>\"",
   "exit": 0
  },
  "recall-ceo": {
@@ -450,7 +450,7 @@ Not included: 3 draft, 1 superseded.</pre></div>
  },
  "reject": {
   "cmd": "verilore reject --corpus handbook --path policies/drafts/refunds-2027.md",
-  "out": "rejected: Customers can ask for a refund within 14 days of paying.  [policies/drafts/refunds-2027.md, 7cc58d410dea]",
+  "out": "rejected: Customers can ask for a refund within 14 days of paying.  [policies/drafts/refunds-2027.md, d8b5cb7e54c5]",
   "exit": 0
  },
  "hook-prompt": {

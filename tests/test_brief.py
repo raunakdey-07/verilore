@@ -266,18 +266,23 @@ def test_a_must_path_is_kept_whole_before_anything_else():
     )
 
 
+@pytest.fixture
+def tight(monkeypatch):
+    """Room for two or three of the lines below, which is less than a caller may ask for."""
+    monkeypatch.setattr("verilore.brief.MIN_MAX_CHARS", 100)
+
+
 def test_a_task_keeps_the_lines_about_it_and_drops_the_others():
     instagram = render_brief(
-        _response(BIG), max_chars=1000, task="Instagram caption for the Diwali launch"
+        _response(BIG), max_chars=890, task="Instagram caption for the Diwali launch"
     )
     kept = _lines(instagram)
     assert "Instagram captions run to 150 characters and three hashtags." in kept
     assert "Orders for Diwali close on 5 November 2026." in kept
     assert "Blog posts run to 800 words and take no hashtags." not in kept
     assert instagram.task == "Instagram caption for the Diwali launch"
-    assert instagram.text.endswith("The lines least related to the task went first.")
 
-    blog = _lines(render_brief(_response(BIG), max_chars=1000, task="A blog post"))
+    blog = _lines(render_brief(_response(BIG), max_chars=890, task="A blog post"))
     assert "Blog posts run to 800 words and take no hashtags." in blog
     assert "Instagram captions run to 150 characters and three hashtags." not in blog
 
@@ -592,32 +597,32 @@ def test_a_line_that_leaves_out_its_subject_is_printed_with_it():
     assert 'We never use the word "premium".' in lines
 
 
-def test_with_a_task_a_rule_for_another_channel_waits_for_rules_that_hold_everywhere():
+def test_with_a_task_a_rule_for_another_channel_waits_for_rules_that_hold_everywhere(tight):
     """For an email, "never tag a competitor on Instagram" cannot be broken and
     "never use the word premium" can. The first used to win room because it is
     a rule; now the rule that can be broken does."""
     response = _response(SECTIONED, evidence=SECTION_EVIDENCE)
-    brief = render_brief(response, task="Write an email about the spring launch", max_chars=420)
+    brief = render_brief(response, task="Write an email about the spring launch", max_chars=310)
     lines = _lines(brief)
     assert "The spring launch date is 14 March 2027." in lines
     assert 'We never use the word "premium".' in lines
     assert "Never tag a competitor brand on Instagram." not in lines
     assert "Every WhatsApp message must include the word STOP." not in lines
     # For the channel it names, the same rules come first.
-    whatsapp = _lines(render_brief(response, task="Write a WhatsApp message", max_chars=460))
+    whatsapp = _lines(render_brief(response, task="Write a WhatsApp message", max_chars=350))
     assert "Every WhatsApp message must include the word STOP." in whatsapp
     assert "Send WhatsApp messages only to customers who opted in." in whatsapp
     assert "Never tag a competitor brand on Instagram." not in whatsapp
 
 
-def test_the_line_that_says_it_beats_lines_that_only_share_its_file_name():
+def test_the_line_that_says_it_beats_lines_that_only_share_its_file_name(tight):
     """Every line of voice.md shares "voice" with "describe our brand voice" by
     file name. The one line that says what the voice is must not lose to them."""
     response = _response(SECTIONED, evidence=SECTION_EVIDENCE)
     brief = render_brief(
         response,
         task="Describe our brand voice in one sentence, using the exact adjectives",
-        max_chars=MIN_MAX_CHARS,
+        max_chars=290,
     )
     assert "Our voice is warm, knowledgeable and unhurried." in _lines(brief)
     assert "We write in Indian English." not in _lines(brief)

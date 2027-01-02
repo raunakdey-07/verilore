@@ -1,7 +1,8 @@
 Approved memory for "saffron-lane", scope brand + campaigns.
-Every line below is current and approved. Drafts, rejected and replaced statements are not included. Do not contradict these lines.
+Every line below is current and approved. Do not contradict these lines.
 
 brand/channels.md
+- Instagram: Length: 150 characters; Emojis: 2 at most; Hashtags: 3 at most
 - LinkedIn: Length: 120 words; Emojis: none; Hashtags: none
 - Always end an Instagram caption with the estate name in capitals.
 - Never tag a competitor brand on Instagram.
@@ -15,6 +16,7 @@ brand/legal.md
 - A discount must state its end date.
 
 brand/products.md
+- Orders ship within 2 working days.
 - Do not promise delivery in under 3 days.
 
 brand/voice.md
@@ -35,4 +37,4 @@ brand/voice.md
 - It says nothing a reader can taste.
 - We do not call any tea "exotic", because the people who grow it do not think of it that way.
 
-Not included: 3 draft, 1 rejected, 4 expired. Left out for length: 27 more approved lines. The lines least related to the task went first.
+Not included: 3 draft, 1 rejected, 4 expired. Left out for length: 25 more approved lines.

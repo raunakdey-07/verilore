@@ -1,5 +1,5 @@
 Approved memory for "saffron-lane", scope brand + campaigns.
-Every line below is current and approved. Drafts, rejected and replaced statements are not included. Do not contradict these lines.
+Every line below is current and approved. Do not contradict these lines.
 
 brand/channels.md
 - Instagram: Length: 150 characters; Emojis: 2 at most; Hashtags: 3 at most
@@ -14,6 +14,7 @@ brand/legal.md
 - A discount must state its end date.
 
 brand/products.md
+- Assam Gold: Price: Rs 520 for a 250 g tin.
 - Kashmiri Kahwa: Price: Rs 640 for a 100 g tin.
 - Kashmiri Kahwa is a green tea with saffron, cardamom and almond.
 - Steep Kashmiri Kahwa for 3 minutes at 80 °C.
@@ -21,10 +22,10 @@ brand/products.md
 
 brand/voice.md
 - Avoid "world-class" and "best-in-class" in all copy.
-- Tea is not medicine.
 - Never claim that a tea cures, treats or prevents any illness, and never use the word "detox".
 - Do not use exclamation marks in emails at all.
 - Spell colour, flavour, favourite and organise the Indian way, and write prices as Rs 520, never as ₹520.00 or INR 520.
+- Address the reader as you, and never as "dear customer" or "valued customer".
 - We never use the word "premium".
 
 campaigns/winter-2026/brief.md
@@ -39,4 +40,4 @@ campaigns/winter-2026/brief.md
 campaigns/winter-2026/headlines.md
 - Headline: Saffron season is here.
 
-Not included: 3 draft, 1 rejected, 4 expired. Left out for length: 27 more approved lines, 3 of them rules. The lines least related to the task went first.
+Not included: 3 draft, 1 rejected, 4 expired. Left out for length: 26 more approved lines, 2 of them rules.
