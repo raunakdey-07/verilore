@@ -1,0 +1,546 @@
+[
+ {
+  "repo": "adr/madr",
+  "commit": "0aeec91ad7d208ecc1e8244b4d8b73ee11aeb26d",
+  "folders": [
+   "docs/decisions"
+  ],
+  "round": 1
+ },
+ {
+  "repo": "alphagov/content-publisher",
+  "commit": "a268264bd0ccfb4956f401c328bacced0b5a1d93",
+  "folders": [
+   "docs"
+  ],
+  "round": 1
+ },
+ {
+  "repo": "alphagov/govuk-aws",
+  "commit": "81ee9f6e91fd8692fbf751ecf980c671c13aa3c0",
+  "folders": [
+   "doc/architecture/decisions"
+  ],
+  "round": 1
+ },
+ {
+  "repo": "alphagov/govuk-infrastructure",
+  "commit": "87659a5262213214113c3d75182c6f07d537db6f",
+  "folders": [
+   "docs/architecture/decisions"
+  ],
+  "round": 1
+ },
+ {
+  "repo": "backstage/backstage",
+  "commit": "3e3339ea3a85d2a0d5994d9ffd78101526098c9f",
+  "folders": [
+   "docs/architecture-decisions"
+  ],
+  "round": 1
+ },
+ {
+  "repo": "cardano-foundation/CIPs",
+  "commit": "f5edbd86a704225b7782cf172bec9e90e385dd11",
+  "folders": [],
+  "round": 1
+ },
+ {
+  "repo": "celestiaorg/celestia-app",
+  "commit": "f114579abc978347f1d54fc7813e6d2c18ee8d5b",
+  "folders": [
+   "docs/architecture"
+  ],
+  "round": 1
+ },
+ {
+  "repo": "cosmos/cosmos-sdk",
+  "commit": "c080468085b367bc39e3dd3d8062118e0178cb8e",
+  "folders": [
+   "docs/architecture"
+  ],
+  "round": 1
+ },
+ {
+  "repo": "cosmos/ibc-go",
+  "commit": "f4282c1723b055e05521482ddbed7173727e92eb",
+  "folders": [
+   "docs/architecture"
+  ],
+  "round": 1
+ },
+ {
+  "repo": "edgexfoundry/edgex-docs",
+  "commit": "9e61e3c3f2266cc368773440bb08c727859ea1f7",
+  "folders": [
+   "docs_src/design/adr"
+  ],
+  "round": 1
+ },
+ {
+  "repo": "guacsec/guac",
+  "commit": "7f9ce7e3857f2b9365f7656b7edea406e5c54ae1",
+  "folders": [
+   "docs"
+  ],
+  "round": 1
+ },
+ {
+  "repo": "ministryofjustice/cloud-platform",
+  "commit": "4dadd1881d98bc4b66d097b45eb9115da78f1c8b",
+  "folders": [
+   "architecture-decision-record"
+  ],
+  "round": 1
+ },
+ {
+  "repo": "npryce/adr-tools",
+  "commit": "b3279baf9be2207d1a4f4bbd608fd0b591c72aee",
+  "folders": [
+   "doc/adr"
+  ],
+  "round": 1
+ },
+ {
+  "repo": "alphagov/di-authentication-api",
+  "commit": "852e3dfe7d669a8a82d9ccb6e826e0941d4248f1",
+  "folders": [
+   "docs"
+  ],
+  "round": 2
+ },
+ {
+  "repo": "crossplane/crossplane",
+  "commit": "4c7e56e0894f2d669ee011da02629de130e33224",
+  "folders": [
+   "design"
+  ],
+  "round": 2
+ },
+ {
+  "repo": "ethereum/ERCs",
+  "commit": "ceb9c40e2f788b61ae8e4bf2f508f4d7d5844fff",
+  "folders": [
+   "ERCS"
+  ],
+  "round": 2
+ },
+ {
+  "repo": "gravitational/teleport",
+  "commit": "1283425b60ec5f60d509ba4c791183d452923ff7",
+  "folders": [
+   "rfd"
+  ],
+  "round": 2
+ },
+ {
+  "repo": "hashgraph/hedera-improvement-proposal",
+  "commit": "37d046ab9cd4f65e539711401b0b28b39618eb20",
+  "folders": [
+   "HIP"
+  ],
+  "round": 2
+ },
+ {
+  "repo": "home-assistant/architecture",
+  "commit": "5438568da4ed57c9c88b08e0c4c5782500d0be41",
+  "folders": [
+   "adr"
+  ],
+  "round": 2
+ },
+ {
+  "repo": "open-telemetry/oteps",
+  "commit": "67dc8ec420cf85ca80d03e578ffe9fdf528f202c",
+  "folders": [
+   "text"
+  ],
+  "round": 2
+ },
+ {
+  "repo": "openfga/rfcs",
+  "commit": "a5a8c34a3859be427fdfc191b775b04277a15cd9",
+  "folders": [],
+  "round": 2
+ },
+ {
+  "repo": "swiftlang/swift-evolution",
+  "commit": "d0aae69cad105358714847c79c2d4be5f16019fb",
+  "folders": [
+   "proposals"
+  ],
+  "round": 2
+ },
+ {
+  "repo": "aptos-foundation/AIPs",
+  "commit": "1b07e9943b91b960a1b95b4f6440a7650b5da19c",
+  "folders": [
+   "aips"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "cometbft/cometbft",
+  "commit": "3cab722c416e49ba3354d1ea8e3f0be5a5321344",
+  "folders": [
+   "docs"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "electric-sql/electric",
+  "commit": "3f9809fb0bd894cb74470d434749673492ad7acf",
+  "folders": [
+   "docs"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "emberjs/rfcs",
+  "commit": "c7841718cbd87f4f28d62cd0690cd0be3609bed0",
+  "folders": [
+   "text"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "ethereum/EIPs",
+  "commit": "7107043e221513e888054c266b6fb0b1b53b7c1d",
+  "folders": [
+   "EIPS"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "filecoin-project/FIPs",
+  "commit": "20405f4fa481a49cea08da26fb0f8799b234d855",
+  "folders": [
+   "FIPS"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "fluxcd/flux2",
+  "commit": "9cc17d9339616a8589e1e97108466bbd5dfacfd1",
+  "folders": [
+   "rfcs"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "kubernetes-sigs/cluster-api",
+  "commit": "4313793ae8033b60060d372b8b99fb63f323542e",
+  "folders": [
+   "docs/proposals"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "kubernetes-sigs/gateway-api",
+  "commit": "40f080c1040bfd422a6ce14bcbf75bbafbedef06",
+  "folders": [
+   "geps"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "mozilla/experimenter",
+  "commit": "c963618cb62731aad15d2a8cd222d5f4cef1ba4c",
+  "folders": [
+   "docs"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "near/NEPs",
+  "commit": "8458b37348423f83b638138a95716d75882497bc",
+  "folders": [
+   "neps"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "polkadot-fellows/RFCs",
+  "commit": "884f6d781f0e1ed0759434ca0e9330eeb9c92d81",
+  "folders": [
+   "text"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "solana-foundation/solana-improvement-documents",
+  "commit": "eeeeb966deb9169b19a81cb03368b981b8d1cb31",
+  "folders": [
+   "proposals"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "starknet-io/SNIPs",
+  "commit": "1789f44ea9eb1e4a3c9247a519d730a5ed8f17f0",
+  "folders": [
+   "SNIPS"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "stellar/stellar-protocol",
+  "commit": "f38ffc7b92e67a8bfac74391f9a1a6d6ce8b6531",
+  "folders": [
+   "core",
+   "ecosystem"
+  ],
+  "round": 3
+ },
+ {
+  "repo": "DFE-Digital/apply-for-teacher-training",
+  "commit": "67907e18dbed7e7acdb05ec0d125c56f4e234f66",
+  "folders": [
+   "adr"
+  ],
+  "round": 4
+ },
+ {
+  "repo": "DFE-Digital/register-trainee-teachers",
+  "commit": "878228af587518aa01e9619f7f352d3ebf9c0f6c",
+  "folders": [
+   "docs"
+  ],
+  "round": 4
+ },
+ {
+  "repo": "alphagov/publishing-api",
+  "commit": "5d227b57c201e9ace73e5f1886c8f659e1765d96",
+  "folders": [
+   "docs"
+  ],
+  "round": 4
+ },
+ {
+  "repo": "ansible/proposals",
+  "commit": "0f542823c69c2aee424af00871209ef6c88cb58f",
+  "folders": [],
+  "round": 4
+ },
+ {
+  "repo": "arachne-framework/architecture",
+  "commit": "060a956277a5ad71df93da49fee52463408841af",
+  "folders": [],
+  "round": 4
+ },
+ {
+  "repo": "bitcoin/bips",
+  "commit": "79c931ea252c154f3afee2e2ca2c174f329e97cc",
+  "folders": [],
+  "round": 4
+ },
+ {
+  "repo": "bnb-chain/BEPs",
+  "commit": "be0d859d041aa05cbb94d803bd1f0fcfa753598f",
+  "folders": [
+   "BEPs"
+  ],
+  "round": 4
+ },
+ {
+  "repo": "celo-org/celo-proposals",
+  "commit": "5204b6448a9fcfcd984dfa68c8f54c2cb4284447",
+  "folders": [
+   "CIPs"
+  ],
+  "round": 4
+ },
+ {
+  "repo": "ergoplatform/eips",
+  "commit": "5cb67888f59683b1d4f3a382fa3dabe208088105",
+  "folders": [],
+  "round": 4
+ },
+ {
+  "repo": "ipfs/specs",
+  "commit": "3000be69497e47c399cdb719440d0809f085388b",
+  "folders": [
+   "src"
+  ],
+  "round": 4
+ },
+ {
+  "repo": "lightning/blips",
+  "commit": "ca04f374d03001ddbed60ff109da58bd9c390c9a",
+  "folders": [],
+  "round": 4
+ },
+ {
+  "repo": "maticnetwork/Polygon-Improvement-Proposals",
+  "commit": "82764b3d4ed4e9a71e226f93b88a6f3aad9f7e22",
+  "folders": [
+   "PIPs"
+  ],
+  "round": 4
+ },
+ {
+  "repo": "nats-io/nats-architecture-and-design",
+  "commit": "72f1d6b71b35b9cb37d5d0e6b9d120a5e2bd4aab",
+  "folders": [
+   "adr"
+  ],
+  "round": 4
+ },
+ {
+  "repo": "tronprotocol/tips",
+  "commit": "f99925ce14a021c40ff2f508408119a56189f069",
+  "folders": [],
+  "round": 4
+ },
+ {
+  "repo": "zcash/zips",
+  "commit": "57c24cc83f12579d291c7c4ffcb58ace6a9affc9",
+  "folders": [
+   "zips"
+  ],
+  "round": 4
+ },
+ {
+  "repo": "actions/runner",
+  "commit": "55f52e57985ab40b2bce0e5747564787525abaae",
+  "folders": [
+   "docs/adrs"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "algorandfoundation/ARCs",
+  "commit": "9a42d07c6cd6dc4678e46bc336bb1fe450610f4a",
+  "folders": [
+   "ARCs"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "argoproj/argo-cd",
+  "commit": "cd019193688fccd7c50254f5bf85006ddc199dd2",
+  "folders": [
+   "docs/proposals"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "cloudfoundry/community",
+  "commit": "133a9ce4a350d56d8bd1020ffba8083c84d2f566",
+  "folders": [
+   "toc"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "guardian/dotcom-rendering",
+  "commit": "cc95c0030da60abb79131af257e3db2d747e3127",
+  "folders": [
+   "dotcom-rendering/docs"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "hyperledger/aries-rfcs",
+  "commit": "285ed94c79bd6c62ebe31a49c010e5660df971c2",
+  "folders": [
+   "concepts",
+   "features"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "iotaledger/tips",
+  "commit": "f95ce04680d53fef0ade905c03109ce6fd600af7",
+  "folders": [
+   "tips"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "jaegertracing/jaeger",
+  "commit": "5e7773b2a6f307d55add356af5a7987d73a0e0ae",
+  "folders": [
+   "docs/adr"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "kubernetes-sigs/kustomize",
+  "commit": "5fcaa5b4464acc074e681066098c42adbfb3ef99",
+  "folders": [
+   "proposals"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "ministryofjustice/hmpps-interventions-service",
+  "commit": "6a637c2c0622a7745cbb81ce8018f546c221875a",
+  "folders": [
+   "doc"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "ministryofjustice/modernisation-platform",
+  "commit": "25c9c63b6a3d7488ce2171836b0e1a962f675184",
+  "folders": [
+   "architecture-decision-record"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "nervosnetwork/rfcs",
+  "commit": "0c945451c24194f4d34d81195c0159df0a67581a",
+  "folders": [
+   "rfcs"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "open-feature/ofep",
+  "commit": "d4b3397bd0382c21584f5cc17bcfe2bcf0c99643",
+  "folders": [
+   "OFEP"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "openshift/enhancements",
+  "commit": "ccb8e5eb6502fa4b8dc61c3ce2315fa464e160af",
+  "folders": [
+   "enhancements"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "tektoncd/community",
+  "commit": "98d32c52f2c778e6ad1b7a247f061aebfe44049f",
+  "folders": [
+   "teps"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "thanos-io/thanos",
+  "commit": "2c2b49a5196d3e24c321acca47dd8d0826b8920c",
+  "folders": [
+   "docs"
+  ],
+  "round": 5
+ },
+ {
+  "repo": "vechain/VIPs",
+  "commit": "b1a7f7128c3010bb22ecb6ec9835a9329d3c1969",
+  "folders": [],
+  "round": 5
+ },
+ {
+  "repo": "vectordotdev/vector",
+  "commit": "a95afb8c281820c77e3fb974d17041442ac321dd",
+  "folders": [
+   "rfcs"
+  ],
+  "round": 5
+ }
+]

@@ -96,8 +96,8 @@ def test_a_status_as_a_decision_record_writes_it(status, state):
 
 
 def test_a_status_that_says_nothing_known_is_still_named():
-    warned = ("approved", ["unknown_status:to be discussed"])
-    assert document_state({"status": "to be discussed"}) == warned
+    warned = ("draft", ["unknown_status:simmering"])
+    assert document_state({"status": "simmering"}) == warned
     # A tag is a topic, and not a sentence about the document.
     assert document_state({"tags": ["rejected orders"]}) == ("approved", [])
 
