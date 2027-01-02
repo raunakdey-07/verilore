@@ -199,6 +199,76 @@ def nearest(
     return kept
 
 
+#: "[0007: One owner](0007-one-owner.md)", a row of an index.
+_NAMES_A_FILE = re.compile(r"\(\s*<?(?:\./)?(?P<path>[^()<>\s#]+\.md)[^()]*\)")
+
+
+def _called(full: MemoryResponse, question: str) -> str | None:
+    """The document in force whose title the question is, give or take a word."""
+    from verilore.api.services.memory_relevance import terms
+
+    asked = terms(question)
+    if len(asked) < 2:
+        return None
+    in_force = {claim.path for claim in full.current_memories}
+    best, found = 0.0, None
+    for path, title in sorted(full.titles.items()):
+        if path in in_force:
+            said = {word for word in terms(title) if not word.isdigit()} - {"adr", "rfc"}
+            alike = len(asked & said) / len(asked | said) if said else 0.0
+            if alike > best:
+                best, found = alike, path
+    return found if best >= 0.75 else None
+
+
+def say_what_was_decided(
+    full: MemoryResponse,
+    request: MemoryRequest,
+    result: MemoryResponse,
+    scored: dict[str, float],
+) -> None:
+    """Put what a record decided beside an answer that comes from the rest of it.
+
+    Asked about a decision in the words of its title, the nearest line is as often its
+    context or its consequences: "The tool ships as a 90 MB bundle", in a record that decided
+    to end that. The first line of its Decision joins them.
+    """
+    from verilore.api.services.markdown_claims import is_decided_heading
+
+    shown = [(c.path, c.id, c.claim) for c in result.current_memories]
+    shown += [(line.path, line.claim_id, line.claim) for line in result.closest]
+    if not shown:
+        return
+    path, _id, claim = shown[0]
+    named = _NAMES_A_FILE.search(claim)
+    called = _called(full, request.query)
+    if called:
+        path = called
+    elif named:
+        # The row of an index leads to the record it is about.
+        folder = path.rsplit("/", 1)[0] + "/" if "/" in path else ""
+        path = folder + named["path"]
+    headings = {one.claim_id: one.heading for one in full.evidence if one.path == path}
+    if not any(map(is_decided_heading, headings.values())):
+        return
+    held = [c for c in full.current_memories if c.path == path and c.status == "CURRENT"]
+    first = next(iter(_what_it_decided(held, full, {c.id: 0.0 for c in held})), None)
+    if first is None or not is_decided_heading(headings.get(first.id)):
+        return
+    if any(first.id == one for _path, one, _claim in shown):
+        result.decided = [first.id]
+        return
+    line = Closest(
+        claim_id=first.id,
+        claim=first.claim,
+        path=first.path,
+        score=round(max(0.0, scored.get(first.key, 0.0)), 6),
+    )
+    room = max(1, SHOWN_LINES - len(result.current_memories))
+    result.closest = [line, *result.closest][:room]
+    result.decided = [line.claim_id]
+
+
 def adjudicate(
     full: MemoryResponse,
     result: MemoryResponse,
@@ -734,6 +804,7 @@ def select(
         # Beside a clear answer too: rank 1 is wrong for one question in three, and the
         # line that settles it is most often among the next few.
         result.closest = nearest(full, request, counters.get("scored") or {}, beside=result)
+    say_what_was_decided(full, request, result, counters.get("scored") or {})
     note_disagreements(full, result, derived)
     return result
 
@@ -818,6 +889,9 @@ async def likeness(
     return {claim.id: round(float(score), 4) for claim, score in zip(claims, scores)}
 
 
+#: Questions about now. "Single source of truth" reads as one about provenance, and "what
+#: replaced it" as one about change; both want the document in force.
+_LEADS_ON = frozenset({"current", "provenance", "change"})
 #: How many documents an answer may be led to, and how many lines of each it shows.
 MOVED_LIMIT, MOVED_LINES = 1, 3
 
@@ -842,6 +916,9 @@ async def led_to(
     the question is ranked against the replaced lines too, and only to find the way: when
     one of them is closer than every line in force, the lines of its replacement nearest to
     the question are shown, with both names. No replaced line is.
+
+    What it decided comes first: the lines nearest to a question about the old decision are
+    often about the old decision too, its problem and what was wrong with it.
     """
     from asyncio import to_thread
 
@@ -850,7 +927,6 @@ async def led_to(
         representation,
         representation_hash,
     )
-    from verilore.api.services.markdown_claims import is_own_status
     from verilore.api.services.memory_relevance import RelevancePolicy, claim_terms, terms
 
     now_in: dict[str, list] = {}
@@ -922,8 +998,19 @@ async def led_to(
             for path, row in zip(called, rows)
         }
     at = len(gone)
+    # An index says "[0007: One owner](0007-one-owner.md): Superseded". It is approved, it
+    # has the title in it, and it is about the old document, not an answer.
+    files = {claim.path.rsplit("/", 1)[-1] for claim in gone}
     best_now = max(
-        [*scores[at:], *(score for path, score in named.items() if path in now_in)], default=0.0
+        [
+            *(
+                score
+                for claim, score in zip(full.current_memories, scores[at:])
+                if not any(file in claim.claim for file in files)
+            ),
+            *(score for path, score in named.items() if path in now_in),
+        ],
+        default=0.0,
     )
     best: dict[str, float] = {}
     for claim, score in zip(gone, scores):
@@ -934,12 +1021,12 @@ async def led_to(
     for path, score in sorted(best.items(), key=lambda item: (-item[1], item[0])):
         if score < floor or len(out) == MOVED_LIMIT:
             break
-        said = [c for c in now_in.get(lead[path], ()) if not is_own_status(c.claim)]
-        lines = sorted(said, key=lambda c: (-value[c.id], c.key, c.claim))
+        lines = _what_it_decided(now_in.get(lead[path], ()), full, value)
         out.append(
             Moved(
                 was=path,
                 path=lead[path],
+                title=full.titles.get(lead[path], ""),
                 waiting=lead[path] not in now_in,
                 score=round(score, 6),
                 lines=[
@@ -954,6 +1041,36 @@ async def led_to(
             )
         )
     return out
+
+
+def _what_it_decided(claims, full: MemoryResponse, value: dict[str, float]) -> list:
+    """The lines of a document that say what it decided, and then the ones nearest to the
+    question: the first line of its Decision, the others there by nearness, then the rest."""
+    from verilore.api.services.markdown_claims import (
+        is_background_heading,
+        is_decided_heading,
+        is_own_status,
+    )
+
+    from verilore.review import about_the_document
+
+    headings = {one.claim_id: one.heading for one in full.evidence}
+
+    said = [c for c in claims if not is_own_status(c.claim)]
+    decided = [c for c in said if is_decided_heading(headings.get(c.id))]
+    first = min(decided, key=lambda c: (full.places.get(c.id, (0, 0)), c.key), default=None)
+    return sorted(
+        said,
+        key=lambda c: (
+            c is not first,
+            not is_decided_heading(headings.get(c.id)),
+            about_the_document(c.claim) is not None,
+            is_background_heading(headings.get(c.id)),
+            -value[c.id],
+            c.key,
+            c.claim,
+        ),
+    )
 
 
 def _in_force(path: str, ways: dict[str, str], now_in: dict[str, list]) -> str | None:
@@ -1096,7 +1213,7 @@ async def query(
         except (OSError, RuntimeError, ValueError, ImportError) as exc:
             raise MemoryError("memory_unavailable", "Memory retrieval unavailable", 503) from exc
 
-    if full.gone and intent.name == "current" and request.as_of is None and db is not None:
+    if full.gone and intent.name in _LEADS_ON and request.as_of is None and db is not None:
         result.moved = await led_to(
             full,
             request,

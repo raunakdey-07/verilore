@@ -285,7 +285,7 @@ def test_a_question_about_a_replaced_decision_leads_to_the_one_in_force(folder):
     assert NODE_FETCH not in _shown(answer)
     assert NODE_FETCH not in answer.canonical_json()
     printed = render_recall(answer)
-    assert "0014-use-fetch.md replaced it" in printed and NODE_FETCH not in printed
+    assert '0014-use-fetch.md ("Use fetch") replaced it' in printed and NODE_FETCH not in printed
     # A question the documents in force answer best is not sent anywhere.
     assert folder.client.recall("Do tables have a header row?").moved == []
 

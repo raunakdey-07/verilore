@@ -7,8 +7,10 @@ projection and bounded selection; adapters must not implement those policies.
 from __future__ import annotations
 
 import json
+import re
 
 import time
+from collections import Counter
 from datetime import datetime, timezone
 
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
@@ -16,6 +18,7 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from verilore.api.models.memory import (
     Change,
     Claim,
+    Closest,
     Conflict,
     Evidence,
     MemoryRequest,
@@ -57,7 +60,15 @@ OPERATIONS = frozenset(
 
 #: Claim authority states a caller may ask to see via include_states.
 _PR1_STATES = frozenset(
-    {"approved", "draft", "rejected", "superseded", "historical_observation", "inferred_insight"}
+    {
+        "approved",
+        "draft",
+        "rejected",
+        "superseded",
+        "historical_observation",
+        "inferred_insight",
+        "not_chosen",
+    }
 )
 #: States withheld by default from current and pack.
 _WITHHELD_STATES = frozenset({"draft", "rejected", "superseded"})
@@ -228,10 +239,40 @@ def _withhold(response: MemoryResponse, include_states: list[str] | None = None)
             withheld[claim.info_state].add(claim.id)
 
     counts = {state: len(ids) for state, ids in withheld.items()}
+    options = _options(response)
+    if options and NOT_CHOSEN not in include:
+        counts[NOT_CHOSEN] = len(options)
+    response.options = options if NOT_CHOSEN in include else set()
     if not any(counts.values()):
         return
-    _keep_only(response, lambda c: c.info_state not in _WITHHELD_STATES or c.info_state in include)
+    _keep_only(
+        response,
+        lambda c: (c.info_state not in _WITHHELD_STATES or c.info_state in include)
+        and (c.id not in options or NOT_CHOSEN in include),
+    )
     response.withheld_counts = counts
+
+
+#: What a decision was chosen from. Not a state that anybody gives a line: its section does.
+NOT_CHOSEN = "not_chosen"
+#: "Why did we not use MongoDB?" is about what was turned down.
+_ASKS_ABOUT_OPTIONS = re.compile(
+    r"\b(?:why|alternatives?|options?|considered?|reject\w*|ruled?\s+out|trade-?offs?|pros|"
+    r"cons|versus|vs|compar\w+|rather\s+than|turn(?:ed)?\s+down)\b",
+    re.IGNORECASE,
+)
+
+
+def _options(response: MemoryResponse) -> set[str]:
+    """The approved lines read from a section of options. An author's own `claims:` stay."""
+    from verilore.api.services.markdown_claims import not_chosen
+
+    headings = {one.claim_id: one.heading for one in response.evidence}
+    return not_chosen(
+        (claim.id, claim.path, headings.get(claim.id), claim.claim)
+        for claim in {claim.id: claim for claim in _claims(response)}.values()
+        if claim.key.startswith("md:") and claim.info_state not in _WITHHELD_STATES
+    )
 
 
 def _scope_conflicts(response: MemoryResponse, prefixes: tuple[str, ...]) -> None:
@@ -549,6 +590,8 @@ def bounded_pack(full: MemoryResponse, budget: int) -> MemoryResponse:
         unmatched_subparts=list(full.unmatched_subparts),
         closest=list(full.closest),
         moved=list(full.moved),
+        considered=list(full.considered),
+        decided=list(full.decided),
         disagreements=list(full.disagreements),
         truncated=True,
     )
@@ -638,6 +681,37 @@ WRITE_OPERATIONS = frozenset({"snapshot"})
 
 
 async def execute_in_session(db, operation: str, request: MemoryRequest):
+    """`_execute`, and beside a question that nothing answers, the options that come near it."""
+    result = await _execute(db, operation, request)
+    if (
+        operation != "query"
+        or result.current_memories
+        or result.conflicts
+        or any(one.lines for one in result.moved)
+        or not (result.withheld_counts or {}).get(NOT_CHOSEN)
+    ):
+        return result
+    # "Do we use MongoDB?" No approved line says so. One says that it was turned down.
+    states = sorted({*(request.include_states or ()), NOT_CHOSEN})
+    wider = await _execute(
+        db, operation, request.model_copy(update={"include_states": states, "query": request.query})
+    )
+    best = max([one.score for one in [*wider.candidates, *wider.closest]], default=0.0)
+    lines = [
+        Closest(claim_id=c.id, claim=c.claim, path=c.path, score=best)
+        for c in wider.current_memories
+    ] + list(wider.closest)
+    options = [line for line in lines if line.claim_id in wider.considered][:OPTIONS_SHOWN]
+    result.closest = [*options, *result.closest][: max(3, len(options))]
+    result.considered = [line.claim_id for line in options]
+    return result
+
+
+#: How many options stand beside a question that no approved line answers.
+OPTIONS_SHOWN = 2
+
+
+async def _execute(db, operation: str, request: MemoryRequest):
     """Execute in caller's transaction (also used by integration tests).
 
     Public callers use execute(); ingestion retains its existing transaction.
@@ -659,6 +733,9 @@ async def execute_in_session(db, operation: str, request: MemoryRequest):
         request = request.model_copy(
             update={"as_of": interpreted.as_of, "intent": interpreted.name}
         )
+        if _ASKS_ABOUT_OPTIONS.search(request.query):
+            states = {*(request.include_states or ()), NOT_CHOSEN}
+            request = request.model_copy(update={"include_states": sorted(states)})
     saved = None
     cutoff = request.as_of
     if operation == "snapshot":
@@ -770,6 +847,33 @@ def _replaced(versions, result) -> list[Replaced]:
     return list({(one.was, one.now_id): one for one in found}.values())
 
 
+def _places(versions, evidence) -> dict[str, tuple[int, int]]:
+    """Where the lines under a heading for what was decided stand: the chunk, and in it."""
+    from verilore.api.services.markdown_claims import is_decided_heading
+
+    decided = [one for one in evidence if is_decided_heading(one.heading)]
+    of = {one.version_id for one in decided}
+    chunks = {
+        chunk["id"]: at
+        for version in versions
+        if version["id"] in of
+        for at, chunk in enumerate(version["chunks"])
+    }
+    return {one.claim_id: (chunks.get(one.chunk_id, 0), one.start_offset) for one in decided}
+
+
+def _titles(evidence) -> dict[str, str]:
+    """What each document is called: "4. Use Kafka", of "4. Use Kafka > Decision".
+
+    The heading over most of its lines, because a file can have more than one at the top.
+    """
+    over: dict[str, Counter] = {}
+    for one in evidence:
+        if one.heading:
+            over.setdefault(one.path, Counter())[one.heading.split(" > ", 1)[0]] += 1
+    return {path: min(c, key=lambda title: (-c[title], title)) for path, c in over.items()}
+
+
 def _resolved(versions, request, state, saved=None, *, changes: bool):
     """The COMPLETE scoped state a question is asked of, before any relevance filter."""
     full = project(
@@ -780,15 +884,12 @@ def _resolved(versions, request, state, saved=None, *, changes: bool):
         saved,
         changes=changes,
     )
+    full.places = _places(versions, full.evidence)
     # Withhold before ranking, so a draft can neither be the answer nor push an
     # approved claim out of it (#138).
     if "superseded" not in (request.include_states or ()):
         full.gone = [claim for claim in _claims(full) if claim.info_state == "superseded"]
-    if full.gone:
-        # "4. Use Kafka > Decision": the first heading of a document is its title.
-        for one in full.evidence:
-            if one.heading:
-                full.titles.setdefault(one.path, one.heading.split(" > ", 1)[0])
+    full.titles = _titles(full.evidence)
     _withhold(full, request.include_states)
     if request.path_prefix is not None:
         # Scope before ranking for the same reason. Two campaign briefs built
@@ -805,6 +906,9 @@ async def _answered(db, corpus_id, full, request, derived: dict | None = None):
 
     result = await query(full, request, db=db, corpus_id=corpus_id, derived=derived)
     result.withheld_counts = full.withheld_counts
+    shown = [claim.id for claim in result.current_memories]
+    shown += [line.claim_id for line in result.closest]
+    result.considered = [one for one in shown if one in full.options]
     if request.path_prefix is not None:
         _scope_conflicts(result, _prefixes(request))
     return _with_receipt(result, request)

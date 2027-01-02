@@ -191,7 +191,8 @@ that verifies offline, with no database, model or network.
   approved, and quotes it back unchanged. Nothing is inferred, summarised or merged.
 - **It reads a status, not a sentence.** `status: superseded` withholds a document, and so
   does a `Status` section in its text. A sentence that says "this was superseded" does
-  not: `verilore reject` does.
+  not: `verilore reject` does. What a decision record turned down is known by its heading,
+  such as "Alternatives considered", and left out.
 - **`check` is exact, not a reader.** It calls a draft wrong only when it is sure. A value
   it cannot place is shown beside the approved line nearest to it. Tone, and what a
   sentence implies, stay with a reviewer.
@@ -218,6 +219,13 @@ search by meaning and by words that leaves out every document saying "superseded
 
 An earlier round gave 101 and 95 of 108: ahead, and by little. Verilore names the document
 that was replaced and the one that replaced it, so the reader sees that something changed.
+
+**Quoting the decision itself**, and not its background or an option it turned down. 180
+decisions in force in 60 more public projects, asked about by title:
+
+| | plain search | the best search | Verilore |
+|---|---|---|---|
+| Shows what was decided | 132 | 139 | **162** |
 
 **Knowing what is in force at all**, whatever word its author used
 ([method](benchmarks/stated_status/README.md)):

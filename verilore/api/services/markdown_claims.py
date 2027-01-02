@@ -338,12 +338,27 @@ _LINE_LIMIT = 2000
 _WIDE_GAP = re.compile(r"(?<=\S)[^\S\n]{3,}")
 
 
+#: "Superseded by [[0015-remove-oauth]]", as Obsidian and Foam link the notes of a folder.
+_WIKI_LINK = re.compile(
+    r"\[\[(?P<name>[^\[\]|#\n]+)(?:#[^\[\]|\n]*)?(?:\|(?P<label>[^\[\]\n]+))?\]\]"
+)
+
+
+def _linked(link: re.Match) -> str:
+    """A wiki link as Markdown writes one. "[[ADR-9]]" is a number, not a file."""
+    name = link["name"].strip()
+    if _NUMBER.match(name):
+        return name
+    return f"[{link['label'] or name}]({name}{'' if name.endswith('.md') else '.md'})"
+
+
 @lru_cache(maxsize=4)
 def _plainly(body: str) -> str:
-    """A document as the readers of its status see it: no comments, no runs of blanks, and
-    no line so long that matching a sentence against it takes seconds."""
+    """A document as the readers of its status see it: no comments, one way to write a link,
+    no runs of blanks, and no line so long that matching a sentence against it takes seconds."""
     return "\n".join(
-        _WIDE_GAP.sub("  ", line[:_LINE_LIMIT]) for line in _uncommented(body).split("\n")
+        _WIKI_LINK.sub(_linked, _WIDE_GAP.sub("  ", line[:_LINE_LIMIT]))
+        for line in _uncommented(body).split("\n")
     )
 
 
@@ -1587,6 +1602,29 @@ def _reads_as_statement(sentence: str) -> bool:
     return _declarative(sentence)
 
 
+#: "[Describe the change we are making]:"
+_TEMPLATE = re.compile(r"^\W*[\[{<]")
+#: What is left of "We will use the following:" when nobody has said what.
+_SAYS_NOTHING_YET = frozenset(
+    """a all an and are as at be been below by decided decision decisions do each following
+    follows for have here in is it its make means must now of on our rules should specifically
+    steps that the them there these they things this three to two use used using we what when
+    which will with""".split()
+)
+
+
+def _opens_a_decision(sentence: str) -> bool:
+    """ "We will store orders in PostgreSQL, with:" says what was decided, before a list of how.
+
+    Elsewhere what ends in a colon only announces a list. In one decision record of six it was
+    the decision itself, and no line held it.
+    """
+    if not sentence.rstrip("*_ ").endswith(":") or _TEMPLATE.match(sentence):
+        return False
+    said = [word for word in re.findall(r"\w+", sentence.casefold()) if not word.isdigit()]
+    return len(set(said) - _SAYS_NOTHING_YET) >= 3 and _declarative(sentence)
+
+
 def _prose_claims(
     paragraphs,
     haystacks,
@@ -1624,7 +1662,9 @@ def _prose_claims(
                 at = until
                 continue
             at = until
-            if not _reads_as_statement(sentence):
+            if not _reads_as_statement(sentence) and not (
+                is_decided_heading(heading_path) and _opens_a_decision(sentence)
+            ):
                 continue
             if mode == "rules" and not _PROSE_SIGNAL.search(sentence):
                 skipped += 1
@@ -2429,6 +2469,135 @@ def _moment(value: Any):
 
     moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+#: Sections of a decision that list what it was chosen from. "Hide dot-files by default" under
+#: "Options considered" was served to a coding agent as an approved line.
+_CONSIDERED = re.compile(
+    r"(?:the\s+)?(?:alternatives?|options?|approach(?:es)?|candidates?|solutions?|choices)\s+"
+    r"(?:(?:we|i|that|were|was|also|already|previously)\s+){0,3}"
+    r"(?:considered|rejected|evaluated|explored|weighed|reviewed|discarded|dismissed|"
+    r"investigated|not\s+(?:chosen|taken|selected))\b"
+    r"|(?:considered|rejected|evaluated|discarded|dismissed|other)\s+(?:and\s+rejected\s+)?"
+    r"(?:alternatives?|options?|approach(?:es)?|designs?|solutions?)\b"
+    r"|considered\s*(?:,|and|but)\s*(?:rejected|not)\b"
+    r"|pros\s+and\s+cons\s+of\s+(?:the\s+)?(?:options|alternatives)\b"
+    r"|why\s+not\b|(?:paths?|roads?)\s+not\s+taken\b|(?:not\s+chosen|ruled\s+out)\b"
+    r"|what\s+(?:we|was)\s+(?:rejected|ruled\s+out|considered)\b"
+    r"|alternativas?\s+consideradas?|opciones\s+consideradas|op\u00e7\u00f5es\s+consideradas"
+    r"|betrachtete\s+(?:optionen|alternativen)|alternatives\s+envisag\u00e9es"
+    r"|(?:\u8003\u8651\u8fc7\u7684|\u5907\u9009|\u66ff\u4ee3)(?:\u65b9\u6848|\u9009\u9879)"
+    r"|\u691c\u8a0e\u3057\u305f(?:\u9078\u629e\u80a2|\u4ee3\u66ff\u6848)|\u4ee3\u66ff\u6848"
+    r"|(?:\uac80\ud1a0\ud55c\s+)?\ub300\uc548",
+    re.IGNORECASE,
+)
+#: One word can head a command's options too, so it counts only in a document that has a
+#: section for what was decided.
+_CONSIDERED_BARE = re.compile(
+    r"(?:alternatives?|options?|pros\s*(?:and|&|/)\s*cons|considered|alternativas?|opciones|"
+    r"alternativen|optionen)\W*$",
+    re.IGNORECASE,
+)
+_DECIDED = re.compile(
+    r"(?:the\s+)?(?:decision|decided|outcome|resolution|chosen|we\s+(?:chose|decided)|"
+    r"what\s+we\s+(?:chose|decided)|decisi\u00f3n|decis\u00e3o|entscheidung|d\u00e9cision|"
+    r"\u51b3\u7b56|\u51b3\u5b9a|\u6c7a\u5b9a|\uacb0\uc815)"
+    r"(?!\s+(?:drivers?|criteria|log|makers?|framework|matrix|records?|process|factors?|"
+    r"context|history|needed|points?|tree)\b)",
+    re.IGNORECASE,
+)
+_WAS_CHOSEN = re.compile(
+    r"(?<!not )(?<!nor )\b(?:chosen|selected|accepted|picked|adopted)\b|\u2705", re.IGNORECASE
+)
+_ITEM_WAS_CHOSEN = re.compile(
+    r"^\W*(?:chosen|selected|accepted|picked|adopted)\b"
+    r"|[(\[]\W*(?:chosen|selected|accepted|picked|adopted|recommended)\b"
+    r"|(?:[\u2013\u2014:.-]|\*\*)\s*(?:\*\*)?(?:chosen|selected|accepted|picked|adopted)\b"
+    r"|\bchosen\s+option\b|\bas\s+(?:chosen|selected)\b|\u2705",
+    re.IGNORECASE,
+)
+_BEFORE_A_TITLE = re.compile(r"^[\W\d]+")
+
+
+class _Section(NamedTuple):
+    decided: bool  # under a heading for what was decided
+    option: str  # "" or how sure it is that this is a list of options: "yes", "maybe"
+
+
+@lru_cache(maxsize=65536)
+def _section(heading: str | None) -> _Section:
+    """What the headings above a line say of it, without the first, the document's title."""
+    parts = [_BEFORE_A_TITLE.sub("", part) for part in (heading or "").split(" > ")[1:]]
+    decided = option = ""
+    for part in parts:
+        if _CONSIDERED.match(part):
+            decided, option = "", "yes"
+        elif _CONSIDERED_BARE.match(part):
+            decided, option = "", option or "maybe"
+        elif _DECIDED.match(part) or (option and _WAS_CHOSEN.search(part)):
+            decided, option = "yes", ""
+    return _Section(bool(decided), option)
+
+
+def is_decided_heading(heading: str | None) -> bool:
+    """Does a line stand in the section of its document that says what was decided?"""
+    return _section(heading).decided
+
+
+#: What stands around a decision and is not it.
+_BACKGROUND = re.compile(
+    r"(?:context|background|problem|motivation|history|status|consequences?|drawbacks?|risks?|"
+    r"references?|links?|related|see\s+also|further\s+reading|sources?|notes?|changelog|"
+    r"open\s+questions?|more\s+information|decision\s+drivers?|drivers?|validation|"
+    r"confirmation)\b",
+    re.IGNORECASE,
+)
+
+
+def is_background_heading(heading: str | None) -> bool:
+    """Is a line about why, or what followed, or where to read more?"""
+    parts = (heading or "").split(" > ")[1:]
+    return any(_BACKGROUND.match(_BEFORE_A_TITLE.sub("", part)) for part in parts)
+
+
+#: How things stood before a decision.
+_BEFORE_IT = re.compile(
+    r"(?:context|background|problem|situation|motivation|contexto|kontext|contexte|\u80cc\u666f|"
+    r"\ubc30\uacbd)\b",
+    re.IGNORECASE,
+)
+
+
+def is_before_a_decision(heading: str | None) -> bool:
+    """Is a line about how things stood when the decision was made?"""
+    parts = [_BEFORE_A_TITLE.sub("", part) for part in (heading or "").split(" > ")[1:]]
+    return any(map(_BEFORE_IT.match, parts)) and not is_decided_heading(heading)
+
+
+def not_chosen(lines: Iterable[tuple[str, str, str | None, str]]) -> set[str]:
+    """The ids of the lines that say what a decision was chosen from, and not what it is.
+
+    `lines` are `(id, path, heading, text)`. A record lists what it turned down so that
+    nobody proposes it again, and each option is written as a statement: "Use MongoDB". One
+    marked as the chosen one stays. So does a document in which nothing else is said.
+    """
+    by_path: dict[str, list[tuple[str, _Section, str]]] = {}
+    for one, path, heading, text in lines:
+        by_path.setdefault(path, []).append((one, _section(heading), text))
+    out: set[str] = set()
+    for said in by_path.values():
+        if not any(section.option for _one, section, _text in said):
+            continue
+        decided = any(section.decided for _one, section, _text in said)
+        options = {
+            one
+            for one, section, text in said
+            if (section.option == "yes" or (section.option and decided))
+            and not _ITEM_WAS_CHOSEN.search(text)
+        }
+        if any(one not in options and not is_own_status(text) for one, _s, text in said):
+            out |= options
+    return out
 
 
 def heading_state(heading: str) -> str | None:
