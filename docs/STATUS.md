@@ -9,7 +9,7 @@ the measurements and corrections of every release up to v0.12.4, is
 | | |
 |---|---|
 | package version | `0.12.6` (`pyproject.toml`) |
-| latest tag | `v0.12.5`, on PyPI |
+| latest tag | `v0.12.6`, on PyPI |
 | migration head | `019_erase_one_document` |
 | Memory Pack and receipt schemas | version 1, unchanged since `v0.6.0` and `v0.8.0` |
 | runs on | Python 3.11 to 3.14, on macOS, Linux and WSL 2; PostgreSQL 15 or newer with pgvector, or the PostgreSQL 16 it brings |

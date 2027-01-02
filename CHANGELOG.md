@@ -6,6 +6,10 @@ through [`docs/release-map.md`](docs/release-map.md).
 
 ## [Unreleased]
 
+### Changed
+
+- **The Docker image runs on Python 3.14**, and ran on 3.12.
+
 ## [v0.12.6] - 2027-01-02
 
 Repairs to v0.12.5, most of them about one thing: what a decision record says now, and
