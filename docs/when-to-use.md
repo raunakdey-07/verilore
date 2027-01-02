@@ -46,7 +46,7 @@ roughly right is enough.
   ([measured](../benchmarks/replaced_decisions/README.md#with-a-model)).
 - **You need an answer to everything.** When no approved line clearly answers, Verilore says
   so and shows the closest ones. On 90 everyday questions it gave the answer for 43 and
-  showed the line among the closest for 39 more
+  showed the line among the closest for 42 more
   ([measured](../benchmarks/everyday_words/README.md)). An interface that cannot say "I am
   not certain" should not hide it.
 - **The answer is spread over a document.** Verilore quotes lines. It does not summarise a

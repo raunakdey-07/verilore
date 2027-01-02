@@ -27,8 +27,8 @@ verilore recall "What database does production use?"
 ```
 
 The first `recall` downloads the embedding model, about 90 MB, once. After that
-it works offline. To never download it, set `VERILORE_LEXICAL=1` before step 3
-— see [runtime.md](runtime.md#model-free-lexical-mode).
+it works offline. `VERILORE_LEXICAL=1` does without it
+([what that costs](runtime.md#model-free-lexical-mode)).
 
 Nothing needs exporting: `init` records the database in
 `~/.verilore/config.toml` and every command reads it. The database is in
@@ -62,6 +62,8 @@ an Intel Mac it may compile from source; uv's installer avoids that.
 - **Python.** Verilore runs on Python 3.11 to 3.14, and on Intel Macs 3.11 to
   3.13 (onnxruntime publishes nothing newer for them). `--python 3.13` in step 1
   covers both, and a system whose own Python is newer, such as Fedora 45 with 3.15.
+  Python 3.15 is not supported yet: onnxruntime, which runs the search model, publishes
+  nothing for it. A weekly job says when that changes.
 - **A container instead.** `VERILORE_LOCAL_DATABASE=container verilore init` uses
   Podman or Docker, whichever you have: the container `verilore-postgres` on
   127.0.0.1:5432, with its data in the `verilore-pgdata` volume. One that an earlier

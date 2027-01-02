@@ -12,8 +12,7 @@ is currently scattered across `CHANGELOG.md`, `docs/STATUS.md` and `docs/researc
 
 ```bash
 pip install -e .
-export DATABASE_URL=postgresql://mpadmin:secret@localhost:5432/verilore
-python -m alembic -c verilore/migrations/alembic.ini upgrade head
+verilore init
 python examples/project-log/project_log.py
 ```
 

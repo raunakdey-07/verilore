@@ -533,12 +533,17 @@ HTTP route. There is deliberately no network endpoint that creates a corpus or
 mints a credential; `tests/test_credential_management.py` asserts none exists.
 
 ```bash
-verilore corpus create ws-ws-alpha-brand          # the tenant boundary
+verilore corpus create ws-ws-alpha-brand
 verilore credential issue service-ws-alpha \
-    --corpus ws-ws-alpha-brand --role read_write    # prints the secret once
-verilore credential list                          # id prefix, role, scope, state
-verilore credential revoke 5982381f5dd1           # by prefix; takes effect at once
+    --corpus ws-ws-alpha-brand --role read_write
+verilore credential list
 ```
+
+```bash
+verilore credential revoke 5982381f5dd1
+```
+
+`list` shows each credential's id prefix, role, scope and state. A revocation takes effect at once.
 
 The secret is printed exactly once and only its SHA-256 hash is stored. Rotation
 is issuing a new one, deploying it, then revoking the old by id — `list` prints
@@ -566,25 +571,8 @@ under the old secret stops verifying the moment the stored secret changes.
 
 ## Tenant onboarding and offboarding
 
-Every step is an explicit command. Nothing here requires editing a table, and
-nothing happens implicitly.
-
-```bash
-# Onboard a customer
-verilore corpus create acme-brand                     # the boundary
-verilore credential issue acme-backend --corpus acme-brand --role read_write
-
-# Widen or narrow one credential without changing its secret
-verilore credential grant  acme-backend --corpus acme-campaign
-verilore credential ungrant acme-backend --corpus acme-campaign
-
-# Suspend: stop it reaching anything, keep the credential for audit
-verilore credential ungrant acme-backend --corpus acme-brand
-
-# Offboard: revoke, then erase
-verilore credential revoke acme-backend
-verilore corpus delete acme-brand
-```
+Every step is an explicit command, and nothing happens implicitly. The commands are in
+[deployment](deployment.md#tenant-lifecycle).
 
 `credential issue` replaces the grant set rather than merging it, so
 `--corpus a --corpus b` means exactly those two and an older scope cannot
@@ -706,10 +694,10 @@ deployment has always been able to do.
 `VERILORE_DEPLOYMENT=server` refuses to start without it, **unless you set it
 to `none`**:
 
-```bash
-VERILORE_INGEST_ROOTS=/srv/content          # these two routes may read here
-VERILORE_INGEST_ROOTS=none                  # these two routes are disabled
-```
+| `VERILORE_INGEST_ROOTS` | These two routes |
+| --- | --- |
+| `/srv/content` | may read there |
+| `none` | are disabled |
 
 `none` exists because the requirement as originally written coupled *starting the
 service* to *having a filesystem ingestion surface*, and a deployment that only
@@ -757,10 +745,13 @@ receipt meaningless.
 
 ### Erasing a corpus
 
+On the machine itself, with the maintenance role:
+
 ```bash
-verilore corpus delete acme-brand        # local, needs the maintenance role
-DELETE /api/corpora/acme-brand             # for a `manage_corpus` credential
+verilore corpus delete acme-brand
 ```
+
+Over HTTP, `DELETE /api/corpora/acme-brand` with a `manage_corpus` credential.
 
 The previous behaviour was a `409` whenever the archive referenced the corpus,
 which meant a corpus that had ever recorded a fact could never be removed. That

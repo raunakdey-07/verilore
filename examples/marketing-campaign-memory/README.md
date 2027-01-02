@@ -75,20 +75,25 @@ an operator task; nothing a request handler performs uses it.
 Verilore has to be running first — this demo is a client of it, which is the
 point.
 
+Start the service in one shell:
+
 ```bash
-# 1. The service, in one shell.
 alembic -c verilore/migrations/alembic.ini upgrade head
 VERILORE_AUTH_MODE=required uvicorn verilore.api.main:app --host 127.0.0.1 --port 8000
+```
 
-# 2. The demo, in another.
+Run the demo in another:
+
+```bash
 python examples/marketing-campaign-memory/demo.py
 ```
 
 `VERILORE_URL` points the demo at the service; it defaults to
 `http://127.0.0.1:8000`.
 
+To see the application layer's own refusals, and not Verilore's:
+
 ```bash
-# To see the application layer's own refusals rather than Verilore's:
 VERILORE_AUTH_MODE=off python examples/marketing-campaign-memory/demo.py
 ```
 

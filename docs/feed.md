@@ -43,7 +43,7 @@ The first request omits `cursor`. A page with `has_more=true` returns
 `has_more=false` and `next_cursor=null`. Therefore a client that reaches the
 current tail and wants to poll later must start a new traversal and deduplicate
 against its previously observed version IDs, or retain a separately obtained
-boundary according to its application policy. M009 does not invent a hidden
+boundary according to its application policy. The feed does not invent a hidden
 process-local tail cursor.
 
 ### Pagination
@@ -62,7 +62,7 @@ process-local cursor store. Valid page sizes are 1 through 500; the default is
 ### Consistency under concurrent writes
 
 Each request is a PostgreSQL statement/MVCC read. Successive requests may see
-successive committed states; M009 does not hold one snapshot across independent
+successive committed states; the feed does not hold one snapshot across independent
 HTTP requests.
 
 During an active traversal, a committed row whose `(observed_at, version_id)`
@@ -70,10 +70,10 @@ is strictly after the issued boundary can be returned in a later page. Equal
 timestamps are ordered by `version_id`. A row committed after a cursor was
 issued but whose observation key is at or before that cursor is not returned by
 that continuation; clients needing a complete late-arrival guarantee must
-perform periodic full reconciliation. This is the measured M009 guarantee, not
+perform periodic full reconciliation. This is the measured guarantee, not
 an exactly-once or broker guarantee.
 
-M009 does **not** guarantee:
+The feed does **not** guarantee:
 
 - exactly-once delivery or processing;
 - Kafka, CDC, or message-broker semantics;
@@ -163,12 +163,12 @@ remote service error. `--base-url` defaults to `http://127.0.0.1:8000`.
 
 ## MCP decision: deliberately excluded (Option B)
 
-M009 does **not** add `memory_feed` to MCP. The existing MCP tools are ordinary
+There is no `memory_feed` tool in MCP. The existing MCP tools are ordinary
 memory operations over the `MemoryRequest`/`MemoryResponse` contract. The feed
 has a different cursor, page-size, error, and operational synchronization
 contract. Exposing it would create a second MCP feed schema and would broaden
 an unauthenticated tool surface without a demonstrated agent use case.
 
-REST, SDK, and CLI are the supported M009 feed interfaces. A future MCP feed
+REST, SDK, and CLI are the supported ways to read the feed. A future MCP feed
 would require a separately versioned contract, authorization review, telemetry,
-and parity tests; it is not an unfinished M009 implementation.
+and parity tests; it is not unfinished work.

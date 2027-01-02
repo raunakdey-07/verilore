@@ -9,14 +9,14 @@ cold sample sensitive to PostgreSQL and OS cache and to fixture setup.
 
 The repository has two read paths with different cost shapes.
 
-The M009 feed is keyset-paginated over `memory_versions`. Page cost is roughly
+The [feed](../feed.md) is keyset-paginated over `memory_versions`. Page cost is roughly
 flat in archive size, and total traversal time grows with the number of pages.
 
 Ordinary public memory operations are not paginated. `memory._load` reads the
 whole time-scoped archive in one statement and `memory_public.project` then
 applies selectors in Python, so a single `current`, `history`, or `changes` call
 costs more as the archive grows. The response budget bounds output, not read
-cost. `README.md` and `examples/MEMORY_API.md` both state this.
+cost.
 
 ## Feed scale
 

@@ -258,19 +258,32 @@ variable, expecting a brief outage while the two are out of sync.
 
 ### Tenant lifecycle
 
+Onboard a customer. The corpus is the boundary, and the secret is printed once:
+
 ```bash
-# Onboard
 verilore corpus create acme-brand
 verilore credential issue acme-backend --corpus acme-brand --role read_write
+```
 
-# Widen or narrow without changing the secret
-verilore credential grant   acme-backend --corpus acme-campaign
+Widen or narrow what it can reach, without a new secret:
+
+```bash
+verilore credential grant acme-backend --corpus acme-campaign
+```
+
+```bash
 verilore credential ungrant acme-backend --corpus acme-campaign
+```
 
-# Suspend: it can reach nothing, and stays in the audit
+Suspend it, by taking away its last corpus. It can reach nothing and stays in the audit:
+
+```bash
 verilore credential ungrant acme-backend --corpus acme-brand
+```
 
-# Offboard
+Offboard it. This erases the customer's documents:
+
+```bash
 verilore credential revoke acme-backend
 verilore corpus delete acme-brand
 ```
@@ -331,11 +344,11 @@ profile — see `docs/security.md`.
 ### Verifying a deployment
 
 ```bash
-verilore posture          # is the connected role subject to the policies?
+verilore posture
 curl -s localhost:8000/health/ready | jq .checks
 ```
 
-`verilore posture` prints the detail — role name, `BYPASSRLS`, whether the
+`verilore posture` says whether the connected role is subject to the policies, with the detail — role name, `BYPASSRLS`, whether the
 policies are in force, which tables lack them, and what excess privileges the role
 holds. It is the operator's tool.
 
@@ -516,13 +529,13 @@ need. The sections above describe it.
 - The current final page has no continuation cursor; polling clients must
   restart and deduplicate or maintain their own policy.
 - Sync remains per-document atomic, not a whole-directory transaction.
-- Archive retention and erasure are outside M009; cursor lifetime is bounded by
+- Archive retention and erasure are outside the feed; cursor lifetime is bounded by
   archive availability and signing-key configuration.
 - The API *does* have built-in authentication and per-corpus authorization, but
   they are off by default so local use stays a five-minute path. An unauthenticated
   service on a network is not tenant-scoped: set `VERILORE_DEPLOYMENT=server`,
   which refuses to start unless `VERILORE_AUTH_MODE=required`. See
   `docs/security.md` for the full model and its limits.
-- M009 intentionally excludes MCP and does not claim broker, CDC, or
+- The feed intentionally excludes MCP and does not claim broker, CDC, or
 
 Database objects keep their original names for compatibility with existing databases: the roles `mindpalace_owner` and `mindpalace_runtime`, the `mp_*` functions, and the `mindpalace.*` session settings (`mindpalace.tenant_scope`, `mindpalace.scope_token`, `mindpalace.acting_principal`, `mindpalace.erasure`).

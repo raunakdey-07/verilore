@@ -69,3 +69,27 @@ def test_the_five_minute_path_still_finds_the_readme_quickstart():
         'verilore receipt "What is the primary datastore?" --corpus project -o receipt.json',
         "verilore verify receipt.json",
     ]
+
+
+def test_a_copied_block_holds_commands_and_nothing_else():
+    """GitHub's copy button takes the whole block: a comment in it is pasted into a shell.
+
+    Two pages once had a customer's whole life in one block, each part under its comment,
+    so the button copied `corpus delete` together with `corpus create`.
+    """
+    problems = []
+    pages = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", *(ROOT / "examples").rglob("*.md")]
+    kept = {"archive", "research", "release", "evaluation", "performance"}
+    pages += [p for p in (ROOT / "docs").rglob("*.md") if not kept & set(p.parts)]
+    for page in pages:
+        text = page.read_text(encoding="utf-8")
+        for block in re.findall(r"```(?:bash|sh|shell)\n(.*?)```", text, re.S):
+            typed = re.sub(r"<<'?EOF'?\n.*?^EOF$", "", block, flags=re.S | re.M)
+            for line in typed.splitlines():
+                if re.search(r"(?:^|\s{2,})\s*#\s", line):
+                    problems.append(f"{page.relative_to(ROOT)}: {line}")
+            if "corpus delete" in typed and "corpus create" in typed:
+                problems.append(
+                    f"{page.relative_to(ROOT)}: makes and deletes a corpus in one block"
+                )
+    assert not problems, "\n".join(problems)

@@ -4,11 +4,16 @@ Point Verilore at a folder as it is. Lists, `Key: Value` lines, tables and ordin
 sentences are read; nothing needs marking up. This page is for when a line you expected is
 missing, or one you didn't expect is there.
 
-Two commands show what was read:
+Two commands show what was read. `brief` prints every approved line, as a model gets it:
 
 ```bash
-verilore brief --corpus handbook      # every approved line, as a model gets it
-verilore review --corpus handbook     # what waits for a person, and lines that disagree
+verilore brief --corpus handbook
+```
+
+`review` prints what waits for a person, and lines that disagree:
+
+```bash
+verilore review --corpus handbook
 ```
 
 ## What a folder needs

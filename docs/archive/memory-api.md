@@ -1,5 +1,9 @@
 # Public memory API (schema version 1)
 
+> Kept as written in September and October 2026, before v0.10. Parts of it no longer hold.
+> The current pages are [the HTTP API](../integration/http.md) and the
+> [developer guide](../integration/guide.md).
+
 The implemented contract is `verilore/api/models/memory.py`, with operation validation,
 transaction ownership, projection, and packing in `verilore/api/services/memory_public.py`.
 REST (`verilore/api/routers/memory.py`), SDK (`verilore/sdk.py`), MCP (`verilore/mcp_server.py`),
@@ -7,7 +11,7 @@ and CLI (`verilore/cli/memory.py`) delegate ordinary memory operations to that b
 The M009 feed is a separate operational read contract over the same archive and
 is exposed through REST, SDK, and CLI. This is persistent, evidence-backed
 **source assertion memory**, not perfect truth or semantic contradiction
-detection. See [the evolving demo](MEMORY.md).
+detection. See [the evolving demo](memory-walkthrough.md).
 
 ## Operations and selectors
 
@@ -58,7 +62,7 @@ Each HTTP request observes its own PostgreSQL MVCC statement snapshot. Rows
 committed after a cursor with a strictly later `(observed_at, version_id)` may
 appear in a later page, but late commits at or before an issued boundary can be
 missed by that continuation. This is not exactly-once, broker, CDC, or
-transactional-delivery semantics. See [`deployment.md`](../docs/deployment.md)
+transactional-delivery semantics. See [`deployment.md`](../deployment.md)
 for the complete consistency model and polling limitation at the final page.
 
 The SDK and CLI expose the same method/command:
@@ -168,7 +172,7 @@ no database schema or migration; response `schema_version` remains **1**.
   question, selectors, intent, budget, **model and runtime**. Snapshot selection
   fixes the clocks, not model behavior across runtime/model changes.
 
-[Measured M006.5 results and remaining relevance limits](../docs/evaluation/m0065.md)
+[Measured M006.5 results and remaining relevance limits](../evaluation/m0065.md)
 do not establish universally reliable question retrieval or production readiness.
 Existing lexical operations and default RAG remain unchanged.
 
@@ -199,7 +203,7 @@ exact quotes. Every supporting chunk must also contain the claim text. Existing
 string identities and corpus/version foreign keys are preserved; uniqueness now
 covers claim/chunk/offsets. References are ingested atomically with the version.
 Downgrade refuses any claim with more than one reference rather than dropping
-provenance. See [migration and authoring details](MEMORY.md#migration-005_multiple_evidence).
+provenance. See [migration and authoring details](memory-walkthrough.md#migration-005_multiple_evidence).
 
 Changes include `version_id`, `predecessor_id`, `event`, `path`, `observed_at`,
 `memory_changed`, `relationship`, `previous`, and `current`. A document modification
@@ -424,7 +428,7 @@ an arbitrary LLM obeys citations or resists all prompt injection.
 
 `verilore.api.services.memory_benchmark` is a standalone, reusable evaluation harness,
 not a replacement for the public service. `eval memory` runs locally against
-PostgreSQL; it does not call a REST server. See [commands and run record](MEMORY.md).
+PostgreSQL; it does not call a REST server. See [commands and run record](memory-walkthrough.md).
 
 | API | Contract |
 |---|---|
@@ -517,7 +521,7 @@ with their supplied **sum at most 5000** (duplicates count toward validation;
 execution uses sorted distinct sizes). Stage-file/deletion upper bounds are also
 capped at 5000 possible versions. **5000 is a bound, not a measured result.**
 The largest/smallest p50 ratio warning is descriptive (>1.5×), not a significance
-test. See the maintainer-authored [measured report](../docs/evaluation/m006.md) for
+test. See the maintainer-authored [measured report](../evaluation/m006.md) for
 actual performance; no unknown timings are supplied here.
 
 Reports separate run-dependent clocks, IDs for snapshots, timings, sizes, SQL,
@@ -542,7 +546,7 @@ command completes. There is no CLI whole-run timeout flag.
 
 ## M006.5 evaluation (separate from M006)
 
-[The M006.5 report](../docs/evaluation/m0065.md) records **17/24** exact original
+[The M006.5 report](../evaluation/m0065.md) records **17/24** exact original
 current sets versus the original lexical **0/24**, and **30/40** exact added
 question cases. Added categories: current **13/19**, historical **4/4**, temporal
 **3/6**, change **3/4**, conflict **4/4**, provenance **3/3**. All 17 relevance

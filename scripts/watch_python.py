@@ -3,7 +3,7 @@
 Run weekly by `.github/workflows/watch-python.yml`. Reads the upper bound from
 pyproject.toml (`<3.15`) and PyPI's JSON for onnxruntime's latest release;
 installs nothing. Exit 0: still no wheel, the bound stands. Exit 1: there is
-one; raise the bound, the README's "Python 3.11 to 3.14" and the CI matrix.
+one; raise the bound, the quickstart's "Python 3.11 to 3.14" and the CI matrix.
 Exit 2: PyPI could not be read.
 """
 
@@ -48,8 +48,9 @@ def main() -> int:
     if found:
         print(
             f"onnxruntime {version} ships {len(found)} wheel(s) for {tag}, e.g. {found[0]}. "
-            "Raise requires-python in pyproject.toml, the README's Python range and the "
-            "CI matrix, once the 'Installs and runs on Python' job passes there."
+            "Raise requires-python in pyproject.toml, the Python range in docs/quickstart.md "
+            "and docs/pypi.md, and the CI matrix, once the 'Installs and runs on Python' job "
+            "passes there."
         )
         return 1
     print(f"onnxruntime {version}: no {tag} wheel yet; requires-python stands")

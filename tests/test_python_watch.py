@@ -38,8 +38,8 @@ def test_it_finds_a_wheel_for_that_python_and_nothing_else():
     assert _watch().wheels("cp316", release) == []
 
 
-def test_the_readme_says_why_the_next_python_is_not_supported():
-    readme = (ROOT / "README.md").read_text()
-    assert "Python 3.15 is not supported yet" in readme
+def test_the_quickstart_says_why_the_next_python_is_not_supported():
+    page = (ROOT / "docs" / "quickstart.md").read_text()
+    assert "Python 3.15 is not supported yet" in page
     workflow = (ROOT / ".github" / "workflows" / "watch-python.yml").read_text()
     assert "python3 scripts/watch_python.py" in workflow and "schedule:" in workflow

@@ -1,8 +1,12 @@
 # Persistent memory: demos and evaluation
 
+> Kept as written in September and October 2026, before v0.10. Parts of it no longer hold.
+> The current pages are [the HTTP API](../integration/http.md) and the
+> [developer guide](../integration/guide.md).
+
 Verilore provides persistent, portable **corpus memory for AI applications**,
-not human or conversational memory. Start with [why memory beyond RAG](../docs/archive/why-memory.md)
-and the [public API contract](MEMORY_API.md).
+not human or conversational memory. Start with [why memory beyond RAG](../archive/why-memory.md)
+and the [public API contract](memory-api.md).
 
 ## Rolled-back A–G evaluation demo (M006)
 
@@ -110,8 +114,8 @@ its artificial deterministic vectors cannot establish retrieval quality.
 natural-language diagnostic was **0/24 correct nonempty current-claim sets**.
 The live baseline's **79.17% literal text coverage is not semantic accuracy**.
 These reported cached results are separate from the fixture demo run above.
-See [WHY_MEMORY.md](../docs/archive/why-memory.md) for interpretation and the maintainer-authored
-[measured M006 report](../docs/evaluation/m006.md) for results and environment.
+See [WHY_MEMORY.md](../archive/why-memory.md) for interpretation and the maintainer-authored
+[measured M006 report](../evaluation/m006.md) for results and environment.
 No unknown performance numbers or 5,000-document measurements are asserted here.
 
 `--generation` explicitly opts in to A: a memory-pack prompt through `LLMService`,
@@ -125,7 +129,7 @@ evaluation because no LLM service was available. M006 is not declared complete
 or deployment-ready.**
 
 Detailed scoring, timing, normalization, and gate semantics are in
-[MEMORY_API.md](MEMORY_API.md#reusable-evaluation-workload-and-cli-semantics).
+[memory-api.md](memory-api.md#reusable-evaluation-workload-and-cli-semantics).
 
 ## M006.5 question retrieval: implemented and evaluated
 
@@ -133,7 +137,7 @@ M006.5 adds `POST /api/memory/query`, SDK `memory.query`, MCP `memory_query`, an
 remote CLI `memory query`. Existing lexical `current`, `history`, `changes`, and
 `pack` behavior is unchanged. Default `/api/query/ask` remains live RAG; explicit
 `mode="memory"` now sends its `question` through query with automatic intent before
-optional LLM generation. [REST, SDK, MCP, and CLI examples](MEMORY_API.md#question-retrieval-m0065).
+optional LLM generation. [REST, SDK, MCP, and CLI examples](memory-api.md#question-retrieval-m0065).
 
 ```bash
 python -m verilore.cli.main memory query --corpus my-corpus \
@@ -164,7 +168,7 @@ current-claim sets versus the earlier lexical **0/24**, and **30/40** exact adde
 question cases. Added category results are current **13/19**, historical **4/4**,
 temporal **3/6**, change **3/4**, conflict **4/4**, provenance **3/3**. All **17**
 failures and unchanged labels are documented in the
-[full M006.5 report](../docs/evaluation/m0065.md), including the potential
+[full M006.5 report](../evaluation/m0065.md), including the potential
 ownership-clarification empty-history label issue.
 
 There were **0 safety failures over 264 output cases** (64 main + 200 budget
@@ -203,7 +207,7 @@ Omit `--end-to-end` (with a separate save path) for the ranking experiment only.
 passed**; no-DB tests and lint are pending maintainer validation. These are not
 new validation runs performed for this documentation update. This does not
 establish a universally reliable question service or production readiness.
-The [M006 report](../docs/evaluation/m006.md) and its incomplete generation/scaling
+The [M006 report](../evaluation/m006.md) and its incomplete generation/scaling
 findings remain unchanged.
 
 ## Persistent evolving-project demo (M005)
@@ -215,7 +219,7 @@ are different from the rolled-back A–G demo above.
 Verilore retains evidence-backed source assertions as a project changes. It
 records what a document asserted and when it was observed; it does not establish
 perfect truth. Public SDK, REST, CLI, and MCP memory operations now consume the
-M004 versioned foundation. See [MEMORY_API.md](MEMORY_API.md) for the implemented
+M004 versioned foundation. See [memory-api.md](memory-api.md) for the implemented
 contract and adapter limitations. `/search` and default RAG `/ask` still use the
 live index; explicit memory operations read the archive.
 
@@ -252,7 +256,7 @@ network-free run, set `HF_HUB_OFFLINE=1`; this fails if required weights are abs
 
 ### What is exercised
 
-The [Dispatch fixtures](evolving-project/README.md) describe an order-event service:
+The [Dispatch fixtures](../../examples/evolving-project/README.md) describe an order-event service:
 
 | Step | Expected streaming state | Other assertions |
 |---|---|---|
