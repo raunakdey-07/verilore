@@ -41,6 +41,9 @@ roughly right is enough.
   not yet ([measured](../benchmarks/stated_status/README.md)). What Verilore adds is reading
   the status where people write it, the review of what has none, telling a running agent
   what changed, and the check on what was written.
+- **A good search is already in place, and all you want is the right answer about a replaced
+  decision.** In two blind tests a model was right 38 times of 43 with either
+  ([measured](../benchmarks/replaced_decisions/README.md#with-a-model)).
 - **You need an answer to everything.** When no approved line clearly answers, Verilore says
   so and shows the closest ones. On 90 everyday questions it gave the answer for 43 and
   showed the line among the closest for 39 more

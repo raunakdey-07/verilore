@@ -163,26 +163,29 @@ Thirty questions, each asked with every file of the folder in front of the model
 `script` shows, and with what Verilore shows. The first is the strongest form of an agent that
 opens the files itself, since it has read all of them.
 
-The mark, written before any run: Verilore is right for no more than one question fewer than
-`files`, and for at least two more than `script`. If a model that reads everything is clearly
-better, the README says so.
+**Verilore has not passed it.** Three tests were run with `recursive/flint-v1.1:free`, each with
+its mark written down before.
 
-**Verilore has not passed it.** Two tests were run with `recursive/flint-v1.1:free`.
+| The right file, and what it decided | `files` | `script` | Verilore | The mark against `script` |
+|---|---|---|---|---|
+| First, 18 of 25 questions answered all three ways | 17 | 11 | 13 | two ahead |
+| Second, 15 questions | 13 | 15 | 13 | two ahead |
+| Third, 28 questions | 26 | 23 | 25 | four ahead |
+| The third, judged by another model | 24 | 23 | 24 | four ahead |
 
-| | `files` | `script` | Verilore |
-|---|---|---|---|
-| First, 18 of 25 questions answered all three ways: the right file | 18 | 13 | 17 |
-| The same: the right file, and what it decided | 17 | 11 | 13 |
-| Second, 15 of 15 questions: the right file | 15 | 15 | 15 |
-| The same: the right file, and what it decided | 13 | 15 | 13 |
-
-- The first decides nothing. It needed 20 questions answered all three ways, and with 4,000
+- **The first decides nothing.** It needed 20 questions answered all three ways, and with 4,000
   tokens the model often thought until it had no room left to answer. Whoever judged what the
   answers said could see which way each had come from.
-- The second had 12,000 tokens, and the answers were judged without knowing the way. Verilore was
-  as good as reading every file, and two behind `script`, where it had to be two ahead. On a
-  milder reading it is 14, 15 and 15, which is no pass either. The model also thought longer over
-  Verilore's answers: 88 seconds in the middle, and 50 over those of `script`.
+- **In the second and the third** nobody who judged knew the way, and the marks were fixed before
+  that was opened. Together, `script` and Verilore have 38 of 43 each, and `files` 39.
+- **Verilore was close enough to reading every file** in the third, where it could be two behind,
+  with 1,300 characters where the files had 63,000 and `script` 2,400.
+- The third began with 30 questions. In 12 of the first draw only a part of the decision had been
+  replaced, and they were exchanged before they counted. In 2 of the final 30 that was found by
+  another model, before any answer was read, and they are left out.
+- One question of the third is known to have gone to Verilore and not to `script` before the
+  answers were judged, because a table with labels was opened by mistake.
 
-Both were run before decisions were shown whole. Whether that is enough is not known until the
-test is run again on new questions.
+What it lost in the third led to two changes: a point that is long, or has three links or more,
+is no longer left out without a word, and a decision that does not fit is shown by how each of its
+points begins. They were made knowing those answers, so the test says nothing about them.

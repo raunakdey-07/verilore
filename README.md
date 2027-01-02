@@ -205,8 +205,15 @@ that verifies offline, with no database, model or network.
 
 ## What is measured
 
-Every figure stands beside the best simple alternative we could build, on projects Verilore
-had not met, scored once and before anything was changed for them.
+**With a language model, Verilore did as well as a good search, and not better.** In two blind
+tests on 43 replaced decisions, a model given Verilore's answer was right 38 times, one given
+the best search we could build 38 times, and one that read every file 39 times. In the second
+test, Verilore handed it about 1,300 characters, the search 2,400 and the files 63,000
+([how it was judged](benchmarks/replaced_decisions/README.md#with-a-model)).
+
+The figures below count what is shown, not what a model makes of it. Each stands beside the best
+simple alternative we could build, on projects Verilore had not met, scored once and before
+anything was changed for them.
 
 **Getting the decision in force.** Somebody asks about a decision in the words of its title,
 and it has since been replaced. 86 public projects, two questions each. The alternative is a
@@ -229,10 +236,6 @@ decision have to be there:
 | A decision that has been replaced | 20 of 78 | 43 | **66** |
 | A decision in force | 72 of 115 | 75 | **102** |
 
-These count what is put in front of a model, not what it answers. In a test with a model, on 15
-questions and before decisions were shown whole, Verilore did **not** do better than that search:
-13 right answers against 15, and 13 for a model that had read every file.
-
 **Knowing what is in force at all**, whatever word its author used
 ([method](benchmarks/stated_status/README.md)):
 
@@ -251,10 +254,9 @@ beside the approved line for a person to read, and passes 7 in silence. It calls
 correct ones wrong.
 
 The last two are short documents and questions written by one person, so they show whether a
-change helped, not what to expect on yours. Whether a model does better with Verilore than
-when it reads every file itself is
-[not measured yet](https://github.com/raunakdey-07/verilore/issues/207). The older research
-sets, with what they found wrong, are in [Status](docs/STATUS.md).
+change helped, not what to expect on yours. Whether a model *writes* better with a brief is
+[not measured](https://github.com/raunakdey-07/verilore/issues/207). The older research sets,
+with what they found wrong, are in [Status](docs/STATUS.md).
 
 ## Read next
 
