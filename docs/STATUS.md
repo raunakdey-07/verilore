@@ -8,7 +8,7 @@ the measurements and corrections of every release up to v0.12.4, is
 
 | | |
 |---|---|
-| package version | `0.12.5` (`pyproject.toml`) |
+| package version | `0.12.6` (`pyproject.toml`) |
 | latest tag | `v0.12.5`, on PyPI |
 | migration head | `019_erase_one_document` |
 | Memory Pack and receipt schemas | version 1, unchanged since `v0.6.0` and `v0.8.0` |
@@ -46,7 +46,7 @@ reached the mark written down for it.
 public repositories, by the status their authors wrote. The last 18 repositories were scored
 once, before anything was changed for them.
 
-| | a filter on the frontmatter | v0.12.5 | now |
+| | a filter on the frontmatter | v0.12.5 | v0.12.6 |
 |---|---:|---:|---:|
 | 303 not in force: served anyway | 206 | 171 | 28 |
 | 460 in force: held back | 0 | 0 | 0 |

@@ -8,7 +8,7 @@ boundary. It is not. A corpus is a *namespace*; whether a caller may address one
 is a separate decision, and **before the 0.9.x train** there was no code making
 that decision at all.
 
-> **Which release this describes.** Everything below describes `v0.12.5`, whose
+> **Which release this describes.** Everything below describes `v0.12.6`, whose
 > schema is migrations `001` to `019`; `017` (`v0.12.3`) drops an index, `018`
 > (`v0.12.4`) adds three columns, and neither changes a policy, so the row-level
 > security is as of `v0.10.0`. `019` (`v0.12.5`) makes the functions that erase a corpus and
