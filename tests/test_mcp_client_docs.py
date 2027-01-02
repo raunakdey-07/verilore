@@ -8,7 +8,10 @@ server does not actually implement.
 """
 
 import json
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -54,7 +57,10 @@ def test_the_document_has_the_three_client_shapes():
 
 
 def test_every_snippet_names_the_server_and_its_environment():
-    """Each of the three clients is configured, and each bounds the agent's writes.
+    """Each of the three clients is configured, and each bounds what the agent reads.
+
+    None has a `DATABASE_URL`: `verilore init` wrote the address where the server reads
+    it, and the one shown before was a password that `init` never makes.
 
     `VERILORE_INGEST_ROOTS` is what stops `sync` and `memory_remember --file`
     reaching outside the repository, so a snippet without it documents a server with
@@ -66,10 +72,30 @@ def test_every_snippet_names_the_server_and_its_environment():
             command = server.get("command")
             assert command, raw
             env = server.get("environment") or server.get("env") or {}
-            assert "DATABASE_URL" in env, raw
+            assert "DATABASE_URL" not in env, raw
             assert "VERILORE_INGEST_ROOTS" in env, raw
             seen += 1
     assert seen == 3, f"expected one snippet per client, found {seen}"
+
+
+def test_the_server_finds_the_database_that_init_wrote(tmp_path):
+    """What the page promises: with no `DATABASE_URL`, `verilore-mcp` reads `init`'s file."""
+    (tmp_path / "config.toml").write_text('database_url = "postgresql://init@localhost:1/x"\n')
+    env = {k: v for k, v in os.environ.items() if k != "DATABASE_URL"}
+    started = (
+        "import os, sys; sys.argv = ['verilore-mcp']\n"
+        "import verilore.mcp_server as server\n"
+        "server._start_local_database = lambda: sys.exit(os.environ['DATABASE_URL'])\n"
+        "server.main()\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", started],
+        env={**env, "VERILORE_DATA_DIR": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert "postgresql://init@localhost:1/x" in done.stderr, done.stderr[-500:]
 
 
 def test_opencodes_command_is_an_argument_array():

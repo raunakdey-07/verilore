@@ -1,16 +1,39 @@
 # Connect an agent
 
-`VERILORE_QUERY_LOG: "1"` is the flight recorder. It is off by default and
-off everywhere unless you set it. Turn it on when you are dogfooding the archive
-and want `verilore feedback <query_id> --verdict right|wrong|abstained_wrongly`
-to grade real questions; it appends one row per call to
-`~/.verilore/logs/queries.jsonl`, which holds the query text to 512 characters
-plus the corpus, the ranking and the returned claim ids — never claim text. The
-file is `0600` inside a `0700` directory, and nothing leaves the machine. Leave it
-out of a shared or deployed configuration; `docs/security.md` has the boundary.
+Install Verilore, run `verilore init` and add a folder ([quickstart](quickstart.md)). Then
+one command connects it. The server reads the database address that `init` wrote, so there is
+nothing else to set.
+
+Claude Code:
+
+```bash
+claude mcp add verilore -- verilore-mcp
+```
+
+Codex:
+
+```bash
+codex mcp add verilore -- verilore-mcp
+```
+
+Any other client starts the same program, `verilore-mcp`, over stdio. This is the block for
+Cursor (`.cursor/mcp.json`), Claude Desktop (`claude_desktop_config.json`) and a shared
+`.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "verilore": {
+      "command": "verilore-mcp",
+      "env": { "VERILORE_INGEST_ROOTS": "/home/you/projects" }
+    }
+  }
+}
+```
+
+OpenCode, in `opencode.json`. Version 1 has the server directly under `mcp`:
 
 ```jsonc
-// ~/.config/opencode/opencode.json   (OpenCode v2)
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
@@ -18,100 +41,71 @@ out of a shared or deployed configuration; `docs/security.md` has the boundary.
       "verilore": {
         "type": "local",
         "command": ["verilore-mcp"],
-        "environment": {
-          "DATABASE_URL": "postgresql://mpadmin:secret@localhost:5432/verilore",
-          "VERILORE_INGEST_ROOTS": "/home/you/projects",
-          "VERILORE_QUERY_LOG": "1"
-        }
+        "environment": { "VERILORE_INGEST_ROOTS": "/home/you/projects" }
       }
     }
   }
 }
 ```
 
-OpenCode v1 puts the server directly under `mcp` instead of under `mcp.servers`,
-and spells the environment block `environment` in both. From a shell:
-
-```bash
-opencode mcp add verilore \
-  --env DATABASE_URL="$DATABASE_URL" \
-  --env VERILORE_INGEST_ROOTS="$PWD" \
-  -- verilore-mcp
-```
+Zed, in `settings.json`:
 
 ```jsonc
-// .mcp.json, or ~/Library/Application Support/Claude/claude_desktop_config.json
-{
-  "mcpServers": {
-    "verilore": {
-      "command": "verilore-mcp",
-      "env": {
-        "DATABASE_URL": "postgresql://mpadmin:secret@localhost:5432/verilore",
-        "VERILORE_INGEST_ROOTS": "/home/you/projects"
-      }
-    }
-  }
-}
-```
-
-```jsonc
-// Zed: settings.json, via "agent: open settings" then AI, then MCP Servers
 {
   "context_servers": {
     "verilore": {
       "command": "verilore-mcp",
       "args": [],
-      "env": {
-        "DATABASE_URL": "postgresql://mpadmin:secret@localhost:5432/verilore",
-        "VERILORE_INGEST_ROOTS": "/home/you/projects"
-      }
+      "env": { "VERILORE_INGEST_ROOTS": "/home/you/projects" }
     }
   }
 }
 ```
 
-Check the connection before trusting it. `verilore-mcp` speaks JSON-RPC over
-stdio, so it prints nothing on a successful start; the client is what tells you
-whether it connected. `opencode mcp list` in OpenCode, or Settings, AI, MCP
-Servers in Zed, and a failed server usually means a `command` that is not on the
-path the client sees.
+`VERILORE_INGEST_ROOTS` is optional. It names the folders that an agent may read files from;
+without it, that is any folder you can read, and `none` allows no folder. For a database that
+`verilore init` did not set up, add `DATABASE_URL`. For a shared server with accounts, add
+`VERILORE_MCP_CREDENTIAL` ([deployment](deployment.md)).
 
-**Six tools are offered**, which is the whole job: `memory_brief` (what is approved),
-`memory_check` (does this draft agree with it), `memory_recall` (one answer, with its
-source), `memory_history` (what a line said before), `memory_remember` (propose a
-line) and `list_corpora`. They cost a model under 3,000 tokens to read, once.
-At connection the server also says what to do: brief before writing, check after,
-recall to answer, "I do not know" when memory is silent, and no price, percentage or
-date that memory does not state.
+If the client says that the server failed, it usually cannot find the program: a desktop app
+does not see your shell's `PATH`. Give `command` the full path, which `which verilore-mcp`
+prints.
 
-Thirteen more are there for `"VERILORE_MCP_TOOLS": "all"` in the server's `env`:
-`memory_query`, `memory_explain`, `memory_current`, `memory_changes`,
-`memory_evidence`, `memory_as_of`, `memory_replay`, `memory_pack`, `memory_snapshot`,
-`memory_revalidate`, `search`, `sync` and `context`. A comma-separated list of names
-offers those, `writer` is the six without `memory_history`, and a name that is not a
-tool stops the server with the list of real ones.
+## The tools
 
-`memory_brief` is the one to call first. It asks no question: it returns every
-current, approved claim in a corpus, or in the folders named by `path_prefix`, as
-plain text lines under the file they come from, sized for a prompt (`max_chars`,
-6,000 by default). Pass `task`, a few words on what is about to be written, and
-when not everything fits it keeps the lines closest to the task, and a sixth of the
-room for rules that hold for any task;
-`must` names folders or files whose lines are kept before anything else; one that does not fit
-is counted in the last line as "marked must". Drafts, rejected and replaced statements are counted in its last line and
-never quoted. Use `memory_recall` when you need one fact and its evidence.
+**Six tools are offered**, and they cost a model under 3,000 tokens to read, once:
 
-`memory_check` is the one to call after writing. Give it the draft, and it returns
-each exact problem with the approved rule it breaks: text a rule bans, a price, date,
-weight, percentage or duration that differs from an approved fact about the same thing
-or is past a limit a rule sets ("not under 48 hours"), and a price, percentage or date
-that no approved line states. For a post or an email, `channel` adds that channel's
-limits ([channel rules](integration/channel-rules.md)). The result ends with exactly
-what to change; an agent makes those changes, nothing else, and checks again.
-Pass `task`, the request the agent was given, so values the person asked for are
-not reported. "No problems found" covers only these exact checks; the rules none
-of them can test ("Never claim health benefits", "Use Indian English spelling")
-are listed after it under "Needs a reviewer", and tone and voice are a reviewer's.
+| Tool | What it is for |
+| --- | --- |
+| `memory_brief` | before writing: the approved lines a `task` needs, sized for a prompt |
+| `memory_check` | after writing: what in a draft differs from an approved line, and what to change |
+| `memory_recall` | one answer, with its source |
+| `memory_history` | what a line said before |
+| `memory_remember` | suggest a line |
+| `list_corpora` | which collections there are |
+
+When it connects, the server tells the model to use them in that order, to say "I do not
+know" when memory is silent, and to state no price, percentage or date that memory does not.
+
+**What an agent saves is a draft.** `memory_remember` stores the line with its evidence, and
+nothing serves it until a person approves it, with `verilore approve` or in the file. An agent
+passes `state="approved"` only when the person it works for told it to.
+
+`memory_brief` keeps the lines closest to the `task` when not everything fits (`max_chars`,
+6,000 by default), and a sixth of the room for rules that hold for any task. `path_prefix`
+limits it to some folders, and `must` names files whose lines come first. Drafts and replaced
+lines are counted at its end and never quoted.
+
+`memory_check` finds a banned word, and a price, date, weight, percentage or duration that
+differs from the approved line about the same thing, is past a limit, or is stated nowhere.
+Pass the `task` that the agent was given, so that values the person asked for are not
+reported, and a `channel` for that channel's limits ([channel rules](integration/channel-rules.md)).
+It lists the rules it cannot test under "Needs a reviewer". Tone is not its job.
+
+Thirteen more tools are there with `"VERILORE_MCP_TOOLS": "all"` in the server's environment:
+`memory_query`, `memory_explain`, `memory_current`, `memory_changes`, `memory_evidence`,
+`memory_as_of`, `memory_replay`, `memory_pack`, `memory_snapshot`, `memory_revalidate`,
+`search`, `sync` and `context`. Names separated by commas offer only those.
 
 ## Without it asking
 
@@ -134,8 +128,8 @@ It prints the block to paste into `.claude/settings.json` for Claude Code, or
 | A prompt is sent | approved lines about it that this session has not had, and any line it was given that no longer holds |
 | A `.md`, `.txt`, `.html` or similar file is written | where its text differs from approved memory, and the approved line for a value it could not compare |
 
-The second is what a long session needs. When the refund window changes at noon, the
-morning's answer is still in the model's context, so the next prompt carries:
+When the refund window changes at noon, the morning's answer is still in the model's
+context. The next prompt then carries:
 
 ```text
 These lines were given earlier in this session and no longer hold:
@@ -149,74 +143,15 @@ asked. Which lines each session has had is kept beside the background runtime's 
 readable by you only, for 14 days at most. If the database cannot be reached the agent
 works on without it, and you are told when the session starts.
 
-It informs a model and does not force one. To stop a wrong value from being merged, run
-`verilore check` in CI. In your own agent, `client.memory.catch_up(corpus, known=lines)`
+It informs a model and cannot force one. To stop a wrong value from being merged, run
+[`verilore check` in CI](integration/ci-gate.md). In your own agent, `client.memory.catch_up(corpus, known=lines)`
 gives the same difference.
 
 ## What comes back
 
-`memory_recall` and `memory_history` answer in the short form the command line prints:
-the line, its document and version, its date, and whether the answer is clear. With
-`"full": true`, and from every other read tool, the whole object comes back, in both
-`content` and `structuredContent`. These fields are worth an agent's attention:
-
-`match_status` is `confident`, `ambiguous` or `abstained`. Treat `ambiguous` as an
-instruction to read `candidates` rather than as an error. It means the ranking
-scored two claims too close to separate, which on the dev corpus is a correct
-warning more often than a wrong answer. It is also `ambiguous` when another approved
-line says something else.
-
-`moved` is filled when the question is about a document that was replaced. `was` is that
-document, and `path` and `title` the one that replaced it. `written` is what the new one
-decided, as it stands there: the lines in force in their own order, with the code or formula
-they introduce. A record that has no section for that is quoted from the one nearest to the
-question. `lines` are single lines of it. Answer from `written`, and say that the old one no
-longer holds. `waiting` is
-true when the replacement is itself still a draft: then nothing on the subject is in force.
-
-`closest` holds approved lines that came near and are not the answer, best first, each with
-its `claim`, `path` and `score`: with the answer there are at most five, and at most two from
-one document. None of them is an answer until you have read it. If none answers, the
-documents do not say, and that is what to tell the person. `decided` names the one that is
-there because it is what the answer's document decided, `written` has that decision in full
-under the same id, and `considered` the lines, there or
-in the answer, that say what a decision was chosen from: never repeat one as what is done.
-
-`changed_later` is filled when a document of the answer still holds and a newer one has changed
-a part of it. `path` is that document, `by` and `title` the newer one, `said` the sentence in
-which one of the two says so, and `written` what `by` decided. Read both before you answer: a line
-of `path` can be the part that changed.
-
-`disagreements` names those lines: `other_claim`, `other_path` and the reasons, such
-as "different numbers: 48 / 60". Report both; do not choose.
-
-`candidates` carries the top three with `score`, `status`, `claim_ids`,
-`version_ids`, `path` and up to three verbatim `quotes`. The quotes are the point:
-they are what makes a candidate checkable without trusting the score.
-
-`related_active_claims` comes back from `memory_remember` whenever the corpus
-already holds claims that read like the one being written. Each row carries
-`channel`, which is `vector` for a cosine over the whole corpus or `lexical` for
-token overlap. A lexical row is noisier; a vector row is not.
-
-**What an agent saves is a draft.** `memory_remember` stores the statement with
-its evidence and marks it `draft`, so it is withheld from `memory_brief`,
-`memory_current` and `memory_pack` until a person approves it; the result says
-so in `state` and `note`. An agent passes `state="approved"` only when the
-person it works for told it to. The SDK's and the CLI's `remember` are called
-by an application or a person and keep the server's default.
-
-`memory_remember` also accepts `state` ("draft", "approved" or "rejected") and
-`scope` (a relative folder such as "campaigns/spring"). With `scope`, the stored
-claim key is `"<scope>/<key>"`, so the same key in two campaigns is two memories
-that never supersede or conflict. A `state` or `scope` that the SDK refuses
-comes back as a readable refusal (`invalid_state` / `invalid_scope`) rather than
-a broken server, and `file=` cannot be combined with `state` or `scope`.
-
-`query_id` appears on both reads and writes, and is what `verilore feedback`
-grades.
-
-## How to ask
+`memory_recall` and `memory_history` answer as the command line does: the line, its document
+and version, its date, and whether the answer is clear. With `"full": true` the whole object
+comes back:
 
 ```json
 {
@@ -225,7 +160,29 @@ grades.
 }
 ```
 
-`memory_history` takes the same two. The nested form,
-`{"request": {"corpus": "default", "query": "Which datastore?"}}`, still works on both
-and returns the whole object, as it did. The tools offered only with `all` take the
-nested form and nothing else.
+| Field | What it says | What to do with it |
+| --- | --- | --- |
+| `match_status` | `confident`, `ambiguous` or `abstained` | on `ambiguous`, read `candidates` and choose by their quotes |
+| `candidates` | the top three, each with its score, path and exact quotes | |
+| `closest` | approved lines that came near and are not the answer | if none of them answers, say that the documents do not say |
+| `disagreements` | approved lines that say something else, and why ("different numbers: 48 / 60") | report both, and do not choose |
+| `moved` | the question was about a document (`was`) that `path` replaced. `written` is what the new one decided, as it stands there | answer from `written`, and say that the old one no longer holds |
+| `moved.waiting` | the replacement is itself a draft | say that nothing on the subject is in force |
+| `changed_later` | the document holds, and a newer one (`by`) changed a part of it | read both before answering |
+| `written` | the whole decision of the document that answers | |
+| `considered` | lines about options that were weighed | never repeat one as what is done |
+
+`memory_remember` returns `related_active_claims` when the corpus already has lines that read
+like the new one. Its `scope` ("campaigns/spring") keeps the same key in two campaigns apart.
+
+## Keep a log of the questions
+
+`VERILORE_QUERY_LOG=1` in the server's environment writes one row for each question to
+`~/.verilore/logs/queries.jsonl`: the question, the scores and the ids of what came back, and
+never the lines themselves. It is off unless you set it, and the file is yours alone to read.
+Grade a row with the `query_id` that came with the answer, and read the totals:
+
+```bash
+verilore feedback b062424783ba --verdict wrong --note "meant the cache"
+verilore feedback-summary
+```

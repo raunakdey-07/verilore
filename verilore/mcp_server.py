@@ -845,19 +845,20 @@ Environment:
       tools. This is an environment variable rather than a tool argument on
       purpose: a caller that could pass its own credential would need no
       authorization at all.
-  DATABASE_URL                 PostgreSQL with pgvector. Required.
+  DATABASE_URL                 PostgreSQL with pgvector. Not needed after
+      `verilore init`, which writes it to ~/.verilore/config.toml.
   VERILORE_INGEST_ROOTS     directories `sync` and `memory_remember(file=)`
-      may read. `none` disables both.
+      may read. Unset: any directory you can read. `none` disables both.
   VERILORE_MCP_TOOLS       which tools to offer. Unset: memory_brief,
       memory_check, memory_recall, memory_history, memory_remember and
       list_corpora. `writer` leaves out memory_history, `all` offers all
       nineteen, and tool names separated by commas offer those.
 
-Client configuration (stdio):
-  { "command": "verilore-mcp",
-    "env": { "DATABASE_URL": "postgresql://mpadmin:secret@localhost:5432/verilore",
-             "VERILORE_MCP_CREDENTIAL": "mpk_...",
-             "VERILORE_INGEST_ROOTS": "/srv/content" } }
+To connect an agent:
+  claude mcp add verilore -- verilore-mcp
+  codex mcp add verilore -- verilore-mcp
+or, in the configuration of any other client:
+  { "command": "verilore-mcp" }
 
 To check it is alive without a client:
   printf '%s\\n' '{"jsonrpc":"2.0","id":1,"method":"initialize",
