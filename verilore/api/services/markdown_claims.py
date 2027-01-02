@@ -771,10 +771,30 @@ def _declarative(text: str) -> bool:
         return False
     if stripped.startswith("```") or stripped.startswith("~~~"):
         return False
-    # A line that is mostly a link is navigation.
-    if stripped.count("](") > _MAX_LINKS:
+    return stripped.count("](") <= _MAX_LINKS or _says_more_than_its_links(stripped)
+
+
+#: "**Related:** [ADR-5](5.md), [ADR-7](7.md)": what a document has to do with others.
+_RELATION = re.compile(
+    r"^[\W_]*(?:status|date|accepted|approved|implemented|decided|depends|dependencies|builds|"
+    r"related|relates|extends|amend|super[sc]ed|replaces|refines|keeps|see|links?|references?|"
+    r"findings|evidence|sources?|background|context|requirements|specifications?|tickets?|"
+    r"issues?|backlog|reframes|narrows|affected|preserves|composes|adopts|revises|updates)",
+    re.IGNORECASE,
+)
+_A_LINK = re.compile(r"!?\[((?:[^\[\]]|\[[^\]]*\])*)\]\([^)]*\)")
+
+
+def _says_more_than_its_links(line: str) -> bool:
+    """Whether a line with many links is a statement that cites, or a list of links.
+
+    Every line with three links or more was taken for navigation and left out without a
+    word, and a decision that cites three others is an ordinary one.
+    """
+    if _RELATION.match(line):
         return False
-    return True
+    own = len(re.findall(r"[^\W_]+", _A_LINK.sub(" ", line)))
+    return own >= 8 and own >= len(re.findall(r"[^\W_]+", " ".join(_A_LINK.findall(line))))
 
 
 def _iter_lines(body: str):
@@ -1351,6 +1371,25 @@ def extract(
         # evidence anybody can check, and a claim whose evidence does not
         # resolve is a claim the archive rejects.
         if not raw or not any(raw in hay for hay in haystacks):
+            # A point longer than a chunk is read by its sentences, as a paragraph is. One
+            # under another point needs the words above it too, so it stays a warning.
+            if raw and not (is_item and above[:-1]) and not _struck(raw):
+                before = len(claims)
+                _, lost = _prose_claims(
+                    [(pending_path, raw.split("\n"))],
+                    haystacks,
+                    "all",
+                    claims,
+                    seen_claims,
+                    seen_quotes,
+                    ordinals,
+                    f"md:{_key_stem(pending_path, path)}:long",
+                    subject,
+                )
+                for claim in claims[before:] if state is not None else ():
+                    claim["info_state"] = _most_restrictive(claim.get("info_state") or state, state)
+                if len(claims) > before and not lost:
+                    return
             warnings.append(
                 ExtractionWarning(ExtractionWarning.NO_QUOTE, path=path, line=lines[0][0])
             )

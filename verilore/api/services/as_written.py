@@ -145,14 +145,67 @@ def said_of(body: str, other: str) -> str:
     return ""
 
 
+#: How much more is said of the points there was no room for, and the least for one.
+OUTLINE, LEAST = 500, 200
+_ENDS = re.compile(r"[.:;!?][*_`)\]\s]*$")
+
+
+def _points(lines: list[str]) -> list[list[str]]:
+    """`lines` by list item, row or sentence, each with the lines and the code that belong to it."""
+    points: list[list[str]] = []
+    in_fence = False
+    for line in lines:
+        fence = bool(_FENCE.match(line))
+        row = line.lstrip().startswith("|")
+        new = not points or row or _MARKS.match(line) or _ENDS.search(points[-1][-1])
+        if new and not fence and not in_fence:
+            points.append([line])
+        elif points:
+            points[-1].append(line)
+        else:
+            points.append([line])
+        in_fence = in_fence != fence
+    return points
+
+
+def _opening(point: list[str], room: int) -> str:
+    """The sentences of `point` that fit, or "" when not even the first does."""
+    from verilore.api.services.markdown_claims import _sentences
+
+    code = next((n for n, line in enumerate(point) if _FENCE.match(line)), len(point))
+    text = " ".join([point[0], *(line.strip() for line in point[1:code])])
+    mark = _MARKS.match(text)
+    said = mark[0] if mark else ""
+    # A row of a table is there whole, or not at all.
+    sentences = [text] if text.lstrip().startswith("|") else _sentences(text[len(said) :])
+    for count, one in enumerate(sentences):
+        if len(said) + len(one) + 4 > room:
+            return f"{said.rstrip()} ..." if count else ""
+        said += f"{one} "
+    return f"{said.rstrip()} ..." if code < len(point) else said.rstrip()
+
+
 def fitted(lines: list[str], room: int = ROOM) -> tuple[list[str], int]:
-    """As many whole lines as there is room for, and how many are left."""
-    size = 0
-    for count, line in enumerate(lines):
-        size += len(line) + 1
-        if size > room and count:
-            return lines[:count], len(lines) - count
-    return lines, 0
+    """The points there is room for, how the others begin, and how many are not there.
+
+    A decision in nine points of which three are shown must not look like one in three.
+    """
+    points, shown, size = _points(lines), [], 0
+    while points and (not shown or size + sum(len(one) + 1 for one in points[0]) <= room):
+        point = points.pop(0)
+        whole = sum(len(one) + 1 for one in point)
+        said = _opening(point, room) if whole > room and len(point) > 1 else ""
+        shown += [said] if said else point
+        size += len(said) + 1 if said else whole
+    left, missing = max(room - size, 0) + OUTLINE, 0
+    for place, point in enumerate(points):
+        # Room is kept for the points of a list still to come. Prose is read on from here.
+        others = min(sum(bool(_MARKS.match(one[0])) for one in points[place + 1 :]), 2) * LEAST
+        said = _opening(point, max(left - others, LEAST)) if left >= LEAST else ""
+        shown += [said] if said else []
+        left -= len(said) + 1 if said else 0
+        missing += not said
+    return shown, missing
 
 
 async def decision(
@@ -209,5 +262,5 @@ async def decision(
     lines = [one for id, body in rows for one in section(body, spans[id], others.get(id, ()))]
     shown, more = fitted(lines, room)
     if more:
-        shown.append(f"({more} more line{'s' if more > 1 else ''} of it in {path})")
+        shown.append(f"({more} more point{'s' if more > 1 else ''} of it in {path})")
     return "\n".join(shown)
