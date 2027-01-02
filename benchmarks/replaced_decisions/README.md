@@ -67,6 +67,32 @@ are now left out of briefs, checks and answers, and shown, marked, to somebody w
 them. Read by hand on fresh projects, 69 of 70 lines left out were such options, and 2 of 90
 lines kept should have been.
 
+## The first line is not yet the decision
+
+`decided.py` was too kind as well. A test with a model (below) lost two answers on records whose
+first sentence was there and whose content was not: "is a function of five inputs:", and nothing
+about the five. Lines were picked one by one, by likeness, and a formula is not a line.
+
+So `whole.py` takes the `Decision` section as it stands, up to the next heading and at most 1,000
+characters, and asks for 70% of its words. By that measure, on 56 questions about replaced
+decisions, version 0.12.5 showed 2, the code that lost the model test 20, and `script` 28.
+
+Verilore now shows the section the way its author wrote it: the lines in force, in their order,
+with the code or formula they introduce. Then 120 projects that no earlier round had used were
+drawn, with the code frozen and the mark written down (five points ahead overall, behind on
+neither kind, at most 1.3 times the text of `script`), and scored once:
+
+    python -m benchmarks.replaced_decisions.whole --projects /somewhere/with/5GB
+
+| | Plain search | `script` | Verilore |
+|---|---|---|---|
+| A decision that has been replaced, asked by its old and its new title | 32 of 120 | 64 | **88** |
+| A decision in force, asked by its title | 72 of 115 | 75 | **102** |
+| Characters shown, all questions | 463,567 | 482,796 | 454,346 |
+
+The measure was made after the fault was known, so it asks for what was missing. It counts what
+is shown, and not whether a model answers better with it.
+
 ## A correction
 
 The first version of this page counted 218 pairs: 109, 109 and 182 for Verilore, and 92, 106
@@ -116,11 +142,22 @@ The mark, written before any run: Verilore is right for no more than one questio
 `files`, and for at least two more than `script`. If a model that reads everything is clearly
 better, the README says so.
 
-A run is under way, on 30 questions prepared before the correction above. Two things were
-changed after its first 6 questions, and both apply to all three ways alike:
+**Verilore has not passed it.** Two tests were run with `recursive/flint-v1.1:free`.
 
-- An answer that gives a decision's number, "ADR-012", names that decision when one file has the
-  number. It had been counted as another file.
-- Questions about a pair that is `left_out` are not counted, which leaves 25.
+| | `files` | `script` | Verilore |
+|---|---|---|---|
+| First, 18 of 25 questions answered all three ways: the right file | 18 | 13 | 17 |
+| The same: the right file, and what it decided | 17 | 11 | 13 |
+| Second, 15 of 15 questions: the right file | 15 | 15 | 15 |
+| The same: the right file, and what it decided | 13 | 15 | 13 |
 
-`--score` judges the answers already there, and asks nobody. The mark has not changed.
+- The first decides nothing. It needed 20 questions answered all three ways, and with 4,000
+  tokens the model often thought until it had no room left to answer. Whoever judged what the
+  answers said could see which way each had come from.
+- The second had 12,000 tokens, and the answers were judged without knowing the way. Verilore was
+  as good as reading every file, and two behind `script`, where it had to be two ahead. On a
+  milder reading it is 14, 15 and 15, which is no pass either. The model also thought longer over
+  Verilore's answers: 88 seconds in the middle, and 50 over those of `script`.
+
+Both were run before decisions were shown whole. Whether that is enough is not known until the
+test is run again on new questions.

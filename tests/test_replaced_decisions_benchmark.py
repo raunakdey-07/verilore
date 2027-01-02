@@ -167,8 +167,17 @@ def test_the_figures_for_what_was_decided_are_the_committed_ones():
     held = json.loads((measure.HERE / "decided.json").read_text(encoding="utf-8"))["in force"]
     row = f"| {held['search']} | {held['script']} | **{held['verilore']}** |"
     root = measure.HERE.parents[1]
-    for page in (measure.HERE / "README.md", root / "README.md"):
-        assert row in page.read_text(encoding="utf-8")
+    page = (measure.HERE / "README.md").read_text(encoding="utf-8")
+    assert row in page
+    whole = json.loads((measure.HERE / "whole.json").read_text(encoding="utf-8"))
+    for kind, held in whole["scored once"].items():
+        if kind != "characters shown":
+            row = f"| {held['search']} of {held['asked']} | {held['script']} | "
+            row += f"**{held['verilore']}** |"
+            assert row in page and row in (root / "README.md").read_text(encoding="utf-8")
+        else:
+            assert f"| {held['script']:,} | {held['verilore']:,} |" in page
+    assert all(len(one["commit"]) == 40 for kind in ("in force", "replaced") for one in whole[kind])
     folders = json.loads((measure.HERE / "in_force.json").read_text(encoding="utf-8"))
     assert len(folders) == 60 and all(len(one["commit"]) == 40 for one in folders)
 
@@ -192,3 +201,18 @@ def test_a_pair_that_was_chosen_wrongly_is_not_asked_and_not_counted(asked, tmp_
     assert "1 of 1 questions" in said
     decisions = json.loads(measure.DECISIONS.read_text(encoding="utf-8"))
     assert {one.get("left_out") for one in decisions} == {None, "still holds", "replaced again"}
+
+
+def test_a_first_sentence_alone_is_not_the_decision():
+    from benchmarks.replaced_decisions import whole
+
+    text = (
+        "# 2. Inputs\n\nStatus: Accepted\n\n## Decision\n\n"
+        "A score is a function of five inputs:\n\n"
+        "    score = f(Method, Data, Labels, Protocol, Environment)\n\nThe environment pins the"
+        " interpreter, lockfile and threads.\n\n## Consequences\n\nReleases take longer.\n"
+    )
+    needed = whole.wanted(text)
+    assert "environment" in needed and "releases" not in needed
+    assert not whole.held("A score is a function of five inputs:", needed)
+    assert whole.held(text, needed)

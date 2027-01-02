@@ -15,6 +15,8 @@ printed only when asked for.
 
 from __future__ import annotations
 
+import re
+
 from verilore.api.models.memory import MemoryResponse
 
 #: How much of a statement to show inline. Long enough to read, short enough that
@@ -82,13 +84,56 @@ def _beside(response: MemoryResponse) -> list[str]:
     said_of = dict.fromkeys(getattr(response, "considered", None) or (), f"  {OPTION}")
     said_of |= dict.fromkeys(getattr(response, "decided", None) or (), "  (what it decided)")
     quoted = {line.claim_id for one in getattr(response, "moved", None) or [] for line in one.lines}
+    written = getattr(response, "written", None) or {}
     lines = []
     for line in getattr(response, "closest", None) or []:
-        if line.claim_id in quoted:
+        if line.claim_id in quoted or _is_in(response, line.claim):
+            continue
+        if line.claim_id in written:
+            lines.append(f"  - {line.path} decided:")
+            lines += _indented(written[line.claim_id], "      ")
             continue
         lines.append(f"  - {_sentence(line.claim)}")
         lines.append(f"      {line.path}{said_of.get(line.claim_id, '')}")
     return lines
+
+
+def _indented(text: str, by: str) -> list[str]:
+    return [f"{by}{line}" for line in text.splitlines()]
+
+
+def _is_in(response: MemoryResponse, claim: str) -> bool:
+    """Whether a line has been shown already, in a decision quoted as it stands."""
+    told = " ".join(one.written for one in getattr(response, "moved", None) or [])
+    return bool(told) and _plain(claim) in _plain(told)
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+#: How many lines stand beside a replacement that has said what it decided.
+NEARBY = 3
+
+
+def _around(response: MemoryResponse) -> list[str]:
+    """What else is near a question that a replacement has just answered.
+
+    Its own background says how things were, often in the very words of the question, so
+    it does not stand beside what was decided as if it were an answer too.
+    """
+    from verilore.api.services.markdown_claims import is_background_heading
+
+    led = {one.path for one in response.moved if one.written}
+    headings = {one.claim_id: one.heading for one in response.evidence}
+    names = {one.was.rsplit("/", 1)[-1] for one in response.moved}
+    lines = []
+    for claim in response.current_memories[:NEARBY]:
+        old = claim.path in led and is_background_heading(headings.get(claim.id))
+        old = old or any(name in claim.claim for name in names)
+        if not old and not _is_in(response, claim.claim):
+            lines += [f"  - {_sentence(claim.claim)}", f"      {_source_line(response, claim)}"]
+    return lines + _beside(response)
 
 
 def _nothing_answers(response: MemoryResponse) -> list[str]:
@@ -131,6 +176,11 @@ def _led_to(response: MemoryResponse) -> list[str]:
         if one.waiting:
             lines.append(f"{one.path} is to replace it, and is still a draft: nothing says yet.")
             lines.append("")
+            continue
+        if one.written:
+            called = f' ("{_short(one.title, 100)}")' if one.title else ""
+            lines.append(f"{one.path}{called} replaced it, and says:")
+            lines += [*_indented(one.written, "  "), ""]
             continue
         # What the answer below already says is not said twice.
         said = {claim.id for claim in response.current_memories}
@@ -248,6 +298,11 @@ def render_recall(
     conflicts = response.conflicts
 
     lines.extend(_led_to(response))
+    if current and not conflicts and any(o.written for o in getattr(response, "moved", None) or []):
+        near = _around(response)
+        if near:
+            lines += ["Other approved lines nearby:", *near]
+        return "\n".join(lines).rstrip()
     if not current:
         if conflicts:
             # A conflict is not an absence. Two documents declaring the same key
@@ -275,7 +330,12 @@ def render_recall(
 
     for index, claim in enumerate(current, 1):
         prefix = f"{index}. " if len(current) > 1 else ""
-        lines.append(f"{prefix}{_sentence(claim.claim)}")
+        written = (getattr(response, "written", None) or {}).get(claim.id)
+        if written:
+            lines.append(f"{prefix}{claim.path} decided:")
+            lines += _indented(written, "   ")
+        else:
+            lines.append(f"{prefix}{_sentence(claim.claim)}")
         lines.append(f"   source: {_source_line(response, claim)}")
         if claim.id in (getattr(response, "considered", None) or ()):
             lines.append(f"   note:   {OPTION[1:-1]}")

@@ -132,6 +132,7 @@ class Closest(Contract):
 class Moved(Contract):
     """The question is closest to a document that was replaced, and this one replaced it.
 
+    `written` is what `path` decided, as it stands there, when it has a section for that.
     `lines` are the approved lines of `path` nearest to the question. Nothing of the
     replaced document is here but its name. `waiting` is true when `path` is itself still a
     draft: nothing on the subject is in force, and `lines` is empty.
@@ -142,6 +143,7 @@ class Moved(Contract):
     title: str = ""
     score: float
     lines: list[Closest]
+    written: str = ""
     waiting: bool = False
 
 
@@ -280,6 +282,8 @@ class MemoryResponse(Contract):
     considered: list[str] = Field(default_factory=list, exclude=True)
     #: Which of `closest` stands there because it is what the answer's document decided.
     decided: list[str] = Field(default_factory=list, exclude=True)
+    #: What that document decided, as it stands there, by the id of the line in `decided`.
+    written: dict[str, str] = Field(default_factory=dict, exclude=True)
     #: The same for a whole view, to work `considered` out. Never returned.
     options: set[str] = Field(default_factory=set, exclude=True, repr=False)
     #: Where each line stands in its document, by claim id. Never returned.
@@ -318,6 +322,7 @@ class MemoryResponse(Contract):
         "titles",
         "considered",
         "decided",
+        "written",
         "options",
         "places",
         "likeness",
@@ -366,6 +371,7 @@ class MemoryResponse(Contract):
             "moved": [m.model_dump(mode="json") for m in self.moved],
             "considered": list(self.considered),
             "decided": list(self.decided),
+            "written": dict(self.written),
             "disagreements": [d.model_dump(mode="json") for d in self.disagreements],
             "expired_count": self.expired_count,
             "omitted_counts": dict(self.omitted_counts),
@@ -403,6 +409,7 @@ class MemoryWire(MemoryResponse):
     moved: list[Moved] = Field(default_factory=list)
     considered: list[str] = Field(default_factory=list)
     decided: list[str] = Field(default_factory=list)
+    written: dict[str, str] = Field(default_factory=dict)
     likeness: dict[str, float] | None = Field(default=None, exclude_if=lambda v: v is None)
     disagreements: list[Disagreement] = Field(default_factory=list)
     expired_count: int = 0

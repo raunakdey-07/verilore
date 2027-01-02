@@ -41,7 +41,7 @@ from benchmarks.replaced_decisions import measure
 WAYS = ("files", "script", "verilore")
 SUITE = "replaced-decisions"
 MODEL = "recursive/flint-v1.1:free"
-MAX_TOKENS = 4000
+MAX_TOKENS = 12000
 #: Under the free tier's 50 a day, with room for the ones a busy provider refuses.
 MAX_CALLS = 45
 #: How long to wait, in seconds, before asking a busy provider again.

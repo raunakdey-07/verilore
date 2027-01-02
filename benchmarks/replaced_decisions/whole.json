@@ -1,0 +1,1045 @@
+{
+ "scored once": {
+  "in force": {
+   "asked": 115,
+   "search": 72,
+   "script": 75,
+   "verilore": 102
+  },
+  "replaced": {
+   "asked": 120,
+   "search": 32,
+   "script": 64,
+   "verilore": 88
+  },
+  "characters shown": {
+   "search": 463567,
+   "script": 482796,
+   "verilore": 454346
+  }
+ },
+ "replaced": [
+  {
+   "repo": "photom/miltertrum",
+   "commit": "07be8bbe13bf68d4ec4505b607e336d9fcfc6f3c",
+   "folder": "docs/adr",
+   "old": "docs/adr/0001-commands-in-wrong-state-recover-like-libmilter-or-close.md",
+   "new": "docs/adr/0015-commands-in-wrong-state-follow-libmilter-or-close.md",
+   "asks": [
+    "Commands in a wrong state recover like libmilter, or close the connection",
+    "Commands in a wrong state follow libmilter, or close the connection"
+   ]
+  },
+  {
+   "repo": "romnn/cooldown",
+   "commit": "bdd16f46b411d8cdab37ac1be3b4aeccb9b07c0c",
+   "folder": "adr",
+   "old": "adr/0002-compressed-compact-traces.md",
+   "new": "adr/0008-compact-traces-record-file-states.md",
+   "asks": [
+    "Run traces are compressed and compact by default",
+    "Compact traces record file states and no TRACE diagnostics"
+   ]
+  },
+  {
+   "repo": "Nogo4/R-Type",
+   "commit": "913123e821b2f5a283332cd086bc575832c62f7f",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0005-world-in-ecs-interface-in-ui-layer.md",
+   "new": "docs/decisions/0007-client-in-the-ecs.md",
+   "asks": [
+    "World in the ECS, interface in a separate layer",
+    "The whole client in the ECS, with scenes and a hierarchy"
+   ]
+  },
+  {
+   "repo": "romnn/gh-runner",
+   "commit": "0cd04fe68fcea3208ba4e690a9c056802eecb336",
+   "folder": "adr",
+   "old": "adr/0011-runners-serve-repositories-by-pattern.md",
+   "new": "adr/0013-runners-serve-public-repositories-only-by-id.md",
+   "asks": [
+    "Each runner serves the repositories its patterns name, among those the `gh` login administers",
+    "Each runner serves the private repositories its patterns name, and only the public ones it lists by id"
+   ]
+  },
+  {
+   "repo": "ferrumio/rboto",
+   "commit": "57ca195293749a026d94e711b7ac763d4347df37",
+   "folder": "ADR",
+   "old": "ADR/0020-service-type-namespace.md",
+   "new": "ADR/0021-operation-output-names.md",
+   "asks": [
+    "Expose service input and response types together",
+    "Name every operation result with an Output suffix"
+   ]
+  },
+  {
+   "repo": "kasalmanfarcy/PaymentReconciliation",
+   "commit": "079bfced453c5b453a4081cf4973e0cbc1fd9ccf",
+   "folder": "docs/adr",
+   "old": "docs/adr/0013-build-authentication-in-house.md",
+   "new": "docs/adr/0015-delegate-authentication-to-keycloak.md",
+   "asks": [
+    "Build authentication in-house for v1, delegate to an identity provider later",
+    "Delegate authentication to Keycloak"
+   ]
+  },
+  {
+   "repo": "weather-gov/weather.gov",
+   "commit": "3c34852b7c2aeb576bf89cc7313bd721ed1be095",
+   "folder": "docs/architecture/decisions",
+   "old": "docs/architecture/decisions/0019-we-will-use-automated-tools-to-help-maintain-code-quality.md",
+   "new": "docs/architecture/decisions/0021-we-will-use-automated-tools-to-help-maintain-code-quality.md",
+   "asks": [
+    "We will use automated tools to help maintain code quality",
+    "We will use automated tools to help maintain code quality"
+   ]
+  },
+  {
+   "repo": "Methamorphe/beebranch",
+   "commit": "75ed92882ce826439b2f32e627c36f81ca754181",
+   "folder": "docs/adr",
+   "old": "docs/adr/0002-explicit-undo-redo.md",
+   "new": "docs/adr/0008-no-application-backups.md",
+   "asks": [
+    "Explicit undo, never universal",
+    "No application backups; undo limited to Git"
+   ]
+  },
+  {
+   "repo": "romnn/micromux",
+   "commit": "146349892eb9893214dc97fcf37d39f26ba24c1c",
+   "folder": "adr",
+   "old": "adr/0008-the-service-shim-owns-its-cleanup.md",
+   "new": "adr/0009-the-owner-of-a-runs-processes-finishes-its-teardown.md",
+   "asks": [
+    "The service's shim owns its cleanup from the command's start, and the supervisor only observes it",
+    "The owner of a run's processes finishes its teardown, and shutdown only stops waiting for it"
+   ]
+  },
+  {
+   "repo": "aglowinthefield/coda",
+   "commit": "3062947b3391e45d639ce542ab9d3b2770e822ed",
+   "folder": "docs/adr",
+   "old": "docs/adr/0002-musicbrainz-subset.md",
+   "new": "docs/adr/0011-musicbrainz-from-mb-mirror.md",
+   "asks": [
+    "A curated MusicBrainz subset, not a full mirror",
+    "coda reads MusicBrainz from the mb-mirror replica"
+   ]
+  },
+  {
+   "repo": "aryan-shrestha/truelux-be",
+   "commit": "b17c9957a96c3e20d1cdc1295699c649a5e254c9",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0005-khalti-lookup-is-the-only-verification.md",
+   "new": "docs/decisions/0011-cash-on-delivery-only.md",
+   "asks": [
+    "Khalti lookup is the only payment verification",
+    "Cash on delivery only"
+   ]
+  },
+  {
+   "repo": "SmartTechBrewery/swarm",
+   "commit": "7630eb5786bdfd7afc5acaae2a9469be04a955bf",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/ADR-006-unconditional-worker-updates.md",
+   "new": "docs/decisions/ADR-007-runtime-worker-updates.md",
+   "asks": [
+    "A worker updates when the installation asks it to",
+    "A runtime-based worker is moved to any signed release"
+   ]
+  },
+  {
+   "repo": "d4mp3/damkit",
+   "commit": "a8d10d10676917e1fb0e0e44a7e04e9ee4b03bba",
+   "folder": "docs/adr",
+   "old": "docs/adr/0011-codex-variant-as-independent-copy.md",
+   "new": "docs/adr/0017-drop-codex-variant.md",
+   "asks": [
+    "Codex CLI variant as an independent copy in `codex/`",
+    "Dropping the Codex CLI variant"
+   ]
+  },
+  {
+   "repo": "kmjayadeep/homelab-k8s",
+   "commit": "93c0c28d4d682bbfccbcee1ce7ce68febd413082",
+   "folder": "adrs",
+   "old": "adrs/0003-intel-b60-llm-serving.md",
+   "new": "adrs/0004-llamacpp-sycl-b60-behind-litellm.md",
+   "asks": [
+    "Retain Qwen3.8-27B llama.cpp serving while evaluating vLLM",
+    "Serve local LLMs with llama.cpp SYCL on the sole B60 behind LiteLLM"
+   ]
+  },
+  {
+   "repo": "Jebel-Quant/rhiza",
+   "commit": "8a9cb5cc753253f78b1417541c17b2cd39b9f108",
+   "folder": "docs/adr",
+   "old": "docs/adr/0004-adopt-modular-makefile-architecture.md",
+   "new": "docs/adr/0011-replace-the-synced-make-layer-with-a-pinned-cli.md",
+   "asks": [
+    "Adopt a Modular Makefile Architecture",
+    "Replace the Synced Make Layer with a Pinned CLI"
+   ]
+  },
+  {
+   "repo": "lokeshyarlagadda473/atlas",
+   "commit": "ca827f3c4ec59b901f5fb7521e3d1b03b2c24b67",
+   "folder": "docs/architecture/decisions",
+   "old": "docs/architecture/decisions/0002-lock-based-deques.md",
+   "new": "docs/architecture/decisions/0005-chase-lev-deques.md",
+   "asks": [
+    "Lock-based work-stealing deques",
+    "Lock-free Chase–Lev deques for worker-spawned tasks"
+   ]
+  },
+  {
+   "repo": "mattiasthalen/deckwright",
+   "commit": "538c38529d5b2a90a28d26e2381d484d04c9c395",
+   "folder": "docs/adr",
+   "old": "docs/adr/0010-a-deck-is-a-folder-of-plain-files-with-its-hero-art-and-tokens.md",
+   "new": "docs/adr/0011-a-save-writes-the-deck-folder-and-the-page-is-shown-as-one-packed-file.md",
+   "asks": [
+    "A deck is a folder of plain files, with its hero art and tokens",
+    "A save writes the deck folder, and the page is shown as one packed file"
+   ]
+  },
+  {
+   "repo": "digitalservicebund/digitalcheck-dito",
+   "commit": "7168f7057597b71080c8a63c470ecf2533906f6c",
+   "folder": "doc/adr",
+   "old": "doc/adr/0003-use-remix.md",
+   "new": "doc/adr/0027-migrate-to-astro.md",
+   "asks": [
+    "Use Remix as the meta framework for React",
+    "Migrate from React Router to Astro"
+   ]
+  },
+  {
+   "repo": "letsrevel/revel-backend",
+   "commit": "2d456613063530b1665a06f1c2d40438b05a8594",
+   "folder": "docs/adr",
+   "old": "docs/adr/0006-mo-files-in-git.md",
+   "new": "docs/adr/0011-mo-files-built-not-committed.md",
+   "asks": [
+    "Compiled Translation Files (.mo) in Git",
+    "Build Compiled Translations (.mo), Don't Commit Them"
+   ]
+  },
+  {
+   "repo": "pearpages/flashcards",
+   "commit": "6f5af023f32e180701c6e095fdee9e52b0d7999f",
+   "folder": "docs/adr",
+   "old": "docs/adr/0001-project-knowledge-files.md",
+   "new": "docs/adr/0020-work-in-github-issues.md",
+   "asks": [
+    "Project knowledge lives in principles, architecture, decisions, tasks and security",
+    "Work is tracked in GitHub Issues"
+   ]
+  },
+  {
+   "repo": "slsdotdev/dsqlbase",
+   "commit": "6bca43fd31975d8e08b28fe59696955e81ad73b3",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0013-embeddable-objects.md",
+   "new": "docs/decisions/0017-remove-embedded-objects.md",
+   "asks": [
+    "Embedded objects as column groups",
+    "Remove embedded objects"
+   ]
+  },
+  {
+   "repo": "232252/education-advisor",
+   "commit": "43904bab1b98455495c3f5e5da895abe2489ee11",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0001-keep-rust-and-typescript-in-separate-repos.md",
+   "new": "docs/decisions/0002-rust-cli-in-monorepo.md",
+   "asks": [
+    "Keep the Rust and TypeScript codebases in separate repos",
+    "Rust eaa-cli 在 monorepo 内(溯源决策记录)"
+   ]
+  },
+  {
+   "repo": "boommasterxd/inkbook",
+   "commit": "2940f2a020b4d8b493be557d83930ea6f53406be",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/performance-base-comparison.md",
+   "new": "docs/decisions/deterministic-performance-checks.md",
+   "asks": [
+    "Performance Base Comparison",
+    "Deterministic Performance Checks"
+   ]
+  },
+  {
+   "repo": "jonathanagustin/uds-takserver",
+   "commit": "a9dae5d8eb1840069c6d0ff85de688cbfdd4cc7c",
+   "folder": "adr",
+   "old": "adr/0003-no-prometheus-monitor.md",
+   "new": "adr/0017-prometheus-monitors.md",
+   "asks": [
+    "Do not add a Package monitor",
+    "Scrape TAK and the Pepr module on a separate port"
+   ]
+  },
+  {
+   "repo": "k-sandhu/vannor",
+   "commit": "af22d541d9df156fdcbf7926292bd57550260bf8",
+   "folder": "docs/architecture/decisions",
+   "old": "docs/architecture/decisions/0004-gateway-persistence-create-all-then-alembic.md",
+   "new": "docs/architecture/decisions/0006-adopt-alembic-migrations.md",
+   "asks": [
+    "Gateway persistence: create_all now, Alembic later",
+    "Adopt Alembic migrations (supersedes 0004)"
+   ]
+  },
+  {
+   "repo": "maci0/rebrew",
+   "commit": "3077a959ef703b8a92658231c8671f6f9df17eaa",
+   "folder": "docs/adr",
+   "old": "docs/adr/019-todo-blocked.md",
+   "new": "docs/adr/025-remove-todo-blocked-lens.md",
+   "asks": [
+    "Todo blocked category",
+    "Remove the todo blocked lens"
+   ]
+  },
+  {
+   "repo": "Johnesco/karaokedirectory",
+   "commit": "9147cb90a2f1e3b51251a6fccbd2f8fb248feb21",
+   "folder": "docs/adr",
+   "old": "docs/adr/002-vanilla-js-no-build.md",
+   "new": "docs/adr/010-static-on-netlify-only-constraint.md",
+   "asks": [
+    "Vanilla JS, no framework, no build step",
+    "Static output on Netlify is the only architectural constraint"
+   ]
+  },
+  {
+   "repo": "shidot3m/aniplayer",
+   "commit": "c889d1f561a6714eed7822830da1334063d9430a",
+   "folder": "docs/adr",
+   "old": "docs/adr/0010-mpv-subprocess-as-the-only-playback-backend.md",
+   "new": "docs/adr/0014-webview-is-the-only-playback-backend.md",
+   "asks": [
+    "mpv as a supervised subprocess is the only playback backend",
+    "The WebView is the only playback backend: `<video>` fed by hls.js"
+   ]
+  },
+  {
+   "repo": "KarthikSubramanian07/Cabal",
+   "commit": "6fb5597dd068bf1ddb20e54ffdfa2c46f09ec74b",
+   "folder": "docs/adr",
+   "old": "docs/adr/0009-registry-durable-object-instead-of-d1.md",
+   "new": "docs/adr/0010-d1-index-registry-for-the-claude-budget.md",
+   "asks": [
+    "A Registry Durable Object for cross-game data, instead of D1",
+    "The cross-game index moves to D1; the Registry keeps the Claude budget"
+   ]
+  },
+  {
+   "repo": "PoShLog/PoShLog",
+   "commit": "5f7c72b6a578863321f10c7a78f19d2e3dd73a74",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0027-conditional-sublogger-expressions.md",
+   "new": "docs/decisions/0032-shade-serilog-expressions-into-core.md",
+   "asks": [
+    "Filter sublogger routing with Serilog expressions",
+    "Shade Serilog.Expressions into Core"
+   ]
+  },
+  {
+   "repo": "jsoehner/crypto-lab",
+   "commit": "58a31c9af0f955cce74575bdf4546cc9a585ebaa",
+   "folder": "ADRs",
+   "old": "ADRs/009-automated-sbom-cbom-supply-chain-governance.md",
+   "new": "ADRs/014-three-stage-sovereign-ekm-and-unified-governance.md",
+   "asks": [
+    "Automated SBOM & CBOM Supply Chain Governance",
+    "Three-Stage Sovereign EKM Architecture, Unified `jsi-bom-actions` Governance & Automated Verification"
+   ]
+  },
+  {
+   "repo": "trnahnh/idemio",
+   "commit": "ca35ca520a5ca4b47565ab6ac2c6fa31328fe180",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0007-operation-compatibility-matrix.md",
+   "new": "docs/decisions/0014-undeclared-operations-rejected-at-admission.md",
+   "asks": [
+    "Replace the blanket conflict rule with a compatibility matrix",
+    "Reject undeclared operations at admission rather than treating them as `replace`"
+   ]
+  },
+  {
+   "repo": "OlivierJM/tulia",
+   "commit": "5ce44295e50a3dd34569e56563ad8855be7d3dfb",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0013-ai-advisor.md",
+   "new": "docs/decisions/0014-openrouter-advisor.md",
+   "asks": [
+    "Optional AI advisor",
+    "AI advisor through OpenRouter"
+   ]
+  },
+  {
+   "repo": "Lands-Horizon-Corp/kkk",
+   "commit": "c5465bebcf62789f0e14cc2a3135b251dabc2280",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0016-command-pattern-replay.md",
+   "new": "docs/decisions/0018-opposite-cardinals-neutral.md",
+   "asks": [
+    "Command pattern for input: recorder, replay and moveset notation",
+    "Opposite cardinals resolve to Neutral at the input boundary (roadmap Decision 7)"
+   ]
+  },
+  {
+   "repo": "lhns/matrix-sip-bridge",
+   "commit": "d07627c6a21aa1baf827350b0151ab8aa5a44a44",
+   "folder": "docs/adr",
+   "old": "docs/adr/0004-ami-as-the-sole-asterisk-interface.md",
+   "new": "docs/adr/0008-the-bridge-is-a-sip-endpoint.md",
+   "asks": [
+    "AMI as the sole Asterisk interface, not ARI",
+    "The bridge is a SIP endpoint, not a manager client"
+   ]
+  },
+  {
+   "repo": "cloudbackenddev/adr-j",
+   "commit": "4656c41de28bb33342dcf8918f41bb7e73637a3b",
+   "folder": "doc/adr",
+   "old": "doc/adr/0002-implement-as-Java.md",
+   "new": "doc/adr/0008-use-java-lts-versions.md",
+   "asks": [
+    "Implement as Java",
+    "Use Java LTS Versions"
+   ]
+  },
+  {
+   "repo": "VFPC/VFPC-next",
+   "commit": "4a712706caf5e03ceeb67a7e724fc6740ebdcce4",
+   "folder": "Documentation/docs/adr",
+   "old": "Documentation/docs/adr/ADR-003.md",
+   "new": "Documentation/docs/adr/ADR-005.md",
+   "asks": [
+    "Controller Scope from UKCP Position Coverage",
+    "Validation Scope for Controller Departure Lists"
+   ]
+  },
+  {
+   "repo": "seandavi/2026-penn-epigen-agentic-workshop",
+   "commit": "f59b9d8d423f24d0a7c7a6341dde1e9b32e85e8b",
+   "folder": "adr",
+   "old": "adr/0001-taught-session-ends-at-1400.md",
+   "new": "adr/0007-talk-first-then-a-self-paced-book.md",
+   "asks": [
+    "The taught session ends at 14:00 and hands off",
+    "Talk first, then a self-paced book"
+   ]
+  },
+  {
+   "repo": "fesqvw/simulacity",
+   "commit": "4ad6eea8c5b68e2ffa26f2e56b28da821f21f4c2",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0007-map-geometry.md",
+   "new": "docs/decisions/0009-3d-world.md",
+   "asks": [
+    "Map and geometry: a road graph with polyline segments, and a land grid",
+    "A 3D world, so roads can cross on bridges and in tunnels"
+   ]
+  },
+  {
+   "repo": "randomf/safe-driveway",
+   "commit": "2a3feca94a421c24144b02995394bd1bfdfa7f3a",
+   "folder": "doc/adr",
+   "old": "doc/adr/0001-prototype-hardware.md",
+   "new": "doc/adr/0004-vl53l1x-distance-sensor.md",
+   "asks": [
+    "Prototype hardware for the remote device",
+    "VL53L1X distance sensor"
+   ]
+  },
+  {
+   "repo": "MrMatthewLayton/ntvdmex",
+   "commit": "8e750874113f712d841722494ffa1b5cd872f5da",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0002-intercept-via-wow-registry.md",
+   "new": "docs/decisions/0007-intercept-via-ifeo-debugger.md",
+   "asks": [
+    "Intercept via WOW registry repoint, not binary replacement",
+    "Intercept via IFEO Debugger redirect on ntvdm.exe"
+   ]
+  },
+  {
+   "repo": "DEFRA/mmo-cr-copilot-dashboard",
+   "commit": "2bb62c22335dfb1a3bcacd3f2ca010ce4a4039e9",
+   "folder": "docs/adr",
+   "old": "docs/adr/0002-entra-id-authentication.md",
+   "new": "docs/adr/0006-bearer-only-backend-calls-token-refresh-db-role-mappings.md",
+   "asks": [
+    "Microsoft Entra ID authentication and authorisation",
+    "Bearer-only backend calls, server-side token refresh and database role mappings"
+   ]
+  },
+  {
+   "repo": "therealmodbom/jobadvaisor",
+   "commit": "40b5b8ca0219e70e175f7588f1f27e81b3e4ab49",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0001-git-repository-as-user-data-store.md",
+   "new": "docs/decisions/0010-the-app-commits-and-pushes-the-data-repository.md",
+   "asks": [
+    "Git repository as the user data store",
+    "The app commits and pushes the data repository"
+   ]
+  },
+  {
+   "repo": "kl3inIT/MemoryOS",
+   "commit": "4fe23cfc07c3366311cb88b37f26ba8cbe62a51e",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0003-defer-audit-until-evidence-consumer.md",
+   "new": "docs/decisions/0013-server-authored-audit-evidence.md",
+   "asks": [
+    "Defer audit until an evidence consumer exists",
+    "Server-authored audit evidence"
+   ]
+  },
+  {
+   "repo": "gavindidrichsen/diataxis",
+   "commit": "f80ff71acd9f5b15f90dc7103ab9ebc5e62c9d68",
+   "folder": "docs/adr",
+   "old": "docs/adr/0003-auto-generate-readme-with-document-links.md",
+   "new": "docs/adr/0017-obsidian-not-github-is-now-the-primary-reading-surface.md",
+   "asks": [
+    "Auto-Generate README with Document Links",
+    "Obsidian, not GitHub, is now the primary reading surface"
+   ]
+  },
+  {
+   "repo": "MohammedEl-sayedAhmed/collaborative-autonomous-traffic-clearance",
+   "commit": "61a8bacfb8c23a9c6f869ba7e616aabf6721051d",
+   "folder": "docs/adr",
+   "old": "docs/adr/0005-phase-migration-gym-first.md",
+   "new": "docs/adr/0011-m4-ros2-mechanical-demo.md",
+   "asks": [
+    "Do the learning in the plain simulator first, then a ROS 2 demo",
+    "M4: the ROS 2 Jazzy demo, one simulator plus K car nodes"
+   ]
+  },
+  {
+   "repo": "benoit-gl/coedit",
+   "commit": "44fc5659dcac25f3f42ec05dd1a6f182dbf9571a",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0003-flat-structural-placement.md",
+   "new": "docs/decisions/0011-minimal-indicated-structural-depth.md",
+   "asks": [
+    "Flat structural placement in the collaborative carrier",
+    "Use minimum indicated depth for created and moved runs"
+   ]
+  },
+  {
+   "repo": "CVamsi27/docita",
+   "commit": "0b1b0051e778039bc3bad2d3b021cf0310827728",
+   "folder": "docs/architecture/decisions",
+   "old": "docs/architecture/decisions/0002-opennext-on-cloudflare.md",
+   "new": "docs/architecture/decisions/0012-replace-nextjs-with-vite-spa.md",
+   "asks": [
+    "Deploy apps/app and apps/internal on Cloudflare via OpenNext",
+    "Replace Next.js apps with Vite SPAs on Cloudflare Static Assets"
+   ]
+  },
+  {
+   "repo": "folknor/pbfhogg",
+   "commit": "609ca149b4c557455bd535d7fb49643b2632525a",
+   "folder": "decisions",
+   "old": "decisions/0011-commands-feature-stays-partial.md",
+   "new": "decisions/0031-group-library-features-by-consumer-job.md",
+   "asks": [
+    "The `commands` feature gates dependencies, not the command layer",
+    "Group library features by consumer job"
+   ]
+  },
+  {
+   "repo": "al-dioooo/legoin-docs",
+   "commit": "7197ebf975fcf87a8a43092bbc3bf8031d971789",
+   "folder": "decisions",
+   "old": "decisions/0002-visual-direction.md",
+   "new": "decisions/0003-ballers-style-lego-colors.md",
+   "asks": [
+    "Instruction-Booklet Style with LEGO Red and Yellow",
+    "Ballers-Addict Style in LEGO Colors, with Dela Gothic One and the Name Legoin"
+   ]
+  },
+  {
+   "repo": "mplibunao/dotfiles",
+   "commit": "ba40deff3778537e55dfbc57f6e874ead18c278c",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/003-nixpkgs-branch-for-darwin.md",
+   "new": "docs/decisions/008-nixpkgs-unstable-nix-darwin-master.md",
+   "asks": [
+    "Nixpkgs branch for Darwin",
+    "Move to nixpkgs-unstable + nix-darwin master"
+   ]
+  },
+  {
+   "repo": "Socold/FidusAchates",
+   "commit": "84cea65e5a0f469fdab6f25023af83753a9e7476",
+   "folder": "docs/adr",
+   "old": "docs/adr/0004-fusion-llr-sprt.md",
+   "new": "docs/adr/0007-cusum-and-logistic-fusion.md",
+   "asks": [
+    "Log-likelihood fusion and Wald sequential decision",
+    "CUSUM change detection and logistic-regression fusion"
+   ]
+  },
+  {
+   "repo": "MafLabs38/geminarr",
+   "commit": "bdb4e87f8e53b030ec98ca8f0ef638905aea4402",
+   "folder": "docs/adr",
+   "old": "docs/adr/0003-geminarr-is-a-satellite-that-sends-turns-to-mnemarr-as-a-machine.md",
+   "new": "docs/adr/0012-the-attention-mail-points-to-mnemarr-not-to-the-satellite.md",
+   "asks": [
+    "Geminarr is a satellite that sends turns to Mnemarr as a machine",
+    "The attention mail points to Mnemarr, not to the satellite"
+   ]
+  },
+  {
+   "repo": "Flying-Pig-Labs/jungl3",
+   "commit": "4b41c15abf49af6cecb2206fa8d7ecb2940abaa4",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0004-canonical-platform-vocabulary.md",
+   "new": "docs/decisions/0011-canopy-and-ai-first-dmz.md",
+   "asks": [
+    "Canonical platform vocabulary: Understory, Substrate, DMZ-absorbs-Gallery",
+    "Canopy is the human exposure surface; DMZ is the AI evaluation surface"
+   ]
+  },
+  {
+   "repo": "kotokumu/agentmetry",
+   "commit": "2522d0ada22867dbb180ad15cfd29ac7cc6e5722",
+   "folder": "docs/adr",
+   "old": "docs/adr/0009-desktop-packaging.md",
+   "new": "docs/adr/0010-desktop-build-architecture.md",
+   "asks": [
+    "Cross-Platform Desktop Packaging",
+    "Desktop Build Architecture"
+   ]
+  },
+  {
+   "repo": "carlosrberto/actual-budget-mcp",
+   "commit": "2536cd23719edec53f4e05712aafe6aea90466ca",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0002-supported-node-versions.md",
+   "new": "docs/decisions/0008-one-node-line.md",
+   "asks": [
+    "Supported Node: the LTS lines from 22.12, each one tested",
+    "One supported Node line: 26"
+   ]
+  },
+  {
+   "repo": "fss-fmi/fmi-codes-website-2026",
+   "commit": "c834c595f41ae6652ed6aeb5958efd170329e611",
+   "folder": "docs/adr",
+   "old": "docs/adr/001-raw-sql-no-orm.md",
+   "new": "docs/adr/007-recorded-migrations-runner.md",
+   "asks": [
+    "Raw SQL with an authoritative schema file, no ORM",
+    "Recorded migrations applied on rollout and on demand"
+   ]
+  },
+  {
+   "repo": "oviney/economist-agents",
+   "commit": "19c32c7544af80f742cecbd22fef81870fef7d46",
+   "folder": "docs/adr",
+   "old": "docs/adr/0002-agent-registry-pattern.md",
+   "new": "docs/adr/0012-retire-agent-registry.md",
+   "asks": [
+    "Implement Agent Registry Pattern",
+    "Retire the AgentRegistry Pattern"
+   ]
+  },
+  {
+   "repo": "mariuspopovici/mycda.app",
+   "commit": "c4d1abe32e999e1695161326e3af74beb0d045db",
+   "folder": "docs/decisions",
+   "old": "docs/decisions/0012-segments-during-coexistence.md",
+   "new": "docs/decisions/0013-segments-v2-ranges.md",
+   "asks": [
+    "Segment documents while both apps are in use",
+    "Segments store ranges and metric parameters (version 2)"
+   ]
+  },
+  {
+   "repo": "pearpages/cv",
+   "commit": "b59d54a7b26ab06debc3cacb708b257a4fe2fb0d",
+   "folder": "docs/adr",
+   "old": "docs/adr/0001-project-knowledge-files.md",
+   "new": "docs/adr/0012-work-in-github-issues.md",
+   "asks": [
+    "Project knowledge lives in principles, architecture, decisions, tasks and security",
+    "Work is tracked in GitHub Issues"
+   ]
+  }
+ ],
+ "in force": [
+  {
+   "repo": "badetitou/fluid-coding",
+   "commit": "2d271b575136b3d5effeae1e21acef0e78d70c65",
+   "folder": "docs/decisions/archive",
+   "at_most": 2
+  },
+  {
+   "repo": "avlyubimov/svc-platform",
+   "commit": "760e2a6142b89fc55c470618b03722f826e307a2",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "DFE-Digital/register-trainee-teachers",
+   "commit": "878228af587518aa01e9619f7f352d3ebf9c0f6c",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "MudMonster341/OpenUmbrella",
+   "commit": "8efad35de87e69f3464c3284dbd8fef7c0e5ad5b",
+   "folder": "decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "gergodrazsdik/blokky-specs",
+   "commit": "57c8490f6b1c069128c77b9511a246e227f70458",
+   "folder": "adr",
+   "at_most": 2
+  },
+  {
+   "repo": "hassanprodeveloper/Motionwright",
+   "commit": "7fc4e3ed9ceac9e71e1850c8f2acd0df15cd5eec",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "keshavdubeyy/autose-a3",
+   "commit": "96c5ee3cf9959024d58f05354a0bfd43f1a06c1d",
+   "folder": "architecture/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "Gous0786/RailDSS",
+   "commit": "393ab90d89a54cbf1de22e7fcc5ce568a70e5531",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "celestiaorg/celestia-node",
+   "commit": "3c0bc4ca3c8544c9787998ee325b26d05a3a0c0c",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "BrinsCorp-Tech/zoeplane",
+   "commit": "1437f7abef8ff3e8528aa1b9c6f58877241d652e",
+   "folder": "docs/architecture/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "PaperMtn/claude-compliance-sdk",
+   "commit": "32f87fb8ddcb3b9b4f447e420e38f753ea6ea7fa",
+   "folder": "adr",
+   "at_most": 2
+  },
+  {
+   "repo": "Gauri615/autonomous-enterprise-ai",
+   "commit": "aaa756f40cf059072d68080d38a72dd4f255850a",
+   "folder": "docs/architecture/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "Corporis/Cordis",
+   "commit": "88bb7839f38bb239671a14b39481a344baae0fcb",
+   "folder": "Decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "praxoma/KrishiOx",
+   "commit": "6bd44e4cee23a0a38e999626010cb118400dcfea",
+   "folder": "architecture/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "Flexiana/chachaml",
+   "commit": "9abd6f0555673995188919fcf48e529bdd6e6c49",
+   "folder": "doc/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "zekzekus/stube",
+   "commit": "e8b30b204119a225c290bdbf2fb1cd696ae07b0c",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "sumak-project/sumak-platform",
+   "commit": "4337f7b27f6cb064ae2eaabac1363d0da3821d59",
+   "folder": "architecture/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "kmkrworks/LiteGPT",
+   "commit": "2a6e90dab187be7dd9172c393a506c1f2db6e59d",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "jazzonaut/nightwalk",
+   "commit": "71038dcb266fc300e7cd1dfc89728392292481cb",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "ANUVIK2401/Retail_Intelligence_App",
+   "commit": "b8281eba9a60b6687a21f756bd7ceb41851e8357",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "caselogtech/caselog",
+   "commit": "339b8521f319883d689d330fa49dd0f0b69013ba",
+   "folder": "architecture/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "weiyentan/opencode-gateway",
+   "commit": "376102d3a2716446913e3ad9aa592bb53024780a",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "bigMOTOR/prusa-remote-display",
+   "commit": "62f96b4f9ea4f25e6d11e2da552c8d3bcdd300ff",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "bashmohandes/Javascript",
+   "commit": "29977bf4eb29cd318de3147db5e3a8bfeba545ac",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "mattwynne/yaks",
+   "commit": "fbd635353ed5224e1783a5727defec64f0996cfa",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "alirezabbasi/echel",
+   "commit": "aee36de4d2d1c404fb36e9ad68cc0a920784ee61",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "GalaxyRuler/lughat-althuban",
+   "commit": "8780ed76b2bc8857b6f02af2db6270a912b23c4c",
+   "folder": "decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "epistemer/genx",
+   "commit": "72ddff00e5f81e4610c1c00eba85020869f314df",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "YourNightmareIsOver/TripGenie",
+   "commit": "6b6ee2e195408025035b2270516e256cb9b50253",
+   "folder": "docs/architecture/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "Ferza17/OkNoted",
+   "commit": "5c2ad3931851030d080eef8e76975e553d530f23",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "G-Eskayo/clarity-captions",
+   "commit": "8390aa130ffa2cde7f79fd7c315f89dab1355205",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "Elisabeth56/FarmTwin",
+   "commit": "c9f12b1acdf4707fc0e6d124d94d175594cd7084",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "Control39/portfolio-system-architect",
+   "commit": "afc854fba81b71eaf21b55cafcbcf064ed9c0f2d",
+   "folder": "docs/architecture/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "homoagens/pragma",
+   "commit": "e53eace250a0f6904e44a13db22ab5a1512c51f2",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "khnguyen0211/dev-hub",
+   "commit": "947f3577d4f423e8d1a78fb93659ca39041ff71c",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "evanaddeo/primishealth",
+   "commit": "a689214acef127cb92ca30035adb411e575c1127",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "cool-japan/legalis",
+   "commit": "071089f2d0f809c550d020ea729c444692942011",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "KaushikML/semcache",
+   "commit": "d462b4256670422fa6918389ac2febd893f9ca5c",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "bitol-io/tsc",
+   "commit": "019c9727d095b77dfb1dbc9aa5ce72bda4dc42d2",
+   "folder": "rfcs/approved/odcs-v3.1.0",
+   "at_most": 2
+  },
+  {
+   "repo": "ActiveInferenceInstitute/Generalized_Notation_Notation",
+   "commit": "f238b6e94709260561e8eda03b7c3c0573730016",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "OpenChristianData/open-christian-data",
+   "commit": "a09bef70799ca6bea6199e48fa4bd14c1d723a06",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "BradGroux/ai-dev-days",
+   "commit": "dde1ba1354169de1dfce88ebb59c04b3cd33297d",
+   "folder": "decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "lundybernard/batconf",
+   "commit": "5431c24fd117c144ed249b9ff30a33973ad09574",
+   "folder": "docs/decisions/0000-foundational",
+   "at_most": 2
+  },
+  {
+   "repo": "stefanf81/taskflow-enterprise",
+   "commit": "a514ddb5f29c40bef40ae8fdb6ce9378c58e4f98",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "openkcm/documentation",
+   "commit": "dc54cb3b5a87e2d2379ff3496210a224da34af9b",
+   "folder": "adr",
+   "at_most": 2
+  },
+  {
+   "repo": "opencosmos-ai/opencosmos",
+   "commit": "32b4cdfa48777616696b9b7cb80cc2e4db6b127e",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "alxndr/threadmap",
+   "commit": "ffddc76b19a979f6c3fa1c4d0f9ccf6faf911556",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "EffortlessMetrics/BitNet-rs",
+   "commit": "5834852fdb0ffb8f41ab85edbc25e232c104bcf9",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "poolski/poe2_build_optimiser",
+   "commit": "0c366701897aee8059ee3c1e1af8a06fe3506a09",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "lazydevz-inc/agora",
+   "commit": "73e7d5f91327bd4ca3f587a383296210b6445918",
+   "folder": "docs/architecture/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "rl-lang/rl-lang",
+   "commit": "7f8bdf9ecc066d1ce250ab5b66f8f913dfe18b2d",
+   "folder": "ADR",
+   "at_most": 2
+  },
+  {
+   "repo": "Irs622/nexusai",
+   "commit": "f6c25ef133cb9895604f92239eec9b9dbed48161",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "epistemer/auth",
+   "commit": "8f6b967bd00926a009d3c734ccc4c63f0a9fec54",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "M-O-Othman/Bormagi-coding-assistant",
+   "commit": "9aaaff7c1a05d1ac9bc077ad1edd14c699eaee1c",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "TheFuseLab/VL.Fuse",
+   "commit": "e4805a397368af4e27f4afaf8a6559877ddc96db",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "hariaditya97/minirov",
+   "commit": "eb45bb5d55034e870d57f3f63a89ce4ced03d1d7",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "Amsterdam/meldingen-frontend",
+   "commit": "10e67ef9be4898d33372d35112b56c5a6c2b0c12",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "balcsida/graphnest",
+   "commit": "ae371bff76bca9cff951a2523c84e5e44ad17ebc",
+   "folder": "docs/adr",
+   "at_most": 2
+  },
+  {
+   "repo": "ponderousdev/foreman",
+   "commit": "a6ecf351e86d6049587c48fe73b0a436a28fc31e",
+   "folder": "docs/decisions",
+   "at_most": 2
+  },
+  {
+   "repo": "mbruinoo/fixity-eval",
+   "commit": "fa1d8dbdf7f44300d783130c52770977dbe1248d",
+   "folder": "decisions",
+   "at_most": 2
+  }
+ ]
+}

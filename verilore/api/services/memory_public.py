@@ -592,6 +592,7 @@ def bounded_pack(full: MemoryResponse, budget: int) -> MemoryResponse:
         moved=list(full.moved),
         considered=list(full.considered),
         decided=list(full.decided),
+        written=dict(full.written),
         disagreements=list(full.disagreements),
         truncated=True,
     )

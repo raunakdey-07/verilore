@@ -101,7 +101,7 @@ A decision record says more than its decision. Verilore reads the headings to te
 
 | Under a heading such as | A line there |
 |---|---|
-| `Decision`, `Decision outcome`, `Resolution` | is what a question about the record, or about one it replaced, is answered with first |
+| `Decision`, `Decision outcome`, `Resolution` | is what a question about the record, or about one it replaced, is answered with, as it stands there |
 | `Alternatives considered`, `Considered options`, `Pros and cons of the options`, `Why not Kafka` | was not chosen. It is left out of briefs, checks and answers. "Why did we not use Kafka?" gets it, marked as an option. An option marked `(chosen)` stays |
 | `Context`, `Background`, `Problem` | is how things stood before. `recall` finds it, and a brief leaves it out unless it states a rule |
 
