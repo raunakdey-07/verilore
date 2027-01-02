@@ -19,9 +19,11 @@ A security problem is different: do not open a public issue. See
 git clone https://github.com/raunakdey-07/verilore.git && cd verilore
 uv venv --python 3.13 && . .venv/bin/activate
 uv pip install -e '.[cli,mcp,dev]'
-verilore init        # starts a local PostgreSQL with pgvector (Podman or Docker)
+verilore init
 pytest -q -n 4 --dist loadfile
 ```
+
+`verilore init` starts the PostgreSQL with pgvector that the tests use.
 
 The same steps on macOS, Linux and WSL. uv, which the README installs Verilore
 with, makes the environment and fetches Python 3.13 if you do not have it: a bare

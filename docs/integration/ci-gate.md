@@ -1,8 +1,8 @@
 # Stop a wrong value before it is merged
 
-`verilore check` exits 1 when a file differs from approved memory. In a pull request that
-makes a wrong price, a replaced decision or a banned word a red check, on the line that
-has it, whoever or whatever wrote it. It needs no server, no key and no model.
+`verilore check` exits 1 when a file contradicts an approved line, so a pull request with a
+wrong price or a banned word fails, whoever or whatever wrote it. It needs no server, no key
+and no model.
 
 This workflow reads the approved documents in `policies/` as they are in the pull
 request, and checks every changed Markdown file outside that folder:
@@ -19,10 +19,10 @@ jobs:
     env:
       VERILORE_LEXICAL: "1"   # no model download: `check` does not use one
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pip install verilore
@@ -48,6 +48,6 @@ jobs:
   page.
 - Check the files where a wrong value matters. A changelog and an old post say what was
   true then.
-- `check` compares exact things: values, limits, banned words and lines that were
-  replaced. It does not judge tone or a paraphrase ([limits](../limits.md)), and its
-  report names the rules that a person still has to read for.
+- It stops what it is sure about, and misses some mistakes ([how many](../../README.md#what-is-measured)).
+  It does not judge tone or a paraphrase. Its report names the rules that a person still has to
+  read for.

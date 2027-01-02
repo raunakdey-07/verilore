@@ -2,8 +2,7 @@
 
 These are authored demonstration sources, not claims about Verilore itself.
 Run `python examples/memory_demo.py` from the repository root after installing the
-project and applying migrations. See [the walkthrough](../MEMORY.md) for commands
-and [the public contract](../MEMORY_API.md) for selectors and limits.
+project and running `verilore init`.
 
 | Stage | Temporary working tree | Expected memory observation |
 |---|---|---|

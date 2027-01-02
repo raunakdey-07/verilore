@@ -333,9 +333,9 @@ assert tight.omitted_must == 0, "a required line did not fit: raise max_tokens"
 them were rules, and `brief.omitted_must` how many were under `must`. The last
 two should be zero; when `omitted_must` is not, the brief's last line says so
 ("including 2 marked must") and `verilore brief` warns on its error stream. A
-line that does not fit is passed over, so a shorter line after it is still kept. The ranking shares words, not
-meaning: "money back" does not find a line about "refunds". Put what must always be
-there under `must`, and name things in the task the way the documents name them.
+line that does not fit is passed over, so a shorter line after it is still kept. Put what
+must always be there under `must`, and name things in the task the way the documents name
+them: without the model (`VERILORE_LEXICAL=1`), a line is ranked by shared words alone.
 A line whose `valid_until` has passed is left out and counted in `brief.expired`.
 
 ### Write with your model, checked

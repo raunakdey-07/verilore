@@ -33,7 +33,7 @@ Corpus memory adds a different set of questions:
 question against the archive first and adds ranked live chunks as raw material, so a
 conflicted key arrives as a conflict rather than as the latest writer's text.
 `memory.pack()` remains the exact character-bounded canonical envelope for explicitly
-authored claims. See the [API contract](../../examples/MEMORY_API.md).
+authored claims. See the [API contract](memory-api.md).
 
 ## A concrete evolving corpus, not invented output
 
@@ -55,7 +55,7 @@ reference. Neither agreement nor exact containment independently proves truth.
 Hostile-looking strings in the security fixture remain verbatim source data;
 archiving them is not executing them or proving an LLM can resist them.
 
-Run the [rolled-back demo](../../examples/MEMORY.md#rolled-back-ag-evaluation-demo-m006) to inspect
+Run the [rolled-back demo](memory-walkthrough.md#rolled-back-ag-evaluation-demo-m006) to inspect
 these transitions and execute assertions, without creating a persistent corpus.
 
 ## What the evaluation does—and does not—establish

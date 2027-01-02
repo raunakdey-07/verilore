@@ -78,5 +78,5 @@ echo "Meet the curated Trailhead 2: just 10.4 kg." | verilore check --corpus tra
 | [`brand-memory-adapter`](brand-memory-adapter/) | four functions an app needs to reach Verilore over HTTP with the Python client |
 | [`marketing-campaign-memory`](marketing-campaign-memory/) | the same over plain HTTP, for an app whose organisations must not see each other |
 
-[`MEMORY_API.md`](MEMORY_API.md) is the full contract of the memory operations, and
-[`MEMORY.md`](MEMORY.md) runs a small corpus through seven versions to show it.
+[`memory_demo.py`](memory_demo.py) runs a small project through seven versions
+([its stages](evolving-project/README.md)).
