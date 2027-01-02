@@ -112,8 +112,7 @@ _PROSE_RULES_HINT = (
     "word such as must, never or always; remove `prose: rules` to keep every sentence"
 )
 _PROSE_UNQUOTABLE_HINT = (
-    "a sentence was too long to be one statement, or could not be found whole in "
-    "one archived chunk; shorten it or write it as a bullet"
+    "too long to keep whole as one statement; shorten it or write it as bullets"
 )
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
@@ -512,6 +511,10 @@ def _under(parents: list[str], text: str) -> str:
     return text
 
 
+#: `!!! warning "Before you start"`: MkDocs' note, whose text is indented under it.
+_NOTE = re.compile(r"^\s*(?:!!!|\?\?\?\+?)\s+[\w-]+")
+
+
 def _scan(body: str):
     """Yield `(line_number, line, kind)` for every physical line of the body.
 
@@ -529,8 +532,11 @@ def _scan(body: str):
     lines = body.splitlines()
     in_fence = False
     fence_marker = ""
-    # Four spaces make code, except under a list item, where they make a nested one.
-    in_list = in_nested = False
+    # Four leading spaces make a block of code, but not on the line after a line of text,
+    # and not under a list item, whose text begins `inside` columns in: there they make a
+    # nested item or go on with this one, and code begins four columns further.
+    in_list = in_nested = after_text = in_note = False
+    inside = 0
     index = 0
     while index < len(lines):
         line = lines[index]
@@ -542,6 +548,7 @@ def _scan(body: str):
                 in_fence, fence_marker = True, marker
             elif line.strip().startswith(fence_marker):
                 in_fence, fence_marker = False, ""
+            after_text = False
             yield number, line, "block"
             index += 1
             continue
@@ -550,6 +557,7 @@ def _scan(body: str):
             index += 1
             continue
         if _RULE.match(line) or _DEFINITION.match(line):
+            after_text = False
             yield number, line, "block"
             index += 1
             continue
@@ -563,27 +571,45 @@ def _scan(body: str):
             while index < len(lines) and is_table_row(lines[index]):
                 block.append(lines[index])
                 index += 1
+            after_text = False
             yield number, "\n".join(block), "table"
             continue
         if _TABLE.match(line):
             yield number, line, "block"
             index += 1
             continue
-        item = _ITEM.match(line)
-        deep = line.startswith("    ") or line.startswith("\t")
-        if deep and in_list and (item or (in_nested and line.strip())):
-            in_nested = True
-            yield number, line, "prose"
-            index += 1
-            continue
-        # Four leading spaces is an indented code block.
-        if deep:
+        if _NOTE.match(line):
+            in_note, in_list, after_text = True, False, False
             yield number, line, "block"
             index += 1
             continue
+        item = _ITEM.match(line)
+        deep = line.startswith("    ") or line.startswith("\t")
+        in_note = in_note and (deep or not line.strip())
+        if in_note and (item or not line.startswith(("        ", "\t\t"))):
+            # What a note says is indented to be in it, and is text like any other.
+            yield number, line, "prose"
+            index += 1
+            continue
+        if deep:
+            goes_on = bool(line.strip()) and (
+                (after_text and not item)
+                or (in_list and bool(item or in_nested or _indent(line) < inside + 4))
+            )
+            if goes_on and item:
+                in_nested = True
+                inside = _indent(line) + item.start("text") - item.end("indent")
+            after_text = goes_on
+            yield number, line, "prose" if goes_on else "block"
+            index += 1
+            continue
+        after_text = bool(line.strip())
         in_nested = bool(item and item.group("indent"))
         in_list = bool(item) or (in_list and (not line.strip() or line[:1].isspace()))
+        if item:
+            inside = item.start("text")
         if _HEADING.match(line):
+            after_text = False
             yield number, line, "heading"
             index += 1
             continue
@@ -1206,10 +1232,11 @@ _ABBREVIATIONS = frozenset("e.g i.e etc vs mr mrs ms dr prof no approx inc ltd c
 MIN_PROSE_WORDS = 3
 #: A paragraph with no closing punctuation is read only when it is this long.
 MIN_UNTERMINATED_WORDS = 6
-#: Longer than this is not one statement: it is a run-on, a pasted block or text
-#: with no punctuation, and a claim that long is a paragraph nobody can check
-#: at a glance. It is counted and reported instead.
-MAX_PROSE_WORDS = 60
+#: With no full stop at its end, text longer than this is not one statement: it is a
+#: pasted block or a list with its marks lost. It is counted and reported instead. A
+#: sentence that ends is one statement at any length that fits a chunk: contracts and
+#: policies state their terms in sentences of 60 to 160 words.
+MAX_UNTERMINATED_WORDS = 60
 
 
 def _sentences(paragraph: str) -> list[str]:
@@ -1265,8 +1292,8 @@ def _prose_claims(
     under "## Draft" is a draft like the bullets beside it.
 
     `skipped` counts sentences `rules` mode left out for having no rule word.
-    `unquotable` counts sentences longer than `MAX_PROSE_WORDS`, and sentences
-    not found whole in one archived chunk.
+    `unquotable` counts unfinished ones longer than `MAX_UNTERMINATED_WORDS`, and
+    sentences not found whole in one archived chunk.
     Questions, lead-ins and fragments are neither: nothing was lost.
     """
     skipped = unquotable = 0
@@ -1288,9 +1315,10 @@ def _prose_claims(
             if mode == "rules" and not _PROSE_SIGNAL.search(sentence):
                 skipped += 1
                 continue
-            if len(sentence.split()) > MAX_PROSE_WORDS or not any(
-                sentence in hay for hay in haystacks
-            ):
+            endless = len(sentence.split()) > MAX_UNTERMINATED_WORDS and not (
+                _TERMINATED.search(sentence)
+            )
+            if endless or not any(sentence in hay for hay in haystacks):
                 unquotable += 1
                 continue
             text = " ".join(sentence.split())

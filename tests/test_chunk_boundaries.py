@@ -55,3 +55,16 @@ def test_no_claim_is_lost_to_a_boundary():
     derived, warnings = claims_for(metadata, body, records, path="limits.md")
     assert [w.as_dict() for w in warnings] == []
     assert len(derived["claims"]) == 16
+
+
+def test_an_item_that_begins_early_in_a_long_run_is_not_cut():
+    """Only a boundary past the middle of a chunk was used, and the item after it was cut."""
+    short = "5. " + "We use vendors to run the service, and a list says who they are. " * 8
+    long = "6. " + "The law says what we may do with data you share, and we do only that. " * 10
+    last = "7. The addendum applies when the regulation does."
+    short, long = short.strip(), long.strip()
+    assert len(short) < 600 and len(short) + len(long) > 1200
+    document = "\n".join(["# Terms", "", short, long, last, ""])
+    _, body = parse_markdown(document)
+    chunks = chunk_with_heading_paths(extract_sections_with_paths(body))
+    assert all(any(item in c["text"] for c in chunks) for item in (short, long, last))
