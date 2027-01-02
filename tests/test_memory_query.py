@@ -156,6 +156,19 @@ def test_explicit_time_precedes_question_dates_and_stage(selector, question):
 
 
 @pytest.mark.parametrize(
+    "question",
+    [
+        "How do we stage a private beta on Vercel?",
+        "Who signs off stage 2 of onboarding?",
+        "What does the stage manager do?",
+    ],
+)
+def test_the_word_stage_is_not_a_moment(question):
+    """The first of these is the title of a public decision, and asking for it was refused."""
+    assert memory_query.interpret(MemoryRequest(corpus="test", query=question)).as_of is None
+
+
+@pytest.mark.parametrize(
     "fields,code",
     [
         ({"query": ""}, "invalid_query"),
@@ -164,7 +177,6 @@ def test_explicit_time_precedes_question_dates_and_stage(selector, question):
         ({"query": "Compare 2024-01-01 and 2024-01-02"}, "invalid_timestamp"),
         ({"query": "2024-01-01 versus 2024-01-01"}, "invalid_timestamp"),
         ({"query": "What was used in STAGE b?"}, "invalid_timestamp"),
-        ({"query": "What was used in stage 2?"}, "invalid_timestamp"),
         ({"query": "Which database?", "intent": "temporal"}, "invalid_timestamp"),
         ({"query": "Stage A", "intent": "current"}, "invalid_timestamp"),
         ({"query": "Stage A", "valid_at": CLOCK}, "invalid_timestamp"),
