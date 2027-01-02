@@ -119,11 +119,11 @@ def test_an_amendment_that_says_what_it_amends_leaves_nothing_to_settle(folder, 
 
 def test_the_readme_leads_with_these_uses():
     readme = (EXAMPLES.parent / "README.md").read_text(encoding="utf-8")
-    table = readme[readme.index("### Where it fits") : readme.index("Two approved documents")]
+    table = readme[readme.index("## Where it fits") : readme.index("## What is measured")]
     order = [
         table.index(f"#{anchor}") for anchor in ("decisions-", "handbook-", "protocol-", "trail")
     ]
     assert order == sorted(order)
-    above = readme[: readme.index("### Where it fits")].casefold()
+    above = readme[: readme.index("## Where it fits")].casefold()
     for word in ("channel", "caption", "campaign", "hashtag", "instagram"):
         assert word not in above, word

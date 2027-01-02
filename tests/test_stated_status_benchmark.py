@@ -57,12 +57,17 @@ def test_the_readme_has_the_committed_results():
     assert f"| Verilore | {' | '.join(row)} |" in README
     row = [f"{r['frontmatter filter: served wrongly']} of {r['not in force']}" for r in rounds]
     assert f"| a filter on the frontmatter | {' | '.join(row)} |" in README
-    row = [f"{r['word search: served wrongly']}" for r in rounds]
-    assert f"| a word search over the status | {' | '.join(row)} |" in README
+    for way, name in (("word search", 8), ("longer word search", 17)):
+        row = [f"{r[f'{way}: served wrongly']}" for r in rounds]
+        assert re.search(
+            rf"\| a search for {name} words[^|]*\| {re.escape(' | '.join(row))} \|", README
+        )
     held = [
         sum(r.get(f"{way}: held back wrongly", 0) for r in rounds)
-        for way in ("verilore", "word search")
+        for way in ("verilore", "word search", "longer word search")
     ]
     total = sum(r["in force"] for r in rounds)
-    said = f"Of {total:,} documents in force, Verilore holds back {held[0]} and the word search"
-    assert f"{said} {held[1]}." in re.sub(r"\s+", " ", README)
+    said = (
+        f"Of {total:,} documents in force, Verilore holds back {held[0]} and the two word searches"
+    )
+    assert f"{said} {held[1]} and {held[2]}." in re.sub(r"\s+", " ", README)

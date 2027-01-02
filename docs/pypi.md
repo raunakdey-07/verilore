@@ -4,57 +4,52 @@
 
 **Hold your AI to your docs.**
 
-An AI can't tell your current policy from last year's, a proposal or somebody's notes. In a
-long session it goes on repeating what it read this morning, however often you change it.
+Your AI can answer from an old policy or a draft nobody approved. Verilore reads your docs,
+gives it what is approved now, and checks what it writes.
 
-Point Verilore at the folder you already keep: decisions, policies, prices, specs or brand
-rules, in Markdown, Word, PowerPoint or PDF. It keeps every version, and then it
-
-- **before:** gives the model only the approved lines a task needs, each with its document;
-- **during:** tells a Claude Code or Codex session when a line it was given has changed;
-- **after:** checks what the model wrote, and sends it back with the line it got wrong.
-
-A person decides what is approved. It calls no language model and runs on your machine.
+It reads Markdown, Word, PowerPoint and PDF, and keeps every version. It runs on your machine,
+works with whichever model you use, and sends your documents nowhere.
 
 ## Install
 
 ```bash
 uv tool install --python 3.13 verilore
+verilore init
 ```
 
-Or `pipx install verilore`. It runs on macOS, Linux and WSL 2, with Python 3.11 to 3.14
+Or `pipx install verilore` for the first line. It runs on macOS, Linux and WSL 2, with Python 3.11 to 3.14
 ([how to get uv on each system](https://github.com/raunakdey-07/verilore/blob/main/docs/quickstart.md#your-system)).
-`verilore init` creates its own PostgreSQL in `~/.verilore`, so there is nothing else to
-install; `--database-url` uses one you already run.
 
-## Quickstart
+## Use it
+
+Add your documents, and see what your AI will get from them:
 
 ```bash
-verilore init
-verilore ingest-repo ./handbook --corpus handbook
-verilore recall "How long do customers have to ask for a refund?" --corpus handbook
-verilore brief --corpus handbook --task "Reply to a customer who wants a refund" --max-tokens 500
-verilore check reply.txt --corpus handbook
+verilore ingest-repo ./docs
+verilore brief
 ```
 
-Put your own folder in place of `./handbook`. Something wrong? Run `verilore doctor`.
-In Claude Code or Codex, `verilore hook --corpus handbook --settings` prints the settings that
-[tell a session about changes and check what it writes](https://github.com/raunakdey-07/verilore/blob/main/docs/mcp.md#without-it-asking); `verilore-mcp` serves other MCP clients.
+Connect Claude Code, or [any other agent](https://github.com/raunakdey-07/verilore/blob/main/docs/mcp.md):
 
-From Python:
+```bash
+claude mcp add verilore -- verilore-mcp
+```
+
+Or call it from Python:
 
 ```python
 from verilore import Verilore
 
 client = Verilore("default")
 client.remember("Support answers within one business day.", key="support.sla")
-memory = client.recall("What is the support SLA?").current_memories[0]
-print(f"{memory.claim}  [{memory.status}]")
+print(client.recall("What is the support SLA?").current_memories[0].claim)
 ```
 
-## Links
+## What was measured
 
-- [README](https://github.com/raunakdey-07/verilore#readme): what it is, what it does not do, and what was measured
-- [Integration guide](https://github.com/raunakdey-07/verilore/blob/main/docs/integration/guide.md): wiring it into an app
-- [Changelog](https://github.com/raunakdey-07/verilore/blob/main/CHANGELOG.md)
-- [License: Apache-2.0](https://github.com/raunakdey-07/verilore/blob/main/LICENSE)
+Of 303 outdated or unapproved documents in public projects, it served 28 as current. A filter on
+the status field served 206. A language model then answered no better than with a good search: 38
+of 43 each. Of 65 drafts with one fact wrong, `check` calls 16 wrong and points 42 more to the right
+line ([all figures](https://github.com/raunakdey-07/verilore#what-is-measured)).
+
+[What it does not do](https://github.com/raunakdey-07/verilore#what-it-does-not-do) · [Developer guide](https://github.com/raunakdey-07/verilore/blob/main/docs/integration/guide.md) · [License: Apache-2.0](https://github.com/raunakdey-07/verilore/blob/main/LICENSE)

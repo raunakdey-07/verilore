@@ -58,16 +58,10 @@ def test_the_five_minute_path_still_finds_the_readme_quickstart():
         import cleanroom_quickstart
     finally:
         sys.path.pop(0)
-    assert cleanroom_quickstart.readme_commands()[:8] == [
+    assert cleanroom_quickstart.readme_commands()[:3] == [
         "verilore init",
-        "verilore ingest-repo ./docs/adr --corpus project",
-        'verilore recall "What is the primary datastore?" --corpus project',
-        'verilore remember "The primary datastore is PostgreSQL 16." --corpus project '
-        "--key architecture.datastore --topic-key architecture.datastore",
-        'verilore recall "What is the primary datastore?" --corpus project',
-        'verilore history "" --corpus project',
-        'verilore receipt "What is the primary datastore?" --corpus project -o receipt.json',
-        "verilore verify receipt.json",
+        "verilore ingest-repo ./docs",
+        "verilore brief",
     ]
 
 

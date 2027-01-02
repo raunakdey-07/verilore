@@ -264,7 +264,7 @@ def main() -> None:
     # v0.12.0 is the release for a content team: the README has to show the loop.
     require(readme, r"verilore brief ", "README shows the brief")
     require(readme, r"verilore check ", "README shows the check")
-    require(readme, r"verilore review ", "README shows the review")
+    require(readme, r"verilore review\b", "README shows the review")
     require(readme, r"verilore verify", "README shows offline verification")
     require(release_map, r"\| M015\.2\b.*\| `v0\.9\.0` \|", "M015.2 release mapping")
 
@@ -286,8 +286,10 @@ def main() -> None:
         r"would have made `NO_RELEVANT_MEMORY` depend on",
         "the fast path's reason for rejection",
     )
-    require(readme, r"verilore runtime status", "README says how to check the runtime")
-    require(readme, r"VERILORE_LEXICAL", "README documents the model-free mode")
+    runtime = (ROOT / "docs/runtime.md").read_text(encoding="utf-8")
+    require(readme, r"\(docs/runtime\.md\)", "README links the page about the runtime")
+    require(runtime, r"verilore runtime status", "the page says how to check the runtime")
+    require(runtime, r"VERILORE_LEXICAL", "the page documents the model-free mode")
     # 131 of 157 was v0.8.0's, and the README quoted it as current for five releases.
     require_absent(readme, r"131/157", "the README quotes a figure of v0.8.0 as current")
     # The frozen benchmark's accuracy and its safety invariants are different
@@ -306,8 +308,10 @@ def main() -> None:
     )
 
     # Both examples must keep working, or the first thing a new user copies breaks.
-    require(readme, r"examples/decision-memory/", "README links the decision-memory example")
-    require(readme, r"examples/project-log/", "README links the project-log example")
+    examples = (ROOT / "examples/README.md").read_text(encoding="utf-8")
+    require(readme, r"\(examples/README\.md\)", "README links the examples")
+    require(examples, r"\(decision-memory/\)", "the examples page links decision-memory")
+    require(examples, r"\(project-log/\)", "the examples page links project-log")
 
     # The example's input file is data, not prose, and a blanket `*.md` ignore will
     # silently drop it -- leaving a fresh clone with an example that exits immediately.

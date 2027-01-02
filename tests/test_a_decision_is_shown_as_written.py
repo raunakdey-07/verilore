@@ -169,3 +169,19 @@ def test_what_is_written_is_not_part_of_the_receipt(folder):
     answer = folder.memory.recall("Is a score a pure function of four inputs?")
     assert answer.moved[0].written and '"written":' not in answer.canonical_json()
     assert answer.diagnostics()["moved"][0]["written"] == answer.moved[0].written
+
+
+def test_the_readme_shows_what_the_example_folder_answers(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from verilore import Verilore
+    from verilore.cli.render import render_recall
+
+    monkeypatch.setenv("VERILORE_LEXICAL", "1")
+    root = Path(__file__).resolve().parents[1]
+    client = Verilore(f"example-{tmp_path.name}", runtime=False)
+    client.sync(str(root / "examples" / "decisions"))
+    shown = render_recall(client.memory.recall("Do we use MySQL?"))
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    example = readme.split('"Do we use MySQL?"')[1].split("```text\n")[1].split("\n```")[0]
+    assert shown.startswith(example)

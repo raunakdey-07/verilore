@@ -78,6 +78,12 @@ def test_every_snippet_names_the_server_and_its_environment():
     assert seen == 3, f"expected one snippet per client, found {seen}"
 
 
+def test_the_one_line_that_connects_an_agent_is_the_same_everywhere():
+    line = "claude mcp add verilore -- verilore-mcp"
+    for page in ("docs/mcp.md", "site/index.html"):
+        assert line in (DOC.parents[1] / page).read_text(encoding="utf-8"), page
+
+
 def test_the_server_finds_the_database_that_init_wrote(tmp_path):
     """What the page promises: with no `DATABASE_URL`, `verilore-mcp` reads `init`'s file."""
     (tmp_path / "config.toml").write_text('database_url = "postgresql://init@localhost:1/x"\n')
