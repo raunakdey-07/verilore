@@ -74,6 +74,7 @@ h1 em { font-style: normal; color: var(--accent); }
 h2 { margin: 0; font-size: clamp(25px, 2.5vw, 32px); line-height: 1.2; font-weight: 600; letter-spacing: -0.022em; color: var(--strong); text-wrap: balance; }
 .lead { margin: 8px 0 0; max-width: 680px; font-size: 17px; line-height: 1.6; color: var(--muted); text-wrap: pretty; }
 .note { margin: 0; font-size: 14px; line-height: 1.6; color: var(--faint); }
+.narrow { display: none; }
 .note a, .lead a { color: var(--body); border-bottom: 1px solid rgba(255,255,255,0.22); }
 .note a:hover, .lead a:hover { color: #FFF; }
 @media (min-width: 900px) {
@@ -158,6 +159,47 @@ footer { margin-top: var(--gap); border-top: 1px solid rgba(255,255,255,0.07); }
 footer .wrap { padding-top: 32px; padding-bottom: 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--faint); }
 footer nav { display: flex; gap: 24px; flex-wrap: wrap; }
 
+/* A phone is no terminal. It shows what each run found, as text. */
+@media (max-width: 640px) {
+  :root { --gap: 56px; }
+  .hero { padding-top: 28px; }
+  .hero > h1, .hero-lead { text-align: center; margin-left: auto; margin-right: auto; }
+  .hero .actions { justify-content: center; }
+  .hero-lead, .lead { font-size: 16px; line-height: 1.55; }
+  .narrow { display: inline; }
+  .js pre.run { font-family: var(--sans); font-size: 15px; line-height: 1.5; white-space: normal; }
+  .js pre.run .ln { display: block; margin-top: 7px; }
+  .js pre.run .ln:empty { margin: 0; }
+  .js pre.run .ln.new { margin-top: 14px; }
+  .js pre.run .wide { display: none; }
+  .js pre.run .cmd { margin: 0 0 16px; padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,0.05); color: var(--strong); }
+  .js pre.run .file, .js pre.run .ref { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+  .js pre.run .ref { display: block; }
+  .js pre.run .bad { margin: 0; padding: 0; }
+  .js pre.run .ln.new.bad { padding-top: 10px; border-top: 1px solid var(--line); }
+  .js pre.run .bad + .ln { margin: 0 0 10px; }
+  .js pre.run .bad:not(.new) + .ln { margin: 0; }
+  .js pre.run .fix { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 18px; }
+  .fix s { color: var(--old); text-decoration-thickness: 1px; }
+  .fix b { font-weight: 500; color: var(--accent); }
+  .fix b::before { content: "\2192"; margin-right: 10px; color: var(--dim); }
+  .ban b { color: var(--body); }
+  .ban b::before { display: none; }
+  .js pre.said-to .ln:first-child { margin-top: 0; color: var(--muted); }
+  .found { margin-top: 16px; }
+  .found > div { padding: 12px 0; }
+  .found dd { grid-template-columns: 1fr auto; gap: 0 14px; padding: 3px 0; }
+  .found dd i { grid-row: 1; grid-column: 2; }
+  .found dd span { display: none; }
+  .found .own dd span { display: block; grid-column: 1 / -1; }
+  #session .term, .results { margin-top: 18px; }
+  .results { gap: 30px; }
+  .results + .lead { margin-top: 24px; }
+  .for { margin-top: 32px; font-size: 16px; color: var(--muted); }
+  #shell { display: none; }
+  .step { padding-top: 12px; padding-bottom: 16px; }
+  .step pre { font-size: clamp(11px, 3.1vw, 13.5px); }
+}
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
@@ -207,7 +249,7 @@ footer nav { display: flex; gap: 24px; flex-wrap: wrap; }
 Needs a reviewer: check cannot test this 1 rule exactly.
 - Never promise a refund before the payments team has checked the order.  [policies/refunds.md]</pre></div>
     </div>
-    <p class="note">Real output. The company is made up, and <a href="https://github.com/raunakdey-07/verilore/tree/main/examples/handbook">its handbook is yours to try</a>.</p>
+    <p class="note">Real output<span class="narrow">, shortened for this screen</span>. The company is made up, and <a href="https://github.com/raunakdey-07/verilore/tree/main/examples/handbook">its handbook is yours to try</a>.</p>
   </div>
 </section>
 
@@ -320,6 +362,7 @@ Needs a reviewer: check cannot test this 1 rule exactly.
 <script>
 (function () {
   'use strict';
+  document.documentElement.classList.add('js');
 
   // Real output, recorded by scripts/site_record.py from the commands it
   // names on examples/handbook. tests/test_site.py re-runs them and fails
@@ -349,21 +392,69 @@ Needs a reviewer: check cannot test this 1 rule exactly.
     parent.appendChild(document.createTextNode(text.slice(at)));
   }
 
+  // One line of output, its parts named, so that a phone can leave out what only a
+  // wide terminal has room for: ids, hashes, indents.
+  function line(text) {
+    var cls = /^ {3}(source|time): |^Ask for the basis|^clear answer/.test(text) ? 'meta' + (/^ {3}source/.test(text) ? ' file' : '')
+      : /^- The draft |^\d+ problem\(s\)/.test(text) ? 'bad'
+      : /^ *[\w\/.-]+\.md$/.test(text) ? 'file' : '';
+    if (/^ {3}time: |^clear answer/.test(text)) cls += ' wide';
+    if (/^- The draft |^[^ ]+\.md$|^Not included|^ {2}Now: /.test(text)) cls += ' new';
+    var row = el('span', ('ln ' + cls).trim());
+    // A finding, as a phone shows it: what the draft says, and what it should say.
+    var found = text.match(/^- The draft (?:says (.+?) where approved memory says (.+?) \(|uses "(.+?)", which)/);
+    if (found) {
+      var short = el('span', 'narrow fix');
+      short.appendChild(el('s', '', found[1] || found[3]));
+      short.appendChild(el('b', '', found[2] || 'banned'));
+      if (found[3]) short.className += ' ban';
+      row.appendChild(short);
+      row.appendChild(el('span', 'wide', text));
+      return row;
+    }
+    if (/^ +rule: |^\d+ problem/.test(text)) cls = 'wide-text';
+    var parts = text.match(/^(\s*(?:rule: |source: |- )?)(.*?)(?:( +)(\[)([^\],]+)((?:, \w+)?\])|( @ \w+ \(claim \w+\)))?$/);
+    row.appendChild(el('span', 'wide', parts[1]));
+    row.appendChild(cls === 'wide-text' ? el('span', 'wide', parts[2]) : document.createTextNode(parts[2]));
+    if (parts[5]) {
+      row.appendChild(el('span', 'wide', parts[3] + parts[4]));
+      row.appendChild(el('span', 'ref', parts[5]));
+      row.appendChild(el('span', 'wide', parts[6]));
+    }
+    if (parts[7]) row.appendChild(el('span', 'wide', parts[7]));
+    return row;
+  }
+  // What follows the result itself (rules for a person, lines nearby) needs the room too.
+  function lines(pre, text) {
+    var rest = false;
+    text.split('\n').forEach(function (one) {
+      if (pre.firstChild) pre.appendChild(document.createTextNode('\n'));
+      var row = line(one);
+      rest = rest || /^Needs a reviewer|^Also near/.test(one);
+      if (rest) row.classList.add('wide');
+      pre.appendChild(row);
+    });
+  }
+
   // One run: the command, then its output exactly as printed.
   function fill(pre, run, marks) {
     pre.textContent = '';
-    var line = el('span', 'cmd');
-    line.appendChild(el('span', 'acc', '$ '));
-    marked(line, run.cmd, marks);
-    pre.appendChild(line);
-    run.out.split('\n').forEach(function (text) {
-      pre.appendChild(document.createTextNode('\n'));
-      var cls = /^ {3}(source|time): |^Ask for the basis|^clear answer/.test(text) ? 'meta'
-        : /^- The draft |^\d+ problem\(s\)/.test(text) ? 'bad' : '';
-      pre.appendChild(cls ? el('span', cls, text) : document.createTextNode(text));
-    });
+    var cmd = el('span', 'cmd ln');
+    // What a person wrote in it, a draft or a question, and the shell around that.
+    var said = run.cmd.match(/^(.*?['"])(.*?)(['"](?: .*)?)$/);
+    cmd.appendChild(el('span', 'acc wide', '$ '));
+    cmd.appendChild(el('span', 'wide', said[1]));
+    marked(cmd, said[2], marks);
+    cmd.appendChild(el('span', 'wide', said[3]));
+    pre.appendChild(cmd);
+    lines(pre, run.out);
     return pre;
   }
+  document.querySelectorAll('pre.said-to').forEach(function (pre) {
+    var text = pre.textContent;
+    pre.textContent = '';
+    lines(pre, text);
+  });
 
   // ---------------------------------------------------- recorded runs ----
   var DOES = {
@@ -413,7 +504,7 @@ Needs a reviewer: check cannot test this 1 rule exactly.
     }[installer];
     return [
       { title: installer === 'uv' ? 'install' : 'install · Python 3.11 to 3.14', lines: [install, 'verilore init'] },
-      { title: 'add your docs, and see what your AI will get', lines: ['verilore ingest-repo ./docs', 'verilore brief'] },
+      { title: 'add your docs, see what it read', lines: ['verilore ingest-repo ./docs', 'verilore brief'] },
       { title: 'connect Claude Code', lines: ['claude mcp add verilore -- verilore-mcp'] }
     ];
   }
