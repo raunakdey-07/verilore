@@ -1,0 +1,819 @@
+{
+ "scored once": {
+  "old": {
+   "asked": 50,
+   "named": 44,
+   "without the note": 13
+  },
+  "new": {
+   "asked": 50,
+   "named": 40,
+   "without the note": 9
+  }
+ },
+ "pairs": [
+  {
+   "repo": "0spura/workctl",
+   "commit": "651446ff71d0ed7cb5715d9ad1e42ae6b60b4c3e",
+   "old": "docs/adr/0010-automatic-issue-labels.md",
+   "new": "docs/adr/0015-provider-neutral-decision-model-package.md",
+   "ask": "Opt-in automatic Jev labels for issue writes",
+   "said by": "new"
+  },
+  {
+   "repo": "37108/tsumugu",
+   "commit": "3358a53330d207615ce61f4f11e00105338d4fe2",
+   "old": "docs/decisions/0003-live-reload-script-policy.md",
+   "new": "docs/decisions/0004-client-side-search.md",
+   "ask": "Live reload and the one script Tsumugu ships",
+   "said by": "new"
+  },
+  {
+   "repo": "aaltaay/Nova",
+   "commit": "34121a51d393e197e2619a50ec521d97893ff7a8",
+   "old": "architecture/decisions/026-performance-recorder.md",
+   "new": "architecture/decisions/045-orders-refuse-a-stale-view.md",
+   "ask": "Performance recorder: who used the time, not only how late it was",
+   "said by": "new"
+  },
+  {
+   "repo": "academind/video-editing",
+   "commit": "24b83cccb55a4284086e7663b9490763cc30b35a",
+   "old": "adrs/0009-premultiplied-alpha.md",
+   "new": "adrs/0033-feather-blend.md",
+   "ask": "Premultiplied alpha throughout the render",
+   "said by": "old"
+  },
+  {
+   "repo": "AdityaRaj212/sqlwarden",
+   "commit": "fc0a9c3a341243b0a8a3a959aca1abca3f9a8f24",
+   "old": "docs/adr/0037-kimi-k2-5-joins-the-candidates.md",
+   "new": "docs/adr/0038-version-1s-chain-stays-the-default.md",
+   "ask": "Kimi K2.5 joins the candidates, and the chain is chosen by accuracy and cost",
+   "said by": "old"
+  },
+  {
+   "repo": "AlessandroCipolletti/AuthVora",
+   "commit": "ee173e8cfdd3fd92817e609492862ed28b8fd8d0",
+   "old": "adr/0020-github-and-apple.md",
+   "new": "adr/0022-apple-token-email.md",
+   "ask": "GitHub and Apple",
+   "said by": "new"
+  },
+  {
+   "repo": "alexey-bachmanov/hearth-vtt",
+   "commit": "9887d4eb5c167011fe1812965ef902f799eca323",
+   "old": "docs/decisions/004-gameengine-class-architecture.md",
+   "new": "docs/decisions/011-engine-facade-and-dsl-reversal.md",
+   "ask": "GameEngine as Concrete Class with Embedded RulesetRuntime",
+   "said by": "old"
+  },
+  {
+   "repo": "alexnodeland/reflexr",
+   "commit": "6ecff22fdc159f3e6d6e1781905e54f8610cdc52",
+   "old": "docs/adr/0029-metric-detail-through-sdk-views.md",
+   "new": "docs/adr/0045-scores-on-evalr.md",
+   "ask": "Metric detail through SDK views, and the OpenTelemetry and Langfuse adapters",
+   "said by": "old"
+  },
+  {
+   "repo": "Aricato15/Archeion",
+   "commit": "a16fa1935935bf4d2aabb9e0d0ade18658c820c5",
+   "old": "docs/decisions/0019-code-studies.md",
+   "new": "docs/decisions/0027-groups-with-a-home-and-promotion.md",
+   "ask": "Code studies, as dated snapshots in the registry",
+   "said by": "old"
+  },
+  {
+   "repo": "arrobabeto/binflow",
+   "commit": "c6fab6aaefeaa96cfe9fbef576b45e3e985beba4",
+   "old": "docs/adr/0040-destructive-content-capabilities.md",
+   "new": "docs/adr/0041-defer-delete-blog-redirects.md",
+   "ask": "Destructive content capabilities (delete project)",
+   "said by": "new"
+  },
+  {
+   "repo": "atassis/kde-mcp",
+   "commit": "133944cec53a2d433632a7400fc426de81c24cd5",
+   "old": "docs/adr/0009-phase-3-6-implementation-shape.md",
+   "new": "docs/adr/0010-cancel-ux-tray-and-hotkey.md",
+   "ask": "Phase 3–6 implementation shape",
+   "said by": "old"
+  },
+  {
+   "repo": "balcsida/graphnest",
+   "commit": "ae371bff76bca9cff951a2523c84e5e44ad17ebc",
+   "old": "docs/adr/0017-supply-chain-inventory.md",
+   "new": "docs/adr/0020-runtime-inventory-and-advisories.md",
+   "ask": "Supply-Chain Inventory From Preserved SBOM Observations",
+   "said by": "old"
+  },
+  {
+   "repo": "BLSQ/snt-stratification",
+   "commit": "37e2fef4b429e47e7df6fce0ff05a578a9467cdf",
+   "old": "docs/decisions/0045-how-the-new-templates-are-published.md",
+   "new": "docs/decisions/0050-merge-and-release-restricted-in-github.md",
+   "ask": "How the new templates are published",
+   "said by": "old"
+  },
+  {
+   "repo": "bodyionita/PSB-docs",
+   "commit": "d02947045f630333c28e04f7692fb72d80ce0f36",
+   "old": "adr/001-vault-on-vps-with-git-backup.md",
+   "new": "adr/026-graph-native-storage-obsidian-removed.md",
+   "ask": "Vault lives on the VPS; git is backup, history and the Obsidian bridge",
+   "said by": "new"
+  },
+  {
+   "repo": "bounded-dev/bounded",
+   "commit": "9c6515d8944ad1695e739fefbe48e2d31d883c09",
+   "old": "docs/adr/2026-019-prereqs-pack.md",
+   "new": "docs/adr/2026-027-prereqs-status-band.md",
+   "ask": "019: The prerequisites pack, `bounded/prereqs`: an action needs a delegation that succeeded over unchanged files",
+   "said by": "old"
+  },
+  {
+   "repo": "Capsulsaurus/Capsule",
+   "commit": "c325754d1dfb2aec4337fdaf06722e22012e3e71",
+   "old": "adr/0018-export-archives-are-written-with-zip-and-read-with-rc-zip.md",
+   "new": "adr/0055-archives-are-read-with-zips-directory-parser.md",
+   "ask": "Export archives are written with `zip` and read with `rc-zip`",
+   "said by": "new"
+  },
+  {
+   "repo": "CarlosGude/integrationEngine",
+   "commit": "98bcb3773798e96d8772072bb36eacfab4833567",
+   "old": "docs/adr/0009-inbound-webhooks.md",
+   "new": "docs/adr/0014-no-vendor-integrations-in-the-bundle.md",
+   "ask": "Inbound Webhooks: Design and Parser Contract",
+   "said by": "new"
+  },
+  {
+   "repo": "chinkan/RustFox",
+   "commit": "df9640173144b37d42fc235dcb47a1c54556ca47",
+   "old": "docs/adr/0041-mcp-custom-form-and-presets.md",
+   "new": "docs/adr/0042-setup-wizard-optional-exa.md",
+   "ask": "Portal MCP presets and Custom HTTP form",
+   "said by": "old"
+  },
+  {
+   "repo": "cpmorton/daily-driver-os",
+   "commit": "290dc139481519f9ad2ce83ca122e6294a225676",
+   "old": "docs/decisions/0005-accounts-and-access.md",
+   "new": "docs/decisions/0018-provisioning-seed-stick.md",
+   "ask": "Accounts: root locked, localadmin local-only, no password in the image",
+   "said by": "new"
+  },
+  {
+   "repo": "Daldek/Hydrograf",
+   "commit": "b176bf77978745956a431a8a7b85f4de65857d9f",
+   "old": "docs/decisions/0065-nogat-visual-identity-and-archiwista-shell.md",
+   "new": "docs/decisions/0092-the-map-on-maplibre-gl-js.md",
+   "ask": "Nogat visual identity and Archiwista's shell instead of glassmorphism panels",
+   "said by": "new"
+  },
+  {
+   "repo": "darkhonor/maknae",
+   "commit": "cffeacbc90aa58d8af688da04c3954728cc99ae2",
+   "old": "design/adr/ADR-0028-per-user-model-providers-and-kernel-blind-credentials.md",
+   "new": "design/adr/ADR-0038-the-egress-daemon-mints-trust-plane-credentials.md",
+   "ask": "Per-user model providers with kernel-blind credentials",
+   "said by": "new",
+   "changed_since": true
+  },
+  {
+   "repo": "dbracewell/Asterism",
+   "commit": "346de84a90561f1701a8c75bbe1ca84c1c03e349",
+   "old": "docs/adr/0049-topic-mastery.md",
+   "new": "docs/adr/0067-progress-panel.md",
+   "ask": "Topic mastery",
+   "said by": "old"
+  },
+  {
+   "repo": "dereknex/immune-brain",
+   "commit": "e1c770df4f22384148c899369e9b643859f0aa6b",
+   "old": "docs/adr/0030-marker-keyed-review-dispatch.md",
+   "new": "docs/adr/0037-authority-review-cli-stage.md",
+   "ask": "Marker-Keyed Review Dispatch",
+   "said by": "old"
+  },
+  {
+   "repo": "Dezoxy/notification-digest",
+   "commit": "a01eee458d0f0640540187880a03873f62cc1241",
+   "old": "docs/architecture/decisions/0013-serve-the-digest-to-chatgpt-through-an-mcp-connector.md",
+   "new": "docs/architecture/decisions/0015-serve-the-positions-and-patreon-lanes-through-the-mcp-connector.md",
+   "ask": "Serve the digest to ChatGPT through an MCP connector",
+   "said by": "new"
+  },
+  {
+   "repo": "dgloeckner/clubbar",
+   "commit": "41533775d142d162bea417260fe871e68f2110d1",
+   "old": "adr/0036-iban-encryption-sealed-box.md",
+   "new": "adr/0048-shared-symmetric-crypto-abstraction.md",
+   "ask": "IBAN Encryption at Rest with libsodium Sealed Boxes",
+   "said by": "new"
+  },
+  {
+   "repo": "DTN-Postmaster/dtnpm",
+   "commit": "55e2c55880eba5ab0ae11d741ea0ba075e995888",
+   "old": "adr/0004-design-dtnquery-utility.md",
+   "new": "adr/0022-security-hardening-and-cra-compliance.md",
+   "ask": "Design and Strategy for `dtnquery` Utility",
+   "said by": "old"
+  },
+  {
+   "repo": "dvchinx/countersign",
+   "commit": "5adcca4e4ab08e692bbe09e3a5bed31bf31820b2",
+   "old": "docs/adr/0007-starter-defaults.md",
+   "new": "docs/adr/0021-require-receipt-keys.md",
+   "ask": "Starter defaults: generated keys, in-memory receipts, one stream per instance",
+   "said by": "new"
+  },
+  {
+   "repo": "EvrynInc/_evryn-meta",
+   "commit": "6dd583b7a70ae88856e82cd8a5b806dcc49d656c",
+   "old": "docs/decisions/019-matching-cascade-pipeline.md",
+   "new": "docs/decisions/027-profile-architecture-simplification.md",
+   "ask": "Matching Cascade Pipeline",
+   "said by": "old"
+  },
+  {
+   "repo": "fgbm/restichub",
+   "commit": "a41b03df3be46350db4bccb4e1eb2eda0d0f6808",
+   "old": "design/adr/0023-control-plane-core.md",
+   "new": "design/adr/0025-installation-wide-user-accounts.md",
+   "ask": "Control plane core: storage, authentication and secret format",
+   "said by": "old"
+  },
+  {
+   "repo": "G-Eskayo/clarity-captions",
+   "commit": "8390aa130ffa2cde7f79fd7c315f89dab1355205",
+   "old": "docs/adr/0014-bundle-diarizer-models-in-the-app.md",
+   "new": "docs/adr/0029-models-download-as-packs.md",
+   "ask": "Speaker-diarization models ship inside the app",
+   "said by": "new"
+  },
+  {
+   "repo": "Gabrielgvl/herdr-tools",
+   "commit": "3c2ad2440035138ff89e3d614845991358ca0b23",
+   "old": "docs/decisions/004-direct-prompt-steering.md",
+   "new": "docs/decisions/013-prompt-submission-acknowledgement.md",
+   "ask": "Steer by direct prompt submission",
+   "said by": "old"
+  },
+  {
+   "repo": "grga1349/open-camera-mouse",
+   "commit": "88db5ca3b33f808780498782b859097141e89f5f",
+   "old": "docs/architecture/decisions/0006-favor-2018-behavior-where-practical.md",
+   "new": "docs/architecture/decisions/0014-recenter-on-display.md",
+   "ask": "Favor Camera Mouse 2018 behavior where practical",
+   "said by": "new"
+  },
+  {
+   "repo": "gtsulaia09/navWeather",
+   "commit": "6c594bab02344fc06dcb1410881cef23d86f2616",
+   "old": "docs/architecture/decisions/ADR-003-client-engines-thin-edge.md",
+   "new": "docs/architecture/decisions/ADR-013-trip-planner.md",
+   "ask": "Deterministic engines in shared TypeScript; thin edge API",
+   "said by": "new"
+  },
+  {
+   "repo": "Heiberg-Industries/lares",
+   "commit": "55416fcdc73130d57b2be4020a231aca7c33ff5f",
+   "old": "docs/decisions/0017-the-vault.md",
+   "new": "docs/decisions/0018-learning-and-dreaming.md",
+   "ask": "The Vault: one name, one writable home per piece of knowledge",
+   "said by": "new"
+  },
+  {
+   "repo": "heinergiehl/agentic-chatbot-filament-docs",
+   "commit": "1032110ea6846ff9a036d94a8b178ac3ad97a5cb",
+   "old": "adr/0043-agent-safety-settings.md",
+   "new": "adr/0044-strict-topic-scope-gate.md",
+   "ask": "Agent Safety settings replace guardrail policies",
+   "said by": "new"
+  },
+  {
+   "repo": "hiro-o918/rinkaku",
+   "commit": "b66b7ef1cd7022fb8dd7fc626108a82ec2b6f628",
+   "old": "docs/adr/0020-tui-interaction-model-v2.md",
+   "new": "docs/adr/0072-diff-pane-raw-hunk-order-not-per-symbol-sections.md",
+   "ask": "TUI interaction model v2: focus, default diff, selection-scoped content, and a help overlay",
+   "said by": "old"
+  },
+  {
+   "repo": "hmerrett/retro-hardware-database",
+   "commit": "6a8a6e7c09ddb9bb2399d8cdd36aa64dacb25555",
+   "old": "adr/0055-a-motherboard-whose-own-tests-pass-is-verified.md",
+   "new": "adr/0056-verified-leaves-out-the-clocks-battery-and-is-a-blue-check.md",
+   "ask": "A motherboard whose own tests pass is verified",
+   "said by": "old"
+  },
+  {
+   "repo": "hvess/diff-loop",
+   "commit": "67abf10193738ab1fdcf5865213433203d091a1c",
+   "old": "docs/adr/0036-comments-questions-and-suggestions.md",
+   "new": "docs/adr/0037-a-comments-kind-is-one-enum.md",
+   "ask": "Comments, questions and suggestions",
+   "said by": "old"
+  },
+  {
+   "repo": "imaustink/aktis",
+   "commit": "2843e31704cd4749b796e88dec1da8062b319bff",
+   "old": "docs/adr/0030-authorization-preflight-outside-the-llm.md",
+   "new": "docs/adr/0031-principal-establishing-account-link.md",
+   "ask": "Authorization is a deterministic pre-flight the orchestrator owns, and the LLM can neither decide it nor see credentials",
+   "said by": "old"
+  },
+  {
+   "repo": "ioandev/zantiflow",
+   "commit": "1234f0b8addaf687d83eda74ead4722f4c96956f",
+   "old": "adrs/0023-documentation-site-starlight.md",
+   "new": "adrs/0048-docs-site-containerized-deploy.md",
+   "ask": "Documentation site: Starlight (Astro) in `docs/`",
+   "said by": "old"
+  },
+  {
+   "repo": "ioc-project/enforcement-proxy",
+   "commit": "0f0200f21a499c8a2846f7d160847ba387ef28b6",
+   "old": "docs/decisions/0037-istio-is-the-first-automatic-kubernetes-injection-substrate.md",
+   "new": "docs/decisions/0044-automatic-adapter-discovery-and-continuous-reconciliation.md",
+   "ask": "Istio is the first automatic Kubernetes injection substrate",
+   "said by": "new"
+  },
+  {
+   "repo": "iskburcin/revion",
+   "commit": "035d6f61f4356078f44d5882db20ac9be3362a63",
+   "old": "docs/adr/0002-static-export-github-pages.md",
+   "new": "docs/adr/0027-launch-seo-and-local-visibility.md",
+   "ask": "Phase 1 as a static export on GitHub Pages",
+   "said by": "new"
+  },
+  {
+   "repo": "ismetcahangirov/tezUsta",
+   "commit": "8403eec02e5fd89549ababf847fed4fdd50af1f8",
+   "old": "docs/decisions/ADR-0055-search-radar-and-arrival-promise.md",
+   "new": "docs/decisions/ADR-0068-cancellation-rules.md",
+   "ask": "The search radar and the arrival promise",
+   "said by": "old"
+  },
+  {
+   "repo": "iterabloom/hypergumbo",
+   "commit": "ad7c5e426cea227e7a63bd8aee1c93b24b29142c",
+   "old": "docs/adr/0005-sketch-budget-allocation.md",
+   "new": "docs/adr/0039-confidence-separation.md",
+   "ask": "Sketch Budget Allocation and Section Composition",
+   "said by": "old"
+  },
+  {
+   "repo": "ithaka-dev/verity-foundation",
+   "commit": "bb165dc79f4f458bc5b30490324cdb221302799d",
+   "old": "docs/decisions/0023-licences-are-per-unit.md",
+   "new": "docs/decisions/0024-instance-binding-is-on-chain.md",
+   "ask": "Licences are per-unit, and an instance binds to one",
+   "said by": "new"
+  },
+  {
+   "repo": "ItIsMixian/Orrery",
+   "commit": "f36659730af7e84171a7f5b415966fb92412a0d0",
+   "old": "docs/decisions/0001-project-orrery-self-hosting.md",
+   "new": "docs/decisions/0015-orrery-brand-and-compatibility-contract.md",
+   "ask": "Project Orrery 使用自身权威模型管理开发",
+   "said by": "new"
+  },
+  {
+   "repo": "itsh-neumeier/talkops",
+   "commit": "5e7a5e1ef55ad60a235c188dc4444df910d4c699",
+   "old": "docs/adr/0005-job-queue-postgres.md",
+   "new": "docs/adr/0030-transcription-jobs-control.md",
+   "ask": "Job-Queue in PostgreSQL statt eigenem Broker",
+   "said by": "new"
+  },
+  {
+   "repo": "ivanmaierg/verbum",
+   "commit": "a92bf6259e465bcc3435169c2a6648d82fb5e07f",
+   "old": "docs/decisions/0001-runtime-and-tui-stack.md",
+   "new": "docs/decisions/0011-effect-and-effect-ui.md",
+   "ask": "Runtime and TUI stack",
+   "said by": "new"
+  },
+  {
+   "repo": "JamesMorales04/software-factory",
+   "commit": "3ff66f3a3e7aadd671d3760b141d54dbeae9c85e",
+   "old": "docs/architecture/decisions/ADR-0030-global-access-revocation-and-legacy-token-cleanup.md",
+   "new": "docs/architecture/decisions/ADR-0028-device-pairing-approval-boundary.md",
+   "ask": "Global access revocation and legacy token cleanup",
+   "said by": "new"
+  },
+  {
+   "repo": "jbruns/tv",
+   "commit": "76fafcb01fdc9c8daf53fbc1b31c5474efc888b9",
+   "old": "docs/adr/0025-the-remote-sends-keys-to-whatever-the-display-is-showing.md",
+   "new": "docs/adr/0026-the-remote-runs-an-open-source-launcher.md",
+   "ask": "The Remote sends keys to whatever the Display is showing",
+   "said by": "old"
+  },
+  {
+   "repo": "jcabiles/openrct2-analytics",
+   "commit": "4b448e2768d65894855c19a0fc4c09a591a45177",
+   "old": "docs/adr/0013-one-duckdb-file-per-environment.md",
+   "new": "docs/adr/0017-data-set-from-the-command-line-and-safe-warehouse-paths.md",
+   "ask": "one DuckDB file per environment, published by renaming an audited candidate",
+   "said by": "old"
+  },
+  {
+   "repo": "jonphillips/galavant",
+   "commit": "3cf12d1334ca467c7b3d84b07f38e0931b730746",
+   "old": "docs/decisions/0036-recommendation-handoff.md",
+   "new": "docs/decisions/0052-chat-access-over-mcp.md",
+   "ask": "Recommendation handoff — candidate places from an external-LLM round-trip, on a lifted handoff core",
+   "said by": "new"
+  },
+  {
+   "repo": "karpatkey/onchain-accounting",
+   "commit": "7cba23312523692d4a74862952f3a8e67093bda2",
+   "old": "docs/decisions/0015-assisted-balance-adapter-family.md",
+   "new": "docs/decisions/0030-assisted-adapters-keeper-submit-and-preview.md",
+   "ask": "Assisted balance-adapter family (shared interface + AccessControl base)",
+   "said by": "new"
+  },
+  {
+   "repo": "ksfreitas/telaviva-oled",
+   "commit": "15c6bbc988edbfd381a15dbf0b238ae52685ee2c",
+   "old": "adr/0002-external-monitor-control-and-oled-presence-protection.md",
+   "new": "adr/0057-confirm-absence-on-one-camera-session.md",
+   "ask": "Shared policy core with native device adapters",
+   "said by": "new"
+  },
+  {
+   "repo": "KyleChamberlin/rhizome",
+   "commit": "51141d55a84018cd19bcb2be7e9b1f3c8dc79d23",
+   "old": "docs/adr/0011-provide-every-tool-through-mise.md",
+   "new": "docs/adr/0018-keep-tasks-in-mise-tasks.md",
+   "ask": "Provide every tool through mise",
+   "said by": "old"
+  },
+  {
+   "repo": "lamtuanvu/pacer",
+   "commit": "2b4e1f7b5b0291ee6b7702c3fcd024adcba6a0a3",
+   "old": "docs/decisions/0014-interactive-lanes.md",
+   "new": "docs/decisions/0023-single-interactive-session-mode.md",
+   "ask": "Interactive lanes keep a backend-owned live worker",
+   "said by": "new"
+  },
+  {
+   "repo": "LarsArtmann/templ-components",
+   "commit": "17a509d0b420a621ca88bf8081fa388093deb759",
+   "old": "docs/adr/0045-css-class-delivery.md",
+   "new": "docs/adr/0050-css-delivery-sync-and-verification.md",
+   "ask": "CSS Class Delivery for Module Consumers",
+   "said by": "new"
+  },
+  {
+   "repo": "liyu1981/tabverse",
+   "commit": "7a5fe4300e8e34da3c67c9fb591c8e7316f12821",
+   "old": "adr/0009-multi-tenant-and-server-console.md",
+   "new": "adr/0013-no-master-credential.md",
+   "ask": "an admin token, and a read only console",
+   "said by": "old"
+  },
+  {
+   "repo": "lunate-agent/lunate",
+   "commit": "00898757591347ccf2787ca416aefc529c2982d2",
+   "old": "adr/0006-roslyn-placement.md",
+   "new": "adr/0021-per-run-workspaces.md",
+   "ask": "In-process Roslyn; the MSBuild build host ships beside the single file",
+   "said by": "new"
+  },
+  {
+   "repo": "madslundt/HomeCompute",
+   "commit": "adc225b81ad0202bcca6d9058d6c4b4f2790fdff",
+   "old": "docs/adr/013-hermes-personal-agent-layer.md",
+   "new": "docs/adr/017-consolidated-application-host.md",
+   "ask": "Hermes is an application layer outside GB10",
+   "said by": "old"
+  },
+  {
+   "repo": "mahmoud-elghamry/thermocouple",
+   "commit": "c51a090015f0496a7daaa169f6fd86a70e4b626e",
+   "old": "docs/decisions/0030-rev-a3-stacked-modules-probe-bias-and-work-split.md",
+   "new": "docs/decisions/0031-one-24-channel-board-ad7124-front-end.md",
+   "ask": "REV A3: three stacked modules, per-channel probe bias, signal contact, work split",
+   "said by": "old"
+  },
+  {
+   "repo": "maivinhthanh/agentic-practices",
+   "commit": "235ddaeea8dae42780cf3a641a298aacae88b162",
+   "old": "docs/architecture/decisions/0011-dated-repeatable-completions-and-derived-streaks.md",
+   "new": "docs/architecture/decisions/0016-remove-habit-streaks.md",
+   "ask": "Dated, daily-repeatable completions; streaks derived-on-read; recurring 7-day points bonus",
+   "said by": "old"
+  },
+  {
+   "repo": "matt-rachlin/agent-lab",
+   "commit": "a0dcfa09b9778d275722a4e39b45d7008fc9d609",
+   "old": "docs/adr/ADR-009-scoreboard-objective.md",
+   "new": "docs/adr/ADR-021-pre-reg-vs-scoreboard-verdicts.md",
+   "ask": "The scoreboard objective",
+   "said by": "new"
+  },
+  {
+   "repo": "Mozra-the-great/stuffcloud",
+   "commit": "e06fd8b23714dd7bc2b1769c969e74cb7b6d766e",
+   "old": "docs/adr/0063-the-password-of-a-site.md",
+   "new": "docs/adr/0072-a-group-of-its-own-for-edge.md",
+   "ask": "The password of a site, and how `app` writes the file for `edge`",
+   "said by": "old"
+  },
+  {
+   "repo": "pacificnm/folding-os",
+   "commit": "c8a8b5979bf12cc3a63ed4cb01fa0bfe406e9154",
+   "old": "doc/adr/0018-foldops-package-acquisition-and-update-model.md",
+   "new": "doc/adr/0020-foldops-delegates-node-operations-to-foldingosctl.md",
+   "ask": "FoldOps Package Acquisition And Update Model",
+   "said by": "new"
+  },
+  {
+   "repo": "phthai1992/JetEngine3A",
+   "commit": "c29a50315411ae29e5b9d7ff772bf8fa987f959c",
+   "old": "Docs/Architecture/Decisions/0009-render-scene-boundary.md",
+   "new": "Docs/Architecture/Decisions/0015-gpu-resource-retirement-and-binding-contracts.md",
+   "ask": "Add the RenderCore and Renderer modules and cross the render boundary with an immutable scene snapshot",
+   "said by": "new"
+  },
+  {
+   "repo": "plx/quiet-choir",
+   "commit": "c34ed8d456e6047c144c4a7ccb5a1e43a9b01c37",
+   "old": "docs/decisions/0005-step-identity-and-policy.md",
+   "new": "docs/decisions/0071-answer-through-a-report-tool.md",
+   "ask": "Separate step identity from execution policy",
+   "said by": "new"
+  },
+  {
+   "repo": "ProtoGulix/pantin",
+   "commit": "f3532c6a38bf5fb25ed065d7e30024487a8ce5c4",
+   "old": "docs/decisions/0025-realistic-joint-switches.md",
+   "new": "docs/decisions/0026-switch-side-from-the-stroke.md",
+   "ask": "Realistic joint switches: hysteresis and one folder per technology",
+   "said by": "new"
+  },
+  {
+   "repo": "psmfd/local-llm",
+   "commit": "9efec7c66acfa6a02ff07ce8b7f1c94385cff132",
+   "old": "adrs/010-6bit-workhorse-sustained-mark.md",
+   "new": "adrs/013-gptoss-serial-workhorse.md",
+   "ask": "6-bit workhorse quant and a sustained concurrency mark of 8",
+   "said by": "old"
+  },
+  {
+   "repo": "QuinntyneBrown/run-one",
+   "commit": "45f15ab980564da89e70a167a9a28c10fe60b20a",
+   "old": "docs/adr/0013-angular-workspace-with-libraries.md",
+   "new": "docs/adr/0024-telo-ride-workspace.md",
+   "ask": "An Angular workspace with `components`, `api` and `wattzup` projects",
+   "said by": "old"
+  },
+  {
+   "repo": "rager306/daily-archive",
+   "commit": "c553f1fffa31073f1698d454f5e2aac73f5c570d",
+   "old": "doc/adr/ADR-037-rust-architecture-ruvector-nebula.md",
+   "new": "doc/adr/ADR-040-technology-stack-lock-samyama-ruvector-rvf.md",
+   "ask": "Rust Architecture — Daily-Archive v2 (RuVector + Samyama Graph)",
+   "said by": "old"
+  },
+  {
+   "repo": "retran/meowhub",
+   "commit": "90297ee5f1d48e4b55fc92e91b79510abedba151",
+   "old": "docs/architecture/decisions/0023-human-confirmation-of-model-derived-records.md",
+   "new": "docs/architecture/decisions/0043-a-shared-group-chat-alongside-private-ones.md",
+   "ask": "Model-derived records are unconfirmed until a human or the bank confirms them",
+   "said by": "new"
+  },
+  {
+   "repo": "Ridwane777/CodeSensai",
+   "commit": "26ad05e3e0e93f0ac228d966c3845fda30d3bd78",
+   "old": "docs/decisions/0012-docker-chromium-sandbox.md",
+   "new": "docs/decisions/0013-wiring-the-rag-tool.md",
+   "ask": "Disposable Docker containers for code execution and web search",
+   "said by": "old"
+  },
+  {
+   "repo": "rojoherrero/rivendell-forge-docs",
+   "commit": "0a6de1222b85e58ebbb5d084f781a836e60987894cbc094e706c8685b39ec0d0",
+   "old": "adr/0003-auth-and-workforce-boundary.md",
+   "new": "adr/0014-edge-gateway-and-lean-bff.md",
+   "ask": "Dedicated Identity Service and Event-Driven Smiths Workforce",
+   "said by": "new",
+   "changed_since": true
+  },
+  {
+   "repo": "romnn/screenyap",
+   "commit": "ac6a0bfb84d1277bc993f31de1d97b0d02de2a7c",
+   "old": "adr/0036-audio-without-detected-speech-is-not-transcribed.md",
+   "new": "adr/0042-both-engines-hear-only-the-speech-in-slices-under-one-window.md",
+   "ask": "Audio without detected speech is not transcribed",
+   "said by": "old"
+  },
+  {
+   "repo": "rrwoods/PlayMore3.5",
+   "commit": "f34cb40c09c25e3040cea26b2027effe6c1ed124",
+   "old": "docs/adr/0015-temporal-feat-acquisition-and-martial-study-binding.md",
+   "new": "docs/adr/0006-declarative-subsystems-and-primitive-verbs.md",
+   "ask": "Temporal Feat Acquisition and Martial Study Binding",
+   "said by": "old"
+  },
+  {
+   "repo": "runcontain/runcontain",
+   "commit": "c51bbae5da3b9309fe2ca83c7fb249b18ee60d88",
+   "old": "docs/adr/0035-consume-user-owned-boot-images.md",
+   "new": "docs/adr/0043-image-command-group-and-daemon-import.md",
+   "ask": "Consume user-owned boot images",
+   "said by": "new"
+  },
+  {
+   "repo": "rw-core/rw-git",
+   "commit": "ef0d159c38e3829332ae8db00a07336b7e94def3",
+   "old": "doc/adr/0001-file-offloading-of-large-tool-outputs.md",
+   "new": "doc/adr/0011-per-tool-offload-thresholds.md",
+   "ask": "File offloading of large tool outputs to disk",
+   "said by": "old"
+  },
+  {
+   "repo": "saltyorg/autoplow-rust",
+   "commit": "960a89ef4c039450914a1465975fc08e9f4591a9",
+   "old": "docs/decisions/0007-seed-once-bootstrap-and-rest-api.md",
+   "new": "docs/decisions/0019-admin-access-and-security-rules.md",
+   "ask": "Seed-once bootstrap file, idempotent REST API, API-only UI",
+   "said by": "old"
+  },
+  {
+   "repo": "Sannrox/mikura",
+   "commit": "2af7f3360790556dd9f291135b5b5e49f70c493e",
+   "old": "docs/decisions/0023-single-process-availability.md",
+   "new": "docs/decisions/0047-object-storage-store-of-record.md",
+   "ask": "Retain one-process availability; no replication without a published miss (amended by #244)",
+   "said by": "old"
+  },
+  {
+   "repo": "skyguan92/AIMA-intel-plk-qwen36-35b-u4-engine",
+   "commit": "2328a36c9af6d03d8b15e5aeacfe9fdb0cd6def9",
+   "old": "doc/adr/0020-accept-all40-mixed-payload-residency.md",
+   "new": "doc/adr/0021-reopen-grouped-prefill-component-accuracy.md",
+   "ask": "Accept all-40 mixed payload residency",
+   "said by": "old"
+  },
+  {
+   "repo": "SoichiroYamane/lumenplot",
+   "commit": "e8581a83b02bc9cf38bde613054a90ac2caada2e",
+   "old": "docs/adr/0007-coordinate-color-text-export.md",
+   "new": "docs/adr/0012-private-line-frame-and-png-contract.md",
+   "ask": "Coordinate, color, text, and export semantics",
+   "said by": "new"
+  },
+  {
+   "repo": "Spurwerk-HQ/Spurwerk",
+   "commit": "cd3927e7e39e25d310add62044dc34a44c81c06614454b8a1bced04fb4307cb9",
+   "old": "docs/adr/0019-user-guide-with-mdbook.md",
+   "new": "docs/adr/0027-wireshark-dissector-for-spurwerk-link.md",
+   "ask": "The user guide is built with mdBook and translated with gettext",
+   "said by": "old",
+   "changed_since": true
+  },
+  {
+   "repo": "t0k0sh1/taguru",
+   "commit": "9b43e0279c97b90c2c8d67f003d2bcbd066179da",
+   "old": "adr/0006-budgeted-evidence-assembly.md",
+   "new": "adr/0056-a-community-id-is-valid-within-one-analysis.md",
+   "ask": "Budgeted evidence assembly: candidate model, ranking, budget, and API shape",
+   "said by": "new"
+  },
+  {
+   "repo": "Tachiguro/MathFirst",
+   "commit": "19f846850f2a2b32aa0b1fcb42460eca8a90a580",
+   "old": "docs/decisions/ADR-0012-cumulative-operation-unlock-progression-and-monotonic-curriculum-stage.md",
+   "new": "docs/decisions/ADR-0013-d10-proficiency-gated-operation-unlock.md",
+   "ask": "Cumulative Operation Unlock Progression and Monotonic Curriculum Stage",
+   "said by": "old"
+  },
+  {
+   "repo": "talent-factory/stemma",
+   "commit": "bbfdb1da5256e3deba38093df2934d7adecd8eff",
+   "old": "adr/ADR-017-derived-data.md",
+   "new": "adr/ADR-032-sub-keys-of-derived-data.md",
+   "ask": "Derived data",
+   "said by": "new"
+  },
+  {
+   "repo": "thailong2103/ink-shift",
+   "commit": "cb7b1467130a43c2054e75bf4c466591fc6bdbfe",
+   "old": "docs/decisions/ADR-010-manga-context-graph-and-sliding-window-prefetch.md",
+   "new": "docs/decisions/ADR-020-resilient-cache-site-adapters-priority-queue-and-llm-repair.md",
+   "ask": "Manga Context Graph, MangaDex@Home Integration, and In-Memory Sliding Window Prefetch",
+   "said by": "new"
+  },
+  {
+   "repo": "theagenticage/hercule",
+   "commit": "5a8dea6b7c5d334eadf7bc821c661a04e02d3df2",
+   "old": "docs/adr/0036-a-workspace-is-kept-by-leases-its-holders-release.md",
+   "new": "docs/adr/0039-workspaces-preserve-runner-local-git-state-and-human-work.md",
+   "ask": "A workspace is kept by leases its holders release",
+   "said by": "new"
+  },
+  {
+   "repo": "thnak/QuarkCpp",
+   "commit": "277b3b06d25bec0078a4d1ecf00cc1ff3a16cd32",
+   "old": "decisions/ADR-068-pinned-key-noise-ik.md",
+   "new": "decisions/ADR-075-pinned-nodeid-role-bit.md",
+   "ask": "Pinned-key handshake: Noise IK over libsodium (issue #40)",
+   "said by": "new"
+  },
+  {
+   "repo": "thsfranca/rex",
+   "commit": "1c6944b10dc71c3a691a8e287aac36c03837ac51",
+   "old": "docs/architecture/decisions/0017-single-active-sidecar-phase-1.md",
+   "new": "docs/architecture/decisions/0028-host-and-capability-sidecar-fleet.md",
+   "ask": "Single-active sidecar for Phase 1",
+   "said by": "new"
+  },
+  {
+   "repo": "TommyBez/branderize-cmo",
+   "commit": "1508434d061edb0ef3d84cd1beb0c6423ac84468",
+   "old": "adrs/011-operational-invariants-for-agent-work.md",
+   "new": "adrs/021-plan-advancement-and-human-readiness-override.md",
+   "ask": "Operational invariants for agent work",
+   "said by": "old"
+  },
+  {
+   "repo": "UrumiAI/otta.sh",
+   "commit": "60bee763dd8f05cea5d3d2fa7bc3f84fdf6cb5f5",
+   "old": "adr/0026-admin-order-actions-never-claim-money-that-did-not-move.md",
+   "new": "adr/0044-cash-on-delivery-is-an-offline-payment-method.md",
+   "ask": "Admin order actions never claim money that did not move",
+   "said by": "new"
+  },
+  {
+   "repo": "Varshavia/RepoMagpie",
+   "commit": "6635a4a60c9227946b1e4a7e378ce1a58742a14e",
+   "old": "docs/decisions/0009-positioning-dependency-memory.md",
+   "new": "docs/decisions/0060-positioning-your-journal-checked-before-your-agent-picks.md",
+   "ask": "Positioning: what you learned, shown before install",
+   "said by": "old"
+  },
+  {
+   "repo": "viandwi24/keith",
+   "commit": "704ddfc8ea610ba49da4e03498e2f361dbbc468f",
+   "old": "docs/decisions/0024-protocols-and-proactive-behaviour.md",
+   "new": "docs/decisions/0028-reminders-keep-their-own-scheduler.md",
+   "ask": "Protocols: one engine for proactive behaviour (hypothalamus)",
+   "said by": "old"
+  },
+  {
+   "repo": "work-w-chrstnrpj/Notable_Finance",
+   "commit": "b2b25a4496d886804160e81cd459db93699b00a6",
+   "old": "docs/adr/0008-saved-budgets-optional-notion-mirror.md",
+   "new": "docs/adr/0009-saved-budgets-database-is-user-created.md",
+   "ask": "Saved budgets get an optional Notion mirror",
+   "said by": "old"
+  },
+  {
+   "repo": "wso2/labs-agentic-engineer",
+   "commit": "2a0ddeaa6b4e3de4c7ee6640edb0c42c53c4e7c6",
+   "old": "docs/decisions/ADR-0030-scopes-are-the-authorization-authority-for-a-generated-app.md",
+   "new": "docs/decisions/ADR-0033-screen-gates-derive-from-operations.md",
+   "ask": "Scopes are the authorization authority for a generated app",
+   "said by": "new"
+  },
+  {
+   "repo": "WycliffeAssociates/scripture-sous-chef",
+   "commit": "6d69986031021d657bc06b4e96c2a3bc45c2a5bc",
+   "old": "documentation/adrs/0014-deterministic-rule-batch.md",
+   "new": "documentation/adrs/0024-punctuation-adjacency-corpus-relative.md",
+   "ask": "The deterministic rule batch — tokenizer, eleven rules, and shipped defaults",
+   "said by": "new"
+  },
+  {
+   "repo": "yaad-index/darbaan",
+   "commit": "10ad9051e456af49ac68e39501097e028f035e85",
+   "old": "adr/0004-pluggable-approval-pipeline.md",
+   "new": "adr/0017-interfaces-as-clients-over-local-api.md",
+   "ask": "Pluggable, multi-level approval pipeline",
+   "said by": "old"
+  },
+  {
+   "repo": "zaewc/Lumen",
+   "commit": "b1b3c3bf28de0f878c91141fd1d7c3bda86643b6",
+   "old": "docs/decisions/0037-keep-ai-review-on-once-turned-on.md",
+   "new": "docs/decisions/0041-ai-describes-what-review-items-are.md",
+   "ask": "Keep AI review on once the user turns it on",
+   "said by": "old"
+  },
+  {
+   "repo": "zarubaf/silicon",
+   "commit": "28612cd1bfa101e824c8e9900907975c644ec46b",
+   "old": "doc/adr/0023-generator-predicts-observe-records.md",
+   "new": "doc/adr/0024-generator-converts-finite-module-arguments.md",
+   "ask": "The source generator predicts the observe records",
+   "said by": "old"
+  }
+ ]
+}

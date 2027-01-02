@@ -192,6 +192,19 @@ def _led_to(response: MemoryResponse) -> list[str]:
     return lines
 
 
+def _changed(response: MemoryResponse) -> list[str]:
+    """What newer documents changed in the ones the answer comes from."""
+    lines: list[str] = []
+    for one in getattr(response, "changed_later", None) or []:
+        lines.append(f"A part of {one.path} was changed later by {one.by}.")
+        if one.said:
+            lines.append(f'  In the words of its author: "{one.said}"')
+        if one.written:
+            lines.append(f"  {one.by} decided:")
+            lines += _indented(one.written, "    ")
+    return ["", *lines] if lines else []
+
+
 def _confidence_line(response: MemoryResponse) -> list[str]:
     """How far the ranking can be acted on, and what to read if it cannot.
 
@@ -302,6 +315,7 @@ def render_recall(
         near = _around(response)
         if near:
             lines += ["Other approved lines nearby:", *near]
+        lines += _changed(response)
         return "\n".join(lines).rstrip()
     if not current:
         if conflicts:
@@ -326,6 +340,7 @@ def render_recall(
             )
             return "\n".join(lines)
         lines.extend(_nothing_answers(response))
+        lines.extend(_changed(response))
         return "\n".join(lines)
 
     for index, claim in enumerate(current, 1):
@@ -341,6 +356,7 @@ def render_recall(
             lines.append(f"   note:   {OPTION[1:-1]}")
         lines.append(f"   time:   {_time_line(response)}")
 
+    lines.extend(_changed(response))
     lines.extend(_confidence_line(response))
 
     if historical:

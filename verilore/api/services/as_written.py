@@ -97,6 +97,54 @@ def _only(text: str, begin: int, line: str, over: list[tuple[int, int]]) -> str:
     return (mark[0] if mark and not said.startswith(mark[0]) else "") + said
 
 
+#: What a document says when it changes another one, or was changed by it.
+_CHANGES = re.compile(
+    r"\b(?:super[sc]ed|replac|amend|extend|updat|narrow|refin|revis|modif|overr|overtak|"
+    r"obsolet|chang|adjust|relax|correct|restrict|revers|withdr|drop)\w*",
+    re.IGNORECASE,
+)
+SAID = 300
+#: "**Status:** accepted" and "Amends: ADR-3" are two particulars, one under the other.
+_FIELD = re.compile(r"^[\s>*_]*[A-Z][\w -]{2,30}[*_]*:")
+
+
+def said_of(body: str, other: str) -> str:
+    """The first sentence of `body` that says it changed `other`, or was changed by it."""
+    name = other.rsplit("/", 1)[-1]
+    stem = re.escape(name.rsplit(".", 1)[0])
+    number = re.match(r"(?:[a-z]{2,6}[-_ ]?)?0*(\d{1,5})(?=[-_. ])", name, re.IGNORECASE)
+    named = rf"(?<![\w-]){stem}(?![\w-])"
+    if number:
+        named += (
+            rf"|\b(?:ADR|RFC|decision|record)[-_ #]*0*{number[1]}\b|(?<![\w/.-])0+{number[1]}\b"
+        )
+    blocks, block = [], []
+    for raw in body.splitlines():
+        if not raw.strip() or raw.lstrip()[:1] in "#|" or _MARKS.match(raw) or _FIELD.match(raw):
+            blocks.append(block)
+            block = []
+        block.append(re.sub(r"^\s*>\s?", "", raw).strip())
+    for block in [*blocks, block]:
+        text = " ".join(block).strip()
+        if not re.search(named, text, re.IGNORECASE) or not _CHANGES.search(text):
+            continue
+        parts = re.split(r"(?<=[.;!?])\s+(?=[A-Z*_`\[])", text)
+        for part in parts:
+            if re.search(named, part, re.IGNORECASE) and _CHANGES.search(part):
+                said = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", part)
+                said = " ".join(re.sub(r"^[\s>|#*+-]+|\*\*|__|[|\s]+$", "", said).split())
+                if len(said) <= SAID:
+                    return said
+                # One list of everything that changed it: from where this one is named.
+                at = re.search(named, said, re.IGNORECASE)
+                begin = max(0, at.start() - SAID // 3) if at else 0
+                begin = said.find(" ", begin) + 1 if begin else 0
+                cut = said[begin : begin + SAID]
+                cut = cut.rsplit(" ", 1)[0] + " ..." if begin + SAID < len(said) else cut
+                return ("... " if begin else "") + cut
+    return ""
+
+
 def fitted(lines: list[str], room: int = ROOM) -> tuple[list[str], int]:
     """As many whole lines as there is room for, and how many are left."""
     size = 0
@@ -108,7 +156,12 @@ def fitted(lines: list[str], room: int = ROOM) -> tuple[list[str], int]:
 
 
 async def decision(
-    db, corpus_id: str, full: MemoryResponse, path: str, near: str | None = None
+    db,
+    corpus_id: str,
+    full: MemoryResponse,
+    path: str,
+    near: str | None = None,
+    room: int = ROOM,
 ) -> str:
     """The Decision of a document in force, as it stands there.
 
@@ -154,7 +207,7 @@ async def decision(
         if (start, end) not in spans[id]:
             others.setdefault(id, []).append((start, end))
     lines = [one for id, body in rows for one in section(body, spans[id], others.get(id, ()))]
-    shown, more = fitted(lines)
+    shown, more = fitted(lines, room)
     if more:
         shown.append(f"({more} more line{'s' if more > 1 else ''} of it in {path})")
     return "\n".join(shown)

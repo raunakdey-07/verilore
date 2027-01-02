@@ -564,6 +564,10 @@ def brief_of(ask, task: str | None, **options: Any) -> Brief:
     return render_brief(ask(task[:ABOUT]), task=task, **options)
 
 
+def _and(names: list[str]) -> str:
+    return " and ".join([", ".join(names[:-1]), names[-1]]) if len(names) > 1 else names[0]
+
+
 def render_brief(
     response: Any,
     *,
@@ -685,6 +689,13 @@ def render_brief(
             entry["paths"].append(path)
         entry["ids"].append(claim_id)
 
+    # "Accepted; the choice of model is superseded by 0014": the record holds, and a line of
+    # it may not. Which one, the reader can see beside the other document's lines.
+    later: dict[str, list[str]] = {}
+    for one in _get(response, "changed_later", None) or []:
+        names = later.setdefault(_label(str(_get(one, "path"))), [])
+        names.append(str(_get(one, "by")).rsplit("/", 1)[-1])
+
     subjects = _subjects(entries)
     for entry in entries:
         entry["label"] = _label(entry["paths"][0] if entry["paths"] else "")
@@ -799,7 +810,9 @@ def render_brief(
             groups.setdefault(entry["label"], []).append(entry)
         lines: list[str] = []
         for label, members in groups.items():
+            since = later.get(label)
             lines += ["", label]
+            lines += [f"(a part of it was changed later by {_and(since)})"] if since else []
             lines += [f'- {entry["shown"]}' for entry in members]
         return lines
 

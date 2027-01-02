@@ -7,15 +7,15 @@
    "verilore": 102
   },
   "replaced": {
-   "asked": 120,
-   "search": 32,
-   "script": 64,
-   "verilore": 88
+   "asked": 78,
+   "search": 20,
+   "script": 43,
+   "verilore": 66
   },
   "characters shown": {
-   "search": 463567,
-   "script": 482796,
-   "verilore": 454346
+   "search": 374276,
+   "script": 389845,
+   "verilore": 363286
   }
  },
  "replaced": [
@@ -39,7 +39,8 @@
    "asks": [
     "Run traces are compressed and compact by default",
     "Compact traces record file states and no TRACE diagnostics"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "Nogo4/R-Type",
@@ -116,7 +117,8 @@
    "asks": [
     "The service's shim owns its cleanup from the command's start, and the supervisor only observes it",
     "The owner of a run's processes finishes its teardown, and shutdown only stops waiting for it"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "aglowinthefield/coda",
@@ -149,7 +151,8 @@
    "asks": [
     "A worker updates when the installation asks it to",
     "A runtime-based worker is moved to any signed release"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "d4mp3/damkit",
@@ -237,7 +240,8 @@
    "asks": [
     "Project knowledge lives in principles, architecture, decisions, tasks and security",
     "Work is tracked in GitHub Issues"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "slsdotdev/dsqlbase",
@@ -358,7 +362,8 @@
    "asks": [
     "Automated SBOM & CBOM Supply Chain Governance",
     "Three-Stage Sovereign EKM Architecture, Unified `jsi-bom-actions` Governance & Automated Verification"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "trnahnh/idemio",
@@ -369,7 +374,8 @@
    "asks": [
     "Replace the blanket conflict rule with a compatibility matrix",
     "Reject undeclared operations at admission rather than treating them as `replace`"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "OlivierJM/tulia",
@@ -380,7 +386,8 @@
    "asks": [
     "Optional AI advisor",
     "AI advisor through OpenRouter"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "Lands-Horizon-Corp/kkk",
@@ -391,7 +398,8 @@
    "asks": [
     "Command pattern for input: recorder, replay and moveset notation",
     "Opposite cardinals resolve to Neutral at the input boundary (roadmap Decision 7)"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "lhns/matrix-sip-bridge",
@@ -435,7 +443,8 @@
    "asks": [
     "The taught session ends at 14:00 and hands off",
     "Talk first, then a self-paced book"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "fesqvw/simulacity",
@@ -457,7 +466,8 @@
    "asks": [
     "Prototype hardware for the remote device",
     "VL53L1X distance sensor"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "MrMatthewLayton/ntvdmex",
@@ -479,7 +489,8 @@
    "asks": [
     "Microsoft Entra ID authentication and authorisation",
     "Bearer-only backend calls, server-side token refresh and database role mappings"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "therealmodbom/jobadvaisor",
@@ -490,7 +501,8 @@
    "asks": [
     "Git repository as the user data store",
     "The app commits and pushes the data repository"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "kl3inIT/MemoryOS",
@@ -523,7 +535,8 @@
    "asks": [
     "Do the learning in the plain simulator first, then a ROS 2 demo",
     "M4: the ROS 2 Jazzy demo, one simulator plus K car nodes"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "benoit-gl/coedit",
@@ -534,7 +547,8 @@
    "asks": [
     "Flat structural placement in the collaborative carrier",
     "Use minimum indicated depth for created and moved runs"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "CVamsi27/docita",
@@ -589,7 +603,8 @@
    "asks": [
     "Log-likelihood fusion and Wald sequential decision",
     "CUSUM change detection and logistic-regression fusion"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "MafLabs38/geminarr",
@@ -600,7 +615,8 @@
    "asks": [
     "Geminarr is a satellite that sends turns to Mnemarr as a machine",
     "The attention mail points to Mnemarr, not to the satellite"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "Flying-Pig-Labs/jungl3",
@@ -611,7 +627,8 @@
    "asks": [
     "Canonical platform vocabulary: Understory, Substrate, DMZ-absorbs-Gallery",
     "Canopy is the human exposure surface; DMZ is the AI evaluation surface"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "kotokumu/agentmetry",
@@ -622,7 +639,8 @@
    "asks": [
     "Cross-Platform Desktop Packaging",
     "Desktop Build Architecture"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "carlosrberto/actual-budget-mcp",
@@ -644,7 +662,8 @@
    "asks": [
     "Raw SQL with an authoritative schema file, no ORM",
     "Recorded migrations applied on rollout and on demand"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "oviney/economist-agents",
@@ -666,7 +685,8 @@
    "asks": [
     "Segment documents while both apps are in use",
     "Segments store ranges and metric parameters (version 2)"
-   ]
+   ],
+   "left_out": "still holds"
   },
   {
    "repo": "pearpages/cv",
@@ -677,7 +697,8 @@
    "asks": [
     "Project knowledge lives in principles, architecture, decisions, tasks and security",
     "Work is tracked in GitHub Issues"
-   ]
+   ],
+   "left_out": "still holds"
   }
  ],
  "in force": [
